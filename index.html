@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#FFC21A">
+  <meta name="description" content="PROJECT ME · NOWON 오늘의 미션과 나의 젬미">
+  <meta name="robots" content="noindex">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="PROJECT ME">
+  <title>PROJECT ME</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="loadbar" id="loadbar" aria-hidden="true"></div>
+  <div class="offline" id="offline" role="status" hidden>오프라인이에요. 연결되면 자동으로 새로 불러와요.</div>
+  <div id="app" class="app">
+
+    <!-- 시작 화면 -->
+    <section id="screen-boot" class="screen boot">
+      <div class="boot-gem" id="boot-gem" aria-hidden="true"></div>
+      <p class="brand brand-lg">PROJECT ME</p>
+      <p class="slogan">Slowly but surely.</p>
+    </section>
+
+    <!-- 인증 화면 -->
+    <section id="screen-login" class="screen login" hidden>
+      <div class="login-hero">
+        <div class="login-pet" id="login-pet" aria-hidden="true"></div>
+        <h1 class="brand brand-lg">PROJECT ME</h1>
+        <p class="slogan" id="login-slogan">Slowly but surely.</p>
+      </div>
+
+      <div class="auth">
+      <div class="seg auth-seg" role="tablist" aria-label="로그인 또는 회원가입">
+        <button type="button" role="tab" class="on" aria-selected="true" data-mode="login" id="mode-login">로그인</button>
+        <button type="button" role="tab" aria-selected="false" data-mode="signup" id="mode-signup">처음 왔어요</button>
+      </div>
+
+      <!-- 회원가입 -->
+      <form id="signup-form" class="card login-card" autocomplete="off" novalidate hidden>
+        <div class="steps" aria-hidden="true"><i class="on"></i><i></i><i></i></div>
+        <div id="su-step1">
+          <p class="su-title">반가워요! 젬미를 만나러 가요</p>
+          <label class="label" for="su-name">이름</label>
+          <input id="su-name" class="input" type="text" maxlength="10" placeholder="실명으로 적어 주세요 (2~10자)" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="next">
+          <label class="label" for="su-birth" style="margin-top:14px">생년월일 6자리</label>
+          <input id="su-birth" class="input birth-input" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="예: 990126" autocomplete="off" enterkeyhint="next">
+          <p class="hint left">같은 이름의 수강생과 구분하는 데 써요.</p>
+          <label class="label" for="su-code" style="margin-top:14px">가입코드</label>
+          <input id="su-code" class="input code-input su-code" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="······" autocomplete="off" enterkeyhint="go">
+          <p class="hint left">교육장에서 안내받은 6자리 숫자예요.</p>
+          <p class="form-msg" id="su-msg1" role="alert"></p>
+          <button class="btn btn-primary btn-block" id="su-next" type="submit">다음</button>
+        </div>
+        <div id="su-step2" hidden>
+          <p class="su-class" id="su-class" hidden></p>
+          <p class="su-title" id="su-pin-title">인증번호 4자리를 정해 주세요</p>
+          <p class="hint" id="su-pin-sub" style="margin:0 0 10px">로그인할 때 쓰는 번호예요. 1111, 1234 같은 쉬운 번호는 안 돼요.</p>
+          <div class="pin-dots" id="su-dots" role="img" aria-labelledby="su-pin-title"><span></span><span></span><span></span><span></span></div>
+          <p class="form-msg" id="su-msg2" role="alert"></p>
+          <div class="keypad" id="su-keypad" aria-label="숫자 키패드"></div>
+          <button type="button" class="btn btn-ghost btn-block" id="su-back">이전으로</button>
+        </div>
+      </form>
+
+      <form id="login-form" class="card login-card" autocomplete="off" novalidate>
+        <p class="qr-wait" id="qr-wait" hidden>QR 출석을 확인했어요. 로그인하면 바로 출석돼요.</p>
+        <label class="label" for="login-name">이름</label>
+        <input id="login-name" class="input" type="text" maxlength="20" placeholder="이름을 입력하세요" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="next">
+        <label class="label" for="login-birth">생년월일 6자리</label>
+        <input id="login-birth" class="input birth-input" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="예: 990126" autocomplete="off" enterkeyhint="done">
+
+        <p class="label" id="pin-label">인증번호 4자리</p>
+        <div class="pin-dots" id="pin-dots" role="img" aria-labelledby="pin-label">
+          <span></span><span></span><span></span><span></span>
+        </div>
+        <p class="form-msg" id="login-msg" role="alert"></p>
+
+        <div class="keypad" id="keypad" aria-label="숫자 키패드"></div>
+        <button type="submit" class="btn btn-primary btn-block" id="login-submit" disabled>시작하기</button>
+        <p class="hint">처음 한 번만 입력하면 이 기기에서는 계속 유지돼요.</p>
+        <p class="hint pc-only">PC에서는 키보드 숫자로도 입력할 수 있어요.</p>
+        <p class="hint">처음이라면 위의 <b>처음 왔어요</b>를 눌러 가입해 주세요.</p>
+      </form>
+      </div>
+
+      <footer class="footer">PROJECT ME · NOWON<br><a class="staff-link" href="admin.html">관리자</a></footer>
+    </section>
+
+    <!-- 메인 화면 -->
+    <section id="screen-main" class="screen main" hidden>
+      <header class="topbar">
+        <div class="brand brand-sm">PROJECT ME</div>
+        <div class="topbar-right">
+          <button class="chip chip-btn" id="btn-qr" type="button" aria-label="QR 출석">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 14h2v2h-2zM14 18h2v2h-2zM18 18h2v2h-2z"/></svg>
+            QR 출석
+          </button>
+          <button class="icon-btn" id="btn-menu" type="button" aria-label="내 정보">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></svg>
+          </button>
+        </div>
+      </header>
+
+      <div class="notice" id="notice" hidden></div>
+
+      <main class="content" id="content">
+        <div class="panel" id="panel-home" role="tabpanel" aria-labelledby="tab-home"></div>
+        <div class="panel" id="panel-mission" role="tabpanel" aria-labelledby="tab-mission" hidden></div>
+        <div class="panel" id="panel-closet" role="tabpanel" aria-labelledby="tab-closet" hidden></div>
+        <div class="panel" id="panel-gems" role="tabpanel" aria-labelledby="tab-gems" hidden></div>
+        <footer class="footer">PROJECT ME · NOWON</footer>
+      </main>
+
+      <nav class="tabbar" aria-label="메뉴">
+        <div class="side-brand">PROJECT ME<small>Slowly but surely.</small></div>
+        <button class="tab is-active" id="tab-home" aria-selected="true" data-tab="home" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11 12 4l9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>
+          <span>홈</span>
+        </button>
+        <button class="tab" id="tab-mission" aria-selected="false" data-tab="mission" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/></svg>
+          <span>미션</span><i class="tab-dot" id="dot-mission" hidden></i>
+        </button>
+        <button class="tab" id="tab-closet" aria-selected="false" data-tab="closet" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3 4 6l2 4 2-1v12h8V9l2 1 2-4-4-3c-.5 1.5-2 2.5-4 2.5S8.5 4.5 8 3z"/></svg>
+          <span>꾸미기</span><i class="tab-dot" id="dot-closet" hidden></i>
+        </button>
+        <button class="tab" id="tab-gems" aria-selected="false" data-tab="gems" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12l4 6-10 12L2 9z"/><path d="M2 9h20M9 3 7.5 9 12 21l4.5-12L15 3"/></svg>
+          <span>보석함</span>
+        </button>
+        <p class="side-foot">PROJECT ME · NOWON</p>
+      </nav>
+    </section>
+  </div>
+
+  <!-- 보석 획득 -->
+  <div class="overlay" id="reward" hidden>
+    <div class="pop-box" role="dialog" aria-modal="true" aria-labelledby="reward-title">
+      <div class="sparkles" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      <div class="reward-gem" id="reward-gem"></div>
+      <p class="pop-title" id="reward-title"></p>
+      <p class="pop-sub" id="reward-sub"></p>
+      <p class="exp-gain" id="reward-exp"></p>
+      <div class="reward-progress" id="reward-progress" hidden>
+        <span class="reward-lv" id="reward-lv">Lv.1</span>
+        <div class="bar exp"><i id="reward-bar"></i></div>
+      </div>
+      <button class="btn btn-primary btn-block" id="reward-ok" type="button">확인</button>
+    </div>
+  </div>
+
+  <!-- 레벨업 / 새 아이템 -->
+  <div class="overlay" id="levelup" hidden>
+    <div class="confetti" id="confetti" aria-hidden="true"></div>
+    <div class="pop-box" role="dialog" aria-modal="true" aria-labelledby="levelup-title">
+      <p class="pop-kicker" id="levelup-kicker">LEVEL UP</p>
+      <div class="levelup-pet" id="levelup-pet"></div>
+      <p class="pop-title" id="levelup-title"></p>
+      <p class="pop-sub" id="levelup-sub"></p>
+      <div class="new-items" id="levelup-items"></div>
+      <div class="btn-row">
+        <button class="btn btn-ghost" id="levelup-close" type="button">닫기</button>
+        <button class="btn btn-primary" id="levelup-go" type="button">꾸미러 가기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- QR 스캔 -->
+  <div class="overlay scanner" id="scanner" hidden>
+    <div class="pop-box scanner-box" role="dialog" aria-modal="true" aria-labelledby="scanner-title">
+      <p class="pop-title" id="scanner-title">QR로 출석하기</p>
+      <div class="scan-view" id="scan-view">
+        <video id="scan-video" playsinline muted></video>
+        <div class="scan-frame" aria-hidden="true"></div>
+      </div>
+      <p class="pop-sub" id="scan-msg">교육장 화면의 QR을 네모 안에 비춰 주세요.</p>
+      <div class="btn-row">
+        <button class="btn btn-ghost" id="scan-close" type="button">닫기</button>
+        <button class="btn btn-primary" id="scan-manual" type="button">코드 직접 입력</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 내 정보 -->
+  <div class="overlay sheet" id="sheet" hidden>
+    <div class="sheet-box" role="dialog" aria-modal="true" aria-labelledby="sheet-name">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <p class="sheet-name" id="sheet-name"></p>
+      <p class="hint">이 기기에서 인증되어 있어요.</p>
+      <button class="btn btn-ghost btn-block" id="btn-logout" type="button">이 기기에서 로그아웃</button>
+      <button class="btn btn-primary btn-block" id="sheet-close" type="button">닫기</button>
+    </div>
+  </div>
+
+  <!-- 캐릭터 이름 바꾸기 -->
+  <div class="overlay sheet" id="rename" hidden>
+    <form class="sheet-box" id="rename-form" role="dialog" aria-modal="true" aria-labelledby="rename-title">
+      <div class="sheet-handle" aria-hidden="true"></div>
+      <p class="sheet-name" id="rename-title">젬미 이름 짓기</p>
+      <input class="input" id="rename-input" maxlength="8" placeholder="최대 8자" autocomplete="off">
+      <p class="form-msg" id="rename-msg" role="alert"></p>
+      <button class="btn btn-primary btn-block" type="submit">이름 정하기</button>
+      <button class="btn btn-ghost btn-block" id="rename-cancel" type="button">취소</button>
+    </form>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <noscript><p class="noscript">이 화면은 자바스크립트가 필요해요. 브라우저 설정을 확인해 주세요.</p></noscript>
+
+  <script src="config.js"></script>
+  <script src="art.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

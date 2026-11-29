@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#FFF9E8">
+  <title>PROJECT ME · 관리자</title>
+  <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+  <link rel="stylesheet" href="admin.css">
+</head>
+<body>
+  <!-- 로그인 -->
+  <main class="login-wrap" id="login" hidden>
+    <form class="login card" id="login-form" autocomplete="on">
+      <div class="logo">◆</div>
+      <h1>PROJECT ME 관리자</h1>
+      <p class="sub">강사 아이디와 비밀번호로 로그인하세요.</p>
+      <label class="field"><span>아이디</span><input id="lg-id" name="username" autocomplete="username" autocapitalize="off" spellcheck="false" required></label>
+      <label class="field"><span>비밀번호</span><input id="lg-pw" name="password" type="password" autocomplete="current-password" required></label>
+      <p class="err" id="lg-err" role="alert"></p>
+      <button class="btn primary block" id="lg-btn" type="submit">로그인</button>
+      <p class="hint">계정이 없으면 총괄 관리자에게 요청하세요.<br>처음이라면 시트 메뉴 'PROJECT ME 관리 → 총괄 관리자 계정 만들기'.</p>
+      <a class="back" href="./">← 수강생 화면으로</a>
+    </form>
+  </main>
+
+  <!-- 관리자 화면 -->
+  <div class="shell" id="shell" hidden>
+    <header class="top">
+      <div class="brand">PROJECT ME <b>관리자</b></div>
+      <div class="sp"></div>
+      <button class="who" id="who" type="button" aria-label="내 계정"></button>
+    </header>
+
+    <nav class="nav" id="nav" aria-label="메뉴">
+      <div class="nav-brand">PROJECT ME<small>관리자</small></div>
+      <button type="button" data-tab="dash" class="on"><i>▦</i><span>현황</span></button>
+      <button type="button" data-tab="missions"><i>✎</i><span>미션</span></button>
+      <button type="button" data-tab="students"><i>☺</i><span>수강생</span></button>
+      <button type="button" data-tab="qr"><i>▣</i><span>출석 QR</span></button>
+      <button type="button" data-tab="settings"><i>⚙</i><span>설정</span></button>
+      <div class="nav-foot">PROJECT ME · NOWON</div>
+    </nav>
+
+    <main class="content" id="content" tabindex="-1"></main>
+  </div>
+
+  <!-- 아래에서 올라오는 창 (휴대폰) / 가운데 창 (PC) -->
+  <div class="modal" id="modal" hidden>
+    <div class="modal-bg" data-close></div>
+    <section class="modal-box" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <header class="modal-head"><h2 id="modal-title"></h2><button class="x" type="button" data-close aria-label="닫기">✕</button></header>
+      <div class="modal-body" id="modal-body"></div>
+    </section>
+  </div>
+
+  <!-- 출석 QR 전체 화면 -->
+  <div class="kiosk" id="kiosk" hidden>
+    <div class="k-bar">
+      <div class="k-brand">PROJECT ME <span>· NOWON</span></div>
+      <div class="k-date" id="k-date"></div>
+      <div class="sp"></div>
+      <button class="k-btn" id="k-full" type="button">전체 화면</button>
+      <button class="k-btn" id="k-close" type="button">닫기</button>
+    </div>
+    <div class="k-stage" id="k-stage">
+      <div class="k-qr" id="k-qr" aria-label="출석 QR 코드"></div>
+      <div class="k-info">
+        <span class="k-kicker" id="k-kicker">STEP 01</span>
+        <h1 class="k-title" id="k-title">출석하기</h1>
+        <p class="k-guide">휴대폰 카메라로 QR을 비추면 출석돼요.<br>QR이 안 되면 아래 숫자를 입력하세요.</p>
+        <div class="k-label">현장코드</div>
+        <div class="k-code" id="k-code">····</div>
+        <div class="k-timer" id="k-timer">
+          <div class="k-row"><span>새 QR까지</span><b id="k-sec">--초</b></div>
+          <div class="k-track"><i id="k-bar" style="width:100%"></i></div>
+        </div>
+        <div class="k-label">지금까지 출석</div>
+        <div class="k-count"><b id="k-done">0</b><span id="k-total">/ 0명</span></div>
+        <div class="k-switch" id="k-switch"></div>
+      </div>
+    </div>
+    <div class="k-empty" id="k-empty" hidden>
+      <h2>오늘 QR 출석 미션이 없어요</h2>
+      <p>미션 탭에서 오늘 열리는 미션의 현장코드를 'QR'로 두세요.<br>1분마다 다시 확인합니다.</p>
+    </div>
+    <div class="k-foot">Slowly but surely.</div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <div class="loadbar" id="loadbar"></div>
+
+  <script src="vendor/qrcode.js"></script>
+  <script src="config.js"></script>
+  <script src="admin.js"></script>
+</body>
+</html>
