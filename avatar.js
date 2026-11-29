@@ -29,6 +29,8 @@
   };
   var SKIN = ['#FFFFFF', '#FFFCF6', '#FFF7EE', '#FCFAFF', '#F7FBFF', '#FFF9F3'];
   var INK = '#3B302B';
+  var SHADE = '#ECE6EF'; // 몸 가장자리 아주 옅은 그림자
+  
 
   var ENN = {
     1: '체크리스트', 2: '하트', 3: '트로피', 4: '팔레트', 5: '돋보기', 6: '랜턴', 7: '종이비행기', 8: '깃발', 9: '새싹'
@@ -37,29 +39,35 @@
 
   // ───────────────────────── 대사 (MBTI별 + 애니어그램별) ─────────────────────────
   var LINES = {
-    ENFP: ['오늘 뭔가 반짝이는 일이 생길 것 같아!', '다들 왔어? 같이 빛나 보자!', '나 오늘 아이디어 폭발 직전이야 ✨'],
-    ENFJ: ['다들 와 줘서 고마워!', '오늘도 서로 응원하자 💛', '함께라서 더 단단해지는 것 같아.'],
-    ENTP: ['오늘은 뭘 새로 깎아 볼까?', '질문 하나 생겼는데, 들어 볼래?', '다르게 생각하면 더 빛날걸?'],
-    ENTJ: ['오늘 목표는 하나, 한 단계 더!', '자, 시작해 볼까?', '계획대로 착착 다듬는 중.'],
-    ESFP: ['짠! 나 왔어~', '오늘 분위기 최고다!', '웃으면 보석도 더 반짝여!'],
-    ESFJ: ['아직 안 온 친구 없지?', '오늘 간식 있으면 나눠 먹자!', '다들 컨디션 괜찮아?'],
-    ESTP: ['일단 해 보면 알지!', '먼저 도착! 몸 풀어 둘게.', '망치 들어 볼까? 쾅쾅!'],
-    ESTJ: ['시간 딱 맞췄다.', '오늘 할 일부터 정리하자.', '꾸준함이 실력이야.'],
-    INFP: ['오늘의 나를 조금 더 알고 싶어.', '조용히… 그래도 반가워.', '마음속 원석이 조금 빛나는 느낌.'],
-    INFJ: ['오늘 들을 말씀이 기대돼.', '천천히, 깊게 다듬어 갈래.', '모두에게 좋은 하루였으면.'],
-    INTP: ['보석은 왜 빛날까… 궁금하다.', '생각 정리 중… 잠깐만.', '구조를 알면 더 잘 다듬을 수 있어.'],
-    INTJ: ['오늘은 여기까지 성장할 계획.', '한 걸음씩, 정확하게.', '연단은 과정일 뿐, 결과는 빛.'],
-    ISFP: ['오늘 하늘 색 예뻤어.', '나만의 색으로 빛날래.', '살살 다듬어 줘…'],
-    ISFJ: ['자리 정리해 둘게.', '어제보다 조금 더 따뜻하게.', '필요한 거 있으면 말해 줘.'],
-    ISTP: ['조용히 손부터 움직이는 중.', '도구 상태 확인 완료.', '말보단 결과로.'],
-    ISTJ: ['출석 완료. 오늘도 성실하게.', '정해진 대로 차근차근.', 'Slowly but surely.']
+    ENFP: ['오늘 뭔가 반짝이는 일이 생길 것 같아!', '다들 왔어? 같이 빛나 보자!', '나 오늘 아이디어 폭발 직전이야 ✨', '우와, 오늘 방 분위기 너무 좋다!', '누구랑 먼저 인사하지? 다 반가워!', '새로운 나를 찾으러 왔어!', '같이 하면 두 배로 재밌어!', '오늘의 나, 어제보다 반짝 +1!'],
+    ENFJ: ['다들 와 줘서 고마워!', '오늘도 서로 응원하자 💛', '함께라서 더 단단해지는 것 같아.', '처음 온 친구 있으면 나한테 와!', '너 오늘 표정 좋다!', '우리 다 같이 성장하자!', '네 이야기 듣고 싶어.', '오늘도 누군가에게 힘이 되고 싶어.'],
+    ENTP: ['오늘은 뭘 새로 깎아 볼까?', '질문 하나 생겼는데, 들어 볼래?', '다르게 생각하면 더 빛날걸?', '이거 반대로 해 보면 어때?', '토론할 사람 구함! ㅎㅎ', '규칙 안에서 제일 재밌게!', '왜? 라고 물으면 보석이 빛나.', '아이디어 하나 던져 본다!'],
+    ENTJ: ['오늘 목표는 하나, 한 단계 더!', '자, 시작해 볼까?', '계획대로 착착 다듬는 중.', '이번 주 목표 다들 정했지?', '시간은 금, 아니 보석!', '앞장설게, 따라와!', '결과로 보여 주자.', '오늘도 한 칸 전진!'],
+    ESFP: ['짠! 나 왔어~', '오늘 분위기 최고다!', '웃으면 보석도 더 반짝여!', '노래 한 곡 부를까? 🎵', '나랑 사진 찍을 사람!', '오늘 옷 어때? 반짝이지?', '신난다 신나!', '지금 이 순간이 제일 좋아!'],
+    ESFJ: ['아직 안 온 친구 없지?', '오늘 간식 있으면 나눠 먹자!', '다들 컨디션 괜찮아?', '자리 맡아 둘까?', '물 마시고 시작하자~', '어제 아팠던 친구 괜찮아?', '같이 앉자!', '서로 챙기는 게 제일 멋져.'],
+    ESTP: ['일단 해 보면 알지!', '먼저 도착! 몸 풀어 둘게.', '망치 들어 볼까? 쾅쾅!', '누가 더 빨리 가나 시합!', '오늘도 액션 모드!', '가만있으면 근질근질해~', '도전? 좋지!', '움직여야 빛이 나!'],
+    ESTJ: ['시간 딱 맞췄다.', '오늘 할 일부터 정리하자.', '꾸준함이 실력이야.', '출석 체크 완료!', '준비물 다 챙겼지?', '약속은 지키라고 있는 거지.', '한 줄로 서 볼까?', '오늘도 바르게!'],
+    INFP: ['오늘의 나를 조금 더 알고 싶어.', '조용히… 그래도 반가워.', '마음속 원석이 조금 빛나는 느낌.', '오늘 하늘이 내 마음 같아.', '천천히 가도 괜찮겠지?', '좋은 말 한마디 들으면 하루가 반짝해.', '나만의 이야기를 찾는 중.', '여기 오면 마음이 편해.'],
+    INFJ: ['오늘 들을 말씀이 기대돼.', '천천히, 깊게 다듬어 갈래.', '모두에게 좋은 하루였으면.', '네 마음도 괜찮은지 궁금해.', '조용히 기도하고 왔어.', '보이지 않는 곳도 다듬는 중.', '오늘 깨달은 거 나중에 나눌게.', '의미 있는 하루가 될 거야.'],
+    INTP: ['보석은 왜 빛날까… 궁금하다.', '생각 정리 중… 잠깐만.', '구조를 알면 더 잘 다듬을 수 있어.', '음, 그건 경우의 수가 많아.', '흥미로운 가설이 떠올랐어.', '질문 저장 중… 3개째.', '원리를 알면 재밌어져.', '조금만 더 생각해 볼게.'],
+    INTJ: ['오늘은 여기까지 성장할 계획.', '한 걸음씩, 정확하게.', '연단은 과정일 뿐, 결과는 빛.', '장기 계획 점검 중.', '효율적으로 다듬자.', '목표가 분명하면 흔들리지 않아.', '오늘 배울 것 미리 정리했어.', '조용히, 그러나 확실히.'],
+    ISFP: ['오늘 하늘 색 예뻤어.', '나만의 색으로 빛날래.', '살살 다듬어 줘…', '이 방 색감 좋다.', '그림 그리고 싶어지는 날.', '편하게 있어도 되지?', '작은 것도 예뻐 보여.', '내 속도대로 갈게.'],
+    ISFJ: ['자리 정리해 둘게.', '어제보다 조금 더 따뜻하게.', '필요한 거 있으면 말해 줘.', '오늘 일찍 와서 준비했어.', '조용히 도와줄게.', '다들 밥은 먹었어?', '익숙한 얼굴 보니 좋다.', '꼼꼼하게, 다정하게.'],
+    ISTP: ['조용히 손부터 움직이는 중.', '도구 상태 확인 완료.', '말보단 결과로.', '이거 고치는 법 알아.', '흠, 괜찮네.', '필요하면 불러.', '직접 해 봐야 알지.', '집중 모드 on.'],
+    ISTJ: ['출석 완료. 오늘도 성실하게.', '정해진 대로 차근차근.', 'Slowly but surely.', '어제 배운 거 복습했어.', '빠짐없이 오는 게 내 목표.', '기록은 정확하게.', '늘 하던 대로, 꾸준히.', '오늘도 제시간!']
   };
   var ENN_LINES = {
-    1: '오늘도 바르게, 한 줄씩 체크!', 2: '도움 필요한 사람 있으면 불러 줘!', 3: '오늘 목표 달성해 보자!',
-    4: '나만의 빛깔을 찾는 중이야.', 5: '오늘 배울 것, 다 알아 갈 거야.', 6: '같이 있으면 든든해.',
-    7: '재밌는 거 하자, 재밌는 거!', 8: '어려운 건 내가 먼저 해 볼게.', 9: '천천히 해도 괜찮아, 다 같이 가자.'
+    1: ['오늘도 바르게, 한 줄씩 체크!', '조금 더 잘할 수 있어!', '정리 정돈 완료 ✔', '옳은 쪽으로 한 걸음.'],
+    2: ['도움 필요한 사람 있으면 불러 줘!', '너 오늘 멋지다 💛', '내가 들어 줄게.', '같이 하자, 혼자 말고.'],
+    3: ['오늘 목표 달성해 보자!', '한 단계 더 올라갈 거야!', '노력하면 빛나!', '나 오늘 반짝 모드!'],
+    4: ['나만의 빛깔을 찾는 중이야.', '다르다는 건 특별한 거야.', '오늘 기분은… 보라색.', '마음을 담아 다듬을래.'],
+    5: ['오늘 배울 것, 다 알아 갈 거야.', '관찰 중… 🔍', '궁금한 건 못 참아.', '조금 더 알고 싶어.'],
+    6: ['같이 있으면 든든해.', '준비는 내가 확인할게.', '우리 팀 최고!', '믿을 수 있는 친구가 되고 싶어.'],
+    7: ['재밌는 거 하자, 재밌는 거!', '오늘 또 뭐 하고 놀지?', '설렌다 설레!', '새로운 거 해 보자!'],
+    8: ['어려운 건 내가 먼저 해 볼게.', '걱정 마, 내가 있잖아.', '힘내! 할 수 있어!', '정면 돌파!'],
+    9: ['천천히 해도 괜찮아, 다 같이 가자.', '다들 사이좋게~', '평화로운 오늘 🌿', '편하게 있어, 괜찮아.']
   };
-  var DEFAULT_LINES = ['안녕! 오늘도 반가워.', '조금씩, 꾸준히!', '나를 깎아 보석이 되는 중.', 'Slowly but surely!'];
+  var DEFAULT_LINES = ['안녕! 오늘도 반가워.', '조금씩, 꾸준히!', '나를 깎아 보석이 되는 중.', 'Slowly but surely!', '오늘도 와서 다행이야.', '반짝반짝 준비 완료!'];
 
   function rng(seed) {
     var s = (Number(seed) || 1) % 2147483647;
@@ -74,177 +82,122 @@
     r = r || Math.random;
     var pool = (LINES[av.mbti] || DEFAULT_LINES).slice();
     var e = String(av.enn || '').charAt(0);
-    if (ENN_LINES[e]) pool.push(ENN_LINES[e]);
+    if (ENN_LINES[e]) pool = pool.concat(ENN_LINES[e]);
     return pick(r, pool);
   }
 
   function stoneOf(month) { return STONES[month] || STONES[0]; }
 
+  // ───────────────────────── 이미지 캐릭터 (Gemini 통그림 + 얼굴·소품 겹치기) ─────────────────────────
+  var IMG = global.PM_IMG_BASE || 'img/';
+  var P = global.PM_PARTS || {};
+  var SZ = global.PM_SIZES || {};
+  var FILE = { 0: '00_rough', 1: '01_garnet', 2: '02_amethyst', 3: '03_aquamarine', 4: '04_diamond', 5: '05_emerald', 6: '06_pearl', 7: '07_ruby', 8: '08_peridot', 9: '09_sapphire', 10: '10_opal', 11: '11_topaz', 12: '12_turquoise' };
+  var LV_SCALE = [0.82, 0.92, 1.0];
+  var TEACHERS = {
+    main: { name: '강사님', file: 'teacher', poses: { idle: 1, point: 1, clap: 1 }, h: 168 },
+    lee: { name: '이지희 전도사님', file: 'evangelist_lee', poses: { idle: 1, clap: 1 }, h: 160 },
+    ahn: { name: '안소현 전도사님', file: 'evangelist_ahn', poses: { idle: 1, clap: 1 }, h: 160 }
+  };
+
+  function img(name, r, cls) {
+    if (!r) return '';
+    var t = r[4] ? ' transform="rotate(' + r[4] + ' ' + (r[0] + r[2] / 2).toFixed(1) + ' ' + (r[1] + r[3] / 2).toFixed(1) + ')"' : '';
+    return '<image' + (cls ? ' class="' + cls + '"' : '') + ' href="' + IMG + name + '" x="' + r[0] + '" y="' + r[1] + '" width="' + r[2] + '" height="' + r[3] + '" preserveAspectRatio="none"' + t + '/>';
+  }
+  function part(name, cls) { return img('char/' + name + '.webp', P[name], cls); }
+
+  /** 강사진: 완성된 전신 그림 한 장 */
+  function teacherSvg(who, pose) {
+    var t = TEACHERS[who] || TEACHERS.main;
+    pose = t.poses[pose] ? pose : 'idle';
+    var key = t.file + '_' + pose, sz = SZ[key] || [800, 1050];
+    var h = t.h, w = h * sz[0] / sz[1];
+    return '<svg viewBox="0 0 140 170" xmlns="http://www.w3.org/2000/svg" class="pm-avatar pm-teacher">' +
+      '<ellipse class="pm-shadow" cx="70" cy="164" rx="36" ry="6" fill="#000" opacity=".16"/>' +
+      img('teacher/' + key + '.webp', [+(70 - w / 2).toFixed(2), 166 - h, +w.toFixed(2), h, 0]) + '</svg>';
+  }
+
   /**
-   * opts: { stage(0~), stages(단계 수), progress(0~1), rank(1~3 도착 순위), mood('joy'|'') }
+   * opts: { stage(0~), stages(단계 수), progress(0~1), rank(1~3), mood('joy'|''), pin(1~8), acc(1~6), teacher('main'|'lee'|'ahn'), pose }
    * 반환: SVG 문자열 (viewBox 0 0 140 170, 발 아래 중앙이 (70,166))
    */
   function svg(av, opts) {
     opts = opts || {};
+    if (opts.teacher) return teacherSvg(opts.teacher === true ? 'main' : opts.teacher, opts.pose);
     var r = rng((av.seed || 7) + 13);
     var st = stoneOf(av.month);
     var mb = av.mbti || '';
-    var E = mb.charAt(0) !== 'I', N = mb.charAt(1) === 'N', T = mb.charAt(2) === 'T', P = mb.charAt(3) === 'P';
+    var E = mb.charAt(0) !== 'I', N = mb.charAt(1) === 'N', T = mb.charAt(2) === 'T', P_ = mb.charAt(3) === 'P';
     var hasMbti = !!mb;
     var enn = Number(String(av.enn || '').charAt(0)) || 0;
     var stages = Math.max(1, opts.stages || 3);
     var stage = Math.max(0, Math.min(stages - 1, av.stage || 0));
-    var grow = stages > 1 ? stage / (stages - 1) : 1; // 0 ~ 1
-    var skin = SKIN[Math.floor(r() * SKIN.length)];
-    var uid = 'a' + (av.id || 'x').replace(/\W/g, '') + Math.floor(r() * 1e6);
+    var grow = stages > 1 ? stage / (stages - 1) : 1;
+    var lv = Math.round(grow * 2);                   // 0 초등 · 1 중등 · 2 고등
+    var uid = 'a' + String(av.id || 'x').replace(/\W/g, '') + Math.floor(r() * 1e6);
+    var scale = LV_SCALE[lv];
 
-    // 얼굴 비율: 사람마다 조금씩
-    var headW = 40 + r() * 5;
-    var headH = 35 + r() * 4;
-    var eyeGap = 13 + r() * 4;
-    var eyeY = 86 + r() * 3;
-    var tilt = P ? (r() < 0.5 ? -9 : 7) : 0;
-
-    // 키: 초등 작게 → 고등 크게
-    var scale = 0.78 + 0.22 * grow;
     var out = [];
     out.push('<svg viewBox="0 0 140 170" xmlns="http://www.w3.org/2000/svg" class="pm-avatar">');
     out.push('<defs>' +
-      '<linearGradient id="' + uid + 'g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="' + st.l + '"/><stop offset=".55" stop-color="' + st.c + '"/><stop offset="1" stop-color="' + st.d + '"/></linearGradient>' +
       '<radialGradient id="' + uid + 'h" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="' + st.l + '" stop-opacity=".75"/><stop offset="1" stop-color="' + st.l + '" stop-opacity="0"/></radialGradient>' +
+      '<radialGradient id="' + uid + 'c" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#FF8FA6" stop-opacity="' + (hasMbti && !T ? '.75' : '.55') + '"/><stop offset="1" stop-color="#FF8FA6" stop-opacity="0"/></radialGradient>' +
       '</defs>');
+    out.push('<ellipse class="pm-shadow" cx="70" cy="164" rx="' + (40 * scale) + '" ry="6" fill="#000" opacity=".16"/>');
+    if (grow >= 1 && stages > 1) out.push('<circle cx="70" cy="92" r="70" fill="url(#' + uid + 'h)" class="pm-glow"/>');
+    if (opts.rank >= 1 && opts.rank <= 3) out.push('<circle cx="70" cy="88" r="62" fill="' + ['#FFD54A', '#E6ECF2', '#F0B27A'][opts.rank - 1] + '" opacity=".28"/>');
 
-    // 바닥 그림자
-    out.push('<ellipse cx="70" cy="164" rx="' + (30 * scale + 4) + '" ry="5" fill="#000" opacity=".16"/>');
+    out.push('<g transform="translate(70 166) scale(' + scale + ') translate(-70 -166)">');
+    out.push('<g class="pm-body">' + img('char/full/' + FILE[STONES[av.month] && av.month ? av.month : 0] + '_lv' + (lv + 1) + '.webp', P.full) + '</g>');
 
-    // 고등(마지막 단계) 이상: 뒤쪽 빛
-    if (grow >= 1 && stages > 1) out.push('<circle cx="70" cy="96" r="66" fill="url(#' + uid + 'h)" class="pm-glow"/>');
-    // 1~3등: 은은한 후광
-    if (opts.rank >= 1 && opts.rank <= 3) out.push('<circle cx="70" cy="92" r="58" fill="' + ['#FFD54A', '#E6ECF2', '#F0B27A'][opts.rank - 1] + '" opacity=".28"/>');
-
-    out.push('<g transform="translate(70 166) scale(' + scale.toFixed(3) + ') translate(-70 -166)">');
-
-    // 고등: 망토 (몸 뒤)
-    if (stage >= 2) {
-      out.push('<path d="M42 112 Q30 150 36 162 L104 162 Q110 150 98 112 Z" fill="' + st.d + '" stroke="' + INK + '" stroke-width="2.4" stroke-linejoin="round"/>');
-      out.push('<path d="M48 118 Q42 146 46 158" stroke="' + st.c + '" stroke-width="3" fill="none" opacity=".6"/>');
-    }
-
-    // 몸 + 다리
-    out.push('<path d="M46 116 Q42 146 50 158 Q56 164 62 158 L64 150 L76 150 L78 158 Q84 164 90 158 Q98 146 94 116 Z" fill="' + skin + '" stroke="' + INK + '" stroke-width="2.6" stroke-linejoin="round"/>');
-    // 팔 (왼쪽 내림, 오른쪽 물건 들기)
-    out.push('<path d="M47 120 Q34 130 36 140 Q40 146 46 140 Q48 132 52 128" fill="' + skin + '" stroke="' + INK + '" stroke-width="2.4" stroke-linejoin="round"/>');
-    out.push('<path d="M93 120 Q106 116 110 106 Q112 100 106 99 Q100 100 98 108 Q94 114 89 118" fill="' + skin + '" stroke="' + INK + '" stroke-width="2.4" stroke-linejoin="round"/>');
-
-    // 중등 이상: 스카프 + 가방
-    if (stage >= 1) {
-      out.push('<path d="M52 109 Q70 120 88 109 L90 116 Q70 128 50 116 Z" fill="' + st.c + '" stroke="' + INK + '" stroke-width="2" stroke-linejoin="round"/>');
-      out.push('<path d="M60 117 L54 134 L63 131 L66 120 Z" fill="' + st.l + '" stroke="' + INK + '" stroke-width="1.8" stroke-linejoin="round"/>');
-      out.push('<path d="M52 112 L86 146" stroke="#8A6A4A" stroke-width="3"/>');
-      out.push('<rect x="78" y="136" width="18" height="14" rx="3" fill="#E8D3A8" stroke="' + INK + '" stroke-width="1.8"/>');
-      out.push('<path d="M80 139 h14" stroke="#C9A86E" stroke-width="2"/>');
-      out.push('<path d="M87 141 l3 3 l-3 3 l-3 -3 z" fill="' + st.c + '"/>');
-    }
-
-    // 머리
-    out.push('<ellipse cx="70" cy="82" rx="' + headW.toFixed(1) + '" ry="' + headH.toFixed(1) + '" fill="' + skin + '" stroke="' + INK + '" stroke-width="2.6"/>');
-
-    // 볼터치
-    var blush = hasMbti && !T ? 6.5 : 5;
-    out.push('<ellipse cx="' + (70 - eyeGap - 7) + '" cy="' + (eyeY + 9) + '" rx="' + blush + '" ry="' + (blush * 0.62) + '" fill="#F7A1B0" opacity=".75"/>');
-    out.push('<ellipse cx="' + (70 + eyeGap + 7) + '" cy="' + (eyeY + 9) + '" rx="' + blush + '" ry="' + (blush * 0.62) + '" fill="#F7A1B0" opacity=".75"/>');
-
-    // S: 주근깨
-    if (hasMbti && !N && r() < 0.6) {
-      [[-1, 0], [1, 0]].forEach(function (s) {
-        var x = 70 + s[0] * (eyeGap + 7);
-        out.push('<circle cx="' + (x - 2) + '" cy="' + (eyeY + 6) + '" r="1" fill="#C98B6B"/><circle cx="' + (x + 2) + '" cy="' + (eyeY + 7) + '" r="1" fill="#C98B6B"/>');
-      });
-    }
-
-    // 눈
-    var wink = P && E && r() < 0.5;
+    // 얼굴 (끄덕이기용 묶음)
+    out.push('<g class="pm-face">');
+    var bw = hasMbti && !T ? 10 : 8.5;
+    out.push('<ellipse cx="41" cy="95" rx="' + bw + '" ry="' + (bw * 0.6) + '" fill="url(#' + uid + 'c)"/><ellipse cx="99" cy="95" rx="' + bw + '" ry="' + (bw * 0.6) + '" fill="url(#' + uid + 'c)"/>');
+    if (hasMbti && !N && r() < 0.6) out.push(part('freckles'));
+    var wink = P_ && E && r() < 0.5;
     var calm = hasMbti && !E && r() < 0.45;
-    var eyeR = E ? 5.6 : 4.4;
-    var iris = r() < 0.5 ? INK : st.d;
-    [-1, 1].forEach(function (s, i) {
-      var x = 70 + s * eyeGap;
-      if ((wink && i === 1) || opts.mood === 'joy') {
-        out.push('<path d="M' + (x - 5) + ' ' + (eyeY + 1) + ' Q' + x + ' ' + (eyeY - 5) + ' ' + (x + 5) + ' ' + (eyeY + 1) + '" stroke="' + INK + '" stroke-width="2.6" fill="none" stroke-linecap="round"/>');
-      } else if (calm) {
-        out.push('<path d="M' + (x - 5) + ' ' + eyeY + ' Q' + x + ' ' + (eyeY + 4) + ' ' + (x + 5) + ' ' + eyeY + '" stroke="' + INK + '" stroke-width="2.6" fill="none" stroke-linecap="round"/>');
-      } else {
-        out.push('<ellipse cx="' + x + '" cy="' + eyeY + '" rx="' + eyeR + '" ry="' + (eyeR * 1.12) + '" fill="' + iris + '"/>');
-        out.push('<circle cx="' + (x - 1.6) + '" cy="' + (eyeY - 2) + '" r="' + (eyeR * 0.38) + '" fill="#fff"/>');
-        if (E) out.push('<circle cx="' + (x + 1.8) + '" cy="' + (eyeY + 1.8) + '" r="1" fill="#fff" opacity=".8"/>');
-      }
-      // T: 또렷한 눈썹
-      if (hasMbti && T) {
-        var y0 = eyeY - 10;
-        out.push('<path d="M' + (x - s * 7) + ' ' + (y0 - 1) + ' L' + (x + s * 4) + ' ' + (y0 + 3) + '" stroke="' + INK + '" stroke-width="2.6" stroke-linecap="round"/>');
-      }
-    });
-
-    // N: 눈가 반짝
-    if (hasMbti && N) out.push(spark(70 + eyeGap + 13, eyeY - 10, 4, '#FFD54A'));
-
-    // 입
+    var eyes = opts.mood === 'joy' ? 'joy' : wink ? 'wink' : calm ? 'calm' : E ? 'big' : 'small';
+    out.push(part('eye_' + eyes + '_L') + part('eye_' + eyes + '_R'));
+    if (hasMbti && T) out.push(part('brows'));
     var mouths = E ? ['open', 'open', 'smile', 'cat'] : ['smile', 'smile', 'small', 'cat'];
     var m = hasMbti ? pick(r, mouths) : 'smile';
     if (opts.mood === 'joy') m = 'open';
-    var my = eyeY + 11;
-    if (m === 'open') out.push('<path d="M64 ' + my + ' Q70 ' + (my + 9) + ' 76 ' + my + ' Z" fill="#E8606F" stroke="' + INK + '" stroke-width="2" stroke-linejoin="round"/>');
-    else if (m === 'cat') out.push('<path d="M63 ' + my + ' Q66.5 ' + (my + 4) + ' 70 ' + my + ' Q73.5 ' + (my + 4) + ' 77 ' + my + '" stroke="' + INK + '" stroke-width="2.2" fill="none" stroke-linecap="round"/>');
-    else if (m === 'small') out.push('<path d="M67 ' + (my + 1) + ' Q70 ' + (my + 3.5) + ' 73 ' + (my + 1) + '" stroke="' + INK + '" stroke-width="2.2" fill="none" stroke-linecap="round"/>');
-    else out.push('<path d="M64 ' + my + ' Q70 ' + (my + 6) + ' 76 ' + my + '" stroke="' + INK + '" stroke-width="2.4" fill="none" stroke-linecap="round"/>');
-
-    // 보석 베레모 (탄생석)
-    out.push('<g transform="rotate(' + tilt + ' 70 60)">');
-    out.push(beret(st, uid, r));
-    if (hasMbti && N) out.push(star(48, 56, 6, '#FFD54A'));
-    // 고등: 고글
-    if (stage >= 2) {
-      out.push('<rect x="40" y="64" width="60" height="6" rx="3" fill="#5A4636"/>');
-      out.push('<g fill="#9FB6C8" stroke="#6B5544" stroke-width="2.4"><rect x="50" y="56" width="17" height="13" rx="5"/><rect x="73" y="56" width="17" height="13" rx="5"/></g>');
-      out.push('<path d="M53 59 l5 0" stroke="#fff" stroke-width="2" stroke-linecap="round"/>');
-    }
+    out.push(part('mouth_' + m));
+    if (opts.acc) out.push(part('acc_' + opts.acc));
     out.push('</g>');
 
-    // 애니어그램 물건 (오른손)
-    if (ENN[enn]) out.push(prop(enn, st));
-
-    // 1~3등 왕관
-    if (opts.rank >= 1 && opts.rank <= 3) out.push(crown(opts.rank, tilt));
-
+    if (opts.pin) out.push(part('pin_' + opts.pin));
+    if (hasMbti && N) out.push(part('sparkle') + part('star'));
+    if (ENN[enn]) out.push('<g class="pm-prop">' + part('item_' + enn) + '</g>');
+    if (opts.rank >= 1 && opts.rank <= 3) out.push(part('crown_' + opts.rank));
     out.push('</g>');
 
     // 단계 안 성장도 → 반짝임 (최대 4개)
     var n = Math.round((opts.progress != null ? opts.progress : av.progress || 0) * 4);
-    var spots = [[18, 70], [122, 64], [14, 118], [126, 116]];
+    var spots = [[12, 66], [128, 60], [10, 118], [130, 116]];
     for (var k = 0; k < n; k++) out.push('<g class="pm-spark" style="animation-delay:' + (k * 0.35) + 's">' + spark(spots[k][0], spots[k][1], 5.5, st.l === '#FFFDF8' ? '#FFD54A' : st.l) + '</g>');
-
     out.push('</svg>');
     return out.join('');
   }
 
-  function beret(st, uid, r) {
-    // 둥근 베레모를 여러 면(삼각형)으로 나눠 보석처럼
-    var s = [];
-    s.push('<path d="M26 72 Q22 46 50 36 Q72 28 96 38 Q120 50 114 70 Q100 62 70 63 Q40 64 26 72 Z" fill="url(#' + uid + 'g)" stroke="' + INK + '" stroke-width="2.6" stroke-linejoin="round"/>');
-    var pts = [[34, 58], [48, 44], [62, 37], [78, 36], [94, 42], [106, 54]];
-    var cx = 70, cy = 50;
-    for (var i = 0; i < pts.length - 1; i++) {
-      var a = pts[i], b = pts[i + 1];
-      var shade = i % 2 ? st.l : st.c;
-      s.push('<path d="M' + cx + ' ' + cy + ' L' + a[0] + ' ' + a[1] + ' L' + b[0] + ' ' + b[1] + ' Z" fill="' + shade + '" opacity="' + (0.35 + r() * 0.3).toFixed(2) + '"/>');
-    }
-    s.push('<path d="M' + cx + ' ' + cy + ' L28 68 M' + cx + ' ' + cy + ' L112 66 M' + cx + ' ' + cy + ' L70 63" stroke="#fff" stroke-width="1.2" opacity=".55"/>');
-    s.push('<path d="M40 44 Q52 36 62 36" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" opacity=".8"/>');
-    // 띠
-    s.push('<path d="M27 71 Q70 58 113 69 L112 75 Q70 65 28 77 Z" fill="' + st.d + '" stroke="' + INK + '" stroke-width="2" stroke-linejoin="round"/>');
-    // 꼭지 보석
-    s.push('<path d="M70 26 l5 5 l-5 6 l-5 -6 z" fill="' + st.l + '" stroke="' + INK + '" stroke-width="1.8" stroke-linejoin="round"/>');
-    return s.join('');
+  /** 같은 탄생석+MBTI가 겹치는 사람에게 배지·얼굴 장식을 나눠 줌. list: 아바타 배열 → { id: {pin, acc} } */
+  function distinct(list) {
+    var groups = {}, outp = {};
+    list.slice().sort(function (a, b) { return String(a.id) < String(b.id) ? -1 : 1; }).forEach(function (a) {
+      var k = (a.month || 0) + '|' + (a.mbti || '');
+      (groups[k] = groups[k] || []).push(a);
+    });
+    var ACC = [3, 4, 5, 6, 1, 2];
+    Object.keys(groups).forEach(function (k) {
+      groups[k].forEach(function (a, i) {
+        if (!i) return;
+        var s = Number(a.seed) || i * 7;
+        outp[a.id] = { pin: 1 + (s + i) % 8, acc: i >= 2 ? ACC[(s + i) % ACC.length] : 0 };
+      });
+    });
+    return outp;
   }
 
   function prop(n, st) {
@@ -294,5 +247,5 @@
     return parts.join(' · ');
   }
 
-  global.PMAvatar = { svg: svg, line: line, stoneOf: stoneOf, describe: describe, STONES: STONES, ENN_NAME: ENN_NAME, ENN_ITEM: ENN, esc: esc };
+  global.PMAvatar = { svg: svg, line: line, stoneOf: stoneOf, describe: describe, distinct: distinct, TEACHERS: TEACHERS, STONES: STONES, ENN_NAME: ENN_NAME, ENN_ITEM: ENN, esc: esc };
 })(window);

@@ -31,8 +31,11 @@ const SHEETS = {
 
 // 수강생: 개인ID | 이름 | 생년월일 | 인증번호 | 상태 | (미사용) | (미사용) | 최근출석 | 실패횟수 | 잠금해제시각 | 반ID | MBTI | 애니어그램
 const ST = { ID: 0, NAME: 1, BIRTH: 2, PIN: 3, STATUS: 4, LAST: 7, FAIL: 8, LOCK: 9, CLASS: 10, MBTI: 11, ENN: 12, N: 13 };
-// 반: 반ID | 반이름 | 가입코드(미사용) | 시작일 | 종료일 | 수업요일 | 정원 | 가입허용(미사용) | 승인필요(미사용) | 메모
-const CL = { ID: 0, NAME: 1, CODE: 2, START: 3, END: 4, DAYS: 5, CAP: 6, OPEN: 7, APPROVE: 8, MEMO: 9, N: 10 };
+// 반: 반ID | 반이름 | 가입코드(미사용) | 시작일 | 종료일 | 수업요일 | 정원 | 가입허용(미사용) | 승인필요(미사용) | 메모 | 수업시간(아침/저녁/둘 다)
+const CL = { ID: 0, NAME: 1, CODE: 2, START: 3, END: 4, DAYS: 5, CAP: 6, OPEN: 7, APPROVE: 8, MEMO: 9, SLOT: 10, N: 11 };
+const SLOTS = ['아침', '저녁', '둘 다'];
+// 수업 시간은 '설정' 탭의 '아침수업' · '저녁수업' 줄 (예: 10:00~12:00)
+const DEFAULT_SCHEDULE = { '아침수업': '10:00~12:00', '저녁수업': '19:30~21:30' };
 // 출석: 일시 | 날짜 | 개인ID | 이름 | 반ID | 순서 | 성장점수 | 기기
 const AT = { TIME: 0, DATE: 1, SID: 2, NAME: 3, CLASS: 4, ORDER: 5, POINTS: 6, BY: 7, N: 8 };
 // 성장단계: 단계 이름 | 필요 성장점수 | 설명
@@ -181,7 +184,34 @@ function sStage_(req) {
     total: total,
     arrivals: arrived,
     stages: growthStages_().map(function (g) { return g.name; }),
+    schedule: classSchedule_(cls),
   };
+}
+
+/** 이 반의 오늘 수업 시간: [{ name: '아침 수업', start: '10:00', end: '12:00' }, …] */
+function classSchedule_(cls) {
+  const all = scheduleOf_(getSettings_());
+  const slot = cls.slot || '둘 다';
+  return all.filter(function (x) { return slot === '둘 다' || x.slot === slot; });
+}
+
+function scheduleOf_(s) {
+  return [['아침', '아침수업'], ['저녁', '저녁수업']].map(function (p) {
+    const t = parseRange_(s[p[1]] == null || s[p[1]] === '' ? DEFAULT_SCHEDULE[p[1]] : s[p[1]]);
+    return t ? { slot: p[0], name: p[0] + ' 수업', start: t[0], end: t[1] } : null;
+  }).filter(Boolean);
+}
+
+/** '19:30~21:30', '19:30-21:30', '오후 7:30 ~ 9:30' 대신 24시간 표기만 받습니다. 시간 셀(Date)도 받음. */
+function parseRange_(v) {
+  if (v instanceof Date) return null;
+  const m = String(v || '').match(/(\d{1,2}):(\d{2})\s*[~\-–]\s*(\d{1,2}):(\d{2})/);
+  if (!m) return null;
+  const a = Number(m[1]) * 60 + Number(m[2]);
+  const b = Number(m[3]) * 60 + Number(m[4]);
+  if (a >= b || b > 24 * 60) return null;
+  const f = function (n) { return ('0' + Math.floor(n / 60)).slice(-2) + ':' + ('0' + (n % 60)).slice(-2); };
+  return [f(a), f(b)];
 }
 
 function todayArrivals_(classId, date) {
@@ -353,6 +383,7 @@ function classes_() {
       open: r[CL.OPEN] !== false && String(r[CL.OPEN]).toUpperCase() !== 'FALSE',
       approve: isTrue_(r[CL.APPROVE]),
       memo: String(r[CL.MEMO] || ''),
+      slot: SLOTS.indexOf(String(r[CL.SLOT] || '').trim()) >= 0 ? String(r[CL.SLOT]).trim() : '둘 다',
       rowNum: i + 2,
     });
   });
@@ -408,7 +439,7 @@ function classSheet_() {
   let sh = ss.getSheetByName(SHEETS.CLASS);
   if (!sh) {
     sh = ss.insertSheet(SHEETS.CLASS);
-    sh.getRange(1, 1, 1, CL.N).setValues([['반ID', '반이름', '가입코드', '시작일', '종료일', '수업요일', '정원', '가입허용', '승인필요', '메모']]).setFontWeight('bold');
+    sh.getRange(1, 1, 1, CL.N).setValues([['반ID', '반이름', '가입코드', '시작일', '종료일', '수업요일', '정원', '가입허용', '승인필요', '메모', '수업시간']]).setFontWeight('bold');
     sh.setFrozenRows(1);
   }
   return sh;

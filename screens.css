@@ -26,7 +26,18 @@ button { font: inherit; color: inherit; cursor: pointer; }
 /* ═════════════════════════ 교육장 모니터 ═════════════════════════ */
 .stage-body { background: #111; overflow: hidden; }
 .stage { position: fixed; inset: 0; overflow: hidden; container-type: size; }
-.stage-room, .stage-room svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.stage-room { position: absolute; inset: 0; }
+.room-bg { position: absolute; inset: 0; background-size: cover; background-position: center; }
+.room-door { position: absolute; perspective: 60cqw; }
+.room-door img { position: absolute; inset: 0; width: 100%; height: 100%; transform-origin: 100% 50%; transition: transform .7s cubic-bezier(.3, 1.2, .5, 1), filter .7s; }
+.room-door-glow { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 60%, #FFFFFF 0%, #FFE9A8 55%, rgba(255, 210, 110, .0) 100%); opacity: 0; transition: opacity .5s; }
+.door-open .room-door img { transform: rotateY(78deg); filter: brightness(.8); }
+.door-open .room-door-glow { opacity: 1; animation: flicker 1.2s ease-in-out infinite alternate; }
+.room-board { position: absolute; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; color: #F4F8F2; font-family: "Pretendard Variable", sans-serif; padding: 1cqw 2cqw; gap: .3cqw; text-shadow: 0 0 .3cqw rgba(255, 255, 255, .25); }
+.rb-kicker { color: #FFE58A; font-weight: 700; font-size: 1.3cqw; }
+.rb-title { font-size: 2.9cqw; font-weight: 800; line-height: 1.15; word-break: keep-all; }
+.rb-phrase { font-size: 1.35cqw; opacity: .9; }
+.rb-motto { font-family: Georgia, serif; font-size: 1.1cqw; opacity: .65; margin-top: .4cqw; }
 .stage-crowd { position: absolute; inset: 0; }
 .stage-fx { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
 .stage-fx i { position: absolute; bottom: -10px; width: 6px; height: 6px; border-radius: 50%; animation: rise linear infinite; opacity: 0; }
@@ -44,47 +55,147 @@ button { font: inherit; color: inherit; cursor: pointer; }
 @keyframes beam { from { opacity: .55; } to { opacity: 1; } }
 @keyframes spin { to { transform: rotate(360deg); } }
 
-.mate { position: absolute; width: calc(10.6cqw * var(--s)); transform: translate(-50%, -100%); }
+/* 캐릭터: 발 위치(left/top)에 붙고, 뒤로 갈수록 작게(--s). 말풍선·이름은 화면에서 늘 같은 크기로 보이게 1/--s 보정 */
+.mate { position: absolute; width: 11cqw; transform: translate(-50%, -100%) scale(var(--s, 1)); transform-origin: 50% 100%; will-change: left, top; }
 .mate svg { width: 100%; height: auto; display: block; overflow: visible; }
-.mate-bob { animation: bob 3.2s ease-in-out infinite; animation-delay: var(--d); transform-origin: 50% 100%; }
+.mate-flip { transform: scaleX(var(--dir, 1)); transition: transform .25s; transform-origin: 50% 100%; }
+.mate-bob { animation: bob 3.2s ease-in-out infinite; transform-origin: 50% 100%; }
 @keyframes bob { 0%, 100% { transform: translateY(0) scaleY(1); } 50% { transform: translateY(-3%) scaleY(1.02); } }
 .mate.arrive .mate-bob { animation: drop .9s cubic-bezier(.2, 1.4, .4, 1) both, bob 3.2s ease-in-out .9s infinite; }
 @keyframes drop { 0% { transform: translateY(-60vh) scale(.6); opacity: 0; } 60% { opacity: 1; } 100% { transform: none; opacity: 1; } }
-.stage-names { position: absolute; inset: 0; pointer-events: none; z-index: 950; }
-.mate-name { position: absolute; transform: translate(-50%, -40%); white-space: nowrap; font-weight: 800; font-size: calc(1.25cqw * var(--s) + 3px); padding: .15em .7em; border-radius: 999px; background: rgba(255,255,255,.92); color: var(--ink); box-shadow: 0 2px 6px rgba(0,0,0,.18); }
-.mate-name.late { animation: fade 1s .6s both; }
+/* 걷기·뛰기: 뒤뚱뒤뚱 */
+.mate.walking .mate-bob { animation: waddle .46s ease-in-out infinite; }
+.mate.running .mate-bob { animation: run .28s ease-in-out infinite; }
+@keyframes waddle { 0%, 100% { transform: rotate(-5deg) translateY(0); } 25% { transform: rotate(0) translateY(-6%); } 50% { transform: rotate(5deg) translateY(0); } 75% { transform: rotate(0) translateY(-6%); } }
+@keyframes run { 0%, 100% { transform: rotate(8deg) translateY(0); } 50% { transform: rotate(10deg) translateY(-10%); } }
+.mate.walking .pm-arm-l, .mate.running .pm-arm-l { animation: swingL .46s ease-in-out infinite; }
+.mate.running .pm-arm-l { animation-duration: .28s; }
+/* SVG 부분 움직임 기준점 (viewBox 좌표) */
+.pm-arm-l { transform-box: view-box; transform-origin: 50px 124px; }
+.pm-arm-r, .pm-prop { transform-box: view-box; transform-origin: 112px 104px; }
+.pm-face { transition: transform .2s; }
+.pm-head { transform-box: view-box; transform-origin: 70px 116px; }
+@keyframes swingL { 0%, 100% { transform: rotate(-14deg); } 50% { transform: rotate(14deg); } }
+/* 동작 */
+.mate.hop .mate-bob { animation: hop .7s cubic-bezier(.3, 1.6, .5, 1); }
+@keyframes hop { 0%, 100% { transform: none; } 40% { transform: translateY(-22%) scale(1.04, .96); } 70% { transform: translateY(0) scale(1.06, .92); } }
+.mate.wave .pm-prop, .mate.wave .mate-bob { animation: wave .35s ease-in-out 4 alternate; }
+@keyframes wave { from { transform: rotate(-5deg); } to { transform: rotate(5deg); } }
+.mate.hand .pm-prop { animation: hand 2.4s ease-in-out; }
+.mate.seated.hand .mate-bob { animation: handbody 2.4s ease-in-out; }
+@keyframes handbody { 0%, 100% { transform: translateY(-20%); } 15%, 85% { transform: translateY(-28%) rotate(4deg); } }
+@keyframes hand { 0%, 100% { transform: none; } 15%, 85% { transform: translateY(-14px) rotate(-12deg); } 50% { transform: translateY(-18px) rotate(10deg); } }
+.mate.point .mate-bob { animation: point .4s ease-in-out 3 alternate; }
+@keyframes point { from { transform: rotate(0); } to { transform: rotate(-3deg) translateY(-2%); } }
+.mate.nod .pm-face, .mate.nod2 .pm-face { animation: nod .5s ease-in-out 2; }
+.mate.seated.nod .mate-bob { animation: nodbody .5s ease-in-out 2; }
+@keyframes nod { 50% { transform: translateY(2.5px); } }
+@keyframes nodbody { 0%, 100% { transform: translateY(-20%); } 50% { transform: translateY(-19%) rotate(2deg); } }
+.mate.spin .mate-bob { animation: spin2 .9s ease-in-out; }
+@keyframes spin2 { 50% { transform: scaleX(-1) translateY(-8%); } }
+.mate.giggle .mate-bob { animation: giggle .15s linear 8; }
+@keyframes giggle { 50% { transform: rotate(4deg) translateY(-2%); } }
+.mate.dance .mate-bob { animation: dance .45s ease-in-out 4; }
+@keyframes dance { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-12deg) translateY(-8%); } 75% { transform: rotate(12deg) translateY(-8%); } }
+.mate.bow .mate-bob { animation: bow 1s ease-in-out; }
+@keyframes bow { 40%, 60% { transform: rotate(14deg) translateY(4%); } }
+.mate.write .pm-prop { animation: write .25s ease-in-out 8 alternate; }
+@keyframes write { from { transform: rotate(6deg); } to { transform: rotate(14deg) translateX(2px); } }
+/* 문으로 사라지기·나타나기 */
+.mate.gone { opacity: 0; transition: opacity .35s; }
+.mate.hidden-in { opacity: 0; }
+/* 교실: 앉아서 듣기 */
+.mate.seated .mate-bob { animation: sitbob 4s ease-in-out infinite; }
+@keyframes sitbob { 0%, 100% { transform: translateY(-20%); } 50% { transform: translateY(-21.5%); } }
+.mate.seated .pm-shadow { display: none; }
+.mate.seated.hop .mate-bob { animation: sithop .6s ease-out; }
+@keyframes sithop { 0%, 100% { transform: translateY(-20%); } 40% { transform: translateY(-32%); } }
+.desk { position: absolute; width: 7.8cqw; transform: translate(-50%, -100%) scale(var(--s, 1)); transform-origin: 50% 100%; pointer-events: none; }
+.desk img, .chair img { display: block; width: 100%; height: auto; }
+.chair { position: absolute; width: 4.4cqw; transform: translate(-50%, -100%) scale(var(--s, 1)); transform-origin: 50% 100%; pointer-events: none; }
+.mate.teacher .mate-name { background: #FFC21A; }
+
+.stage-names { display: none; }
+.mate-name { position: absolute; left: 50%; top: 100%; transform: translate(-50%, -60%); white-space: nowrap; font-weight: 800; font-size: calc((1cqw + 3px) / var(--s, 1) * (.65 + .35 * var(--s, 1))); padding: .12em .65em; border-radius: 999px; background: rgba(255,255,255,.92); color: var(--ink); box-shadow: 0 2px 6px rgba(0,0,0,.18); }
+.mate.seated .mate-name { display: none; }
+.desk-name { position: absolute; left: 50%; bottom: 14%; transform: translateX(-50%); white-space: nowrap; font-weight: 800; font-size: calc((1cqw + 3px) / var(--s, 1) * (.65 + .35 * var(--s, 1))); padding: .1em .6em; border-radius: 999px; background: rgba(255,255,255,.92); color: var(--ink); box-shadow: 0 2px 6px rgba(0,0,0,.2); }
+.desk-name:empty { display: none; }
+.desk-name.r1 { background: #FFD54A; } .desk-name.r2 { background: #E6ECF2; } .desk-name.r3 { background: #F2BE8C; }
+.mate.arrive .mate-name { animation: fade 1s .6s both; }
 .mate-name.r1 { background: #FFD54A; } .mate-name.r2 { background: #E6ECF2; } .mate-name.r3 { background: #F2BE8C; }
-.mate-say { position: absolute; left: 50%; bottom: 100%; transform: translate(-50%, 10px) scale(.9); background: #fff; color: var(--ink); border-radius: 14px; padding: .5em .8em; font-size: calc(1.05cqw + 4px); font-weight: 700; white-space: nowrap; box-shadow: 0 6px 18px rgba(0,0,0,.25); opacity: 0; transition: .3s; pointer-events: none; z-index: 5; }
-.mate-say::after { content: ''; position: absolute; left: 50%; bottom: -8px; margin-left: -8px; border: 8px solid transparent; border-top-color: #fff; border-bottom: 0; }
-.mate.talking { z-index: 999 !important; }
+.mate-say { position: absolute; left: 50%; bottom: 96%; transform: translate(-50%, 10px) scale(.9); transform-origin: 50% 100%; background: #fff; color: var(--ink); border-radius: 1em; padding: .5em .85em; font-size: calc(1.15cqw / var(--s, 1)); font-weight: 700; white-space: nowrap; box-shadow: 0 6px 18px rgba(0,0,0,.25); opacity: 0; transition: opacity .25s, transform .25s; pointer-events: none; z-index: 5; }
+.mate-say::after { content: ''; position: absolute; left: 50%; bottom: -.5em; margin-left: -.5em; border: .5em solid transparent; border-top-color: #fff; border-bottom: 0; }
+.mate.talking:not(.seated) { z-index: 2000 !important; }
 .mate.talking .mate-say { opacity: 1; transform: translate(-50%, 0) scale(1); }
+.mate.teacher .mate-say { background: #FFF3CF; border: .12em solid #FFC21A; }
+.mate.teacher .mate-say::after { border-top-color: #FFC21A; }
+.mate-emo { position: absolute; left: 72%; top: 0; font-size: calc(2.2cqw / var(--s, 1)); opacity: 0; pointer-events: none; }
+.mate-emo img, .float-fx img { width: 1.25em; height: 1.25em; object-fit: contain; display: block; }
+.mate.teacher.assist .mate-name { font-size: calc((.85cqw + 2px) / var(--s, 1) * (.65 + .35 * var(--s, 1))); background: #FFF3CF; }
+.mate.emo-on .mate-emo { animation: emo 1.6s ease-out; }
+@keyframes emo { 0% { opacity: 0; transform: translateY(20%) scale(.4); } 20% { opacity: 1; transform: translateY(-20%) scale(1.1); } 80% { opacity: 1; transform: translateY(-40%); } 100% { opacity: 0; transform: translateY(-70%); } }
+.float-fx { position: absolute; transform: translate(-50%, -50%); font-size: 3.2cqw; z-index: 2100; pointer-events: none; animation: floatfx 1.6s ease-out forwards; }
+@keyframes floatfx { 0% { opacity: 0; transform: translate(-50%, 0) scale(.4); } 25% { opacity: 1; transform: translate(-50%, -40%) scale(1.2); } 100% { opacity: 0; transform: translate(-50%, -160%) scale(1); } }
 .pm-spark { animation: twinkle 1.8s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
 .pm-glow { animation: flicker 2.6s ease-in-out infinite alternate; }
 @keyframes twinkle { 0%, 100% { opacity: .35; transform: scale(.7); } 50% { opacity: 1; transform: scale(1.15); } }
 
-.burst { position: absolute; width: 0; height: 0; z-index: 998; }
+/* 방의 문: 열리면 문짝이 접히고 빛이 새어 나옴 */
+.rm-door { transform-box: fill-box; transform-origin: 100% 50%; transition: transform .6s cubic-bezier(.3, 1.3, .5, 1); }
+.door-open .rm-door { transform: scaleX(.12) skewY(-6deg); }
+.rm-door-light { opacity: .6; transition: opacity .5s; }
+.door-open .rm-door-light { opacity: 1; animation: flicker 1.2s ease-in-out infinite alternate; }
+
+.burst { position: absolute; width: 0; height: 0; z-index: 2100; }
 .burst i { position: absolute; width: 1.1cqw; height: 1.1cqw; background: #FFE58A; border-radius: 2px; transform: rotate(var(--a)) translateY(0) rotate(45deg); animation: burst 1.2s ease-out forwards; }
+.burst.small i { width: .7cqw; height: .7cqw; }
 @keyframes burst { to { transform: rotate(var(--a)) translateY(-9cqw) rotate(45deg) scale(.2); opacity: 0; } }
 
-.stage-top { position: absolute; left: 0; right: 0; top: 0; display: flex; justify-content: space-between; align-items: flex-start; padding: 2.2cqw 2.6cqw; pointer-events: none; z-index: 1000; }
+.stage-top { position: absolute; left: 0; right: 0; top: 0; display: flex; justify-content: space-between; align-items: flex-start; padding: 2.2cqw 2.6cqw; pointer-events: none; z-index: 2500; }
 .stage-title { background: rgba(43,38,32,.72); color: #fff; padding: 1.1cqw 1.8cqw; border-radius: 1.4cqw; backdrop-filter: blur(4px); max-width: 52cqw; }
 .stage-kicker { display: inline-block; background: var(--yellow); color: var(--ink); font-weight: 800; font-size: 1.05cqw; padding: .25cqw .8cqw; border-radius: .6cqw; }
 .stage-title h1 { margin: .5cqw 0 .2cqw; font-size: 2.9cqw; line-height: 1.15; }
 .stage-title p { margin: 0; font-size: 1.35cqw; color: rgba(255,255,255,.82); }
 .stage-title p:empty { display: none; }
-.stage-info { background: rgba(255,255,255,.9); border-radius: 1.4cqw; padding: 1cqw 1.6cqw; text-align: right; }
-.stage-clock { font-size: 3cqw; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
-.stage-date { font-size: 1.2cqw; color: var(--ink-2); margin: .3cqw 0 .6cqw; }
+.stage-info { background: rgba(255,255,255,.93); border-radius: 1.4cqw; padding: 1cqw 1.5cqw 1.1cqw; text-align: right; min-width: 17cqw; box-shadow: 0 .6cqw 1.6cqw rgba(0,0,0,.25); }
+.stage-clock { font-size: 3.4cqw; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+.stage-clock small { font-size: 1.6cqw; color: var(--ink-3); margin-left: .15cqw; }
+.stage-date { font-size: 1.15cqw; color: var(--ink-2); margin: .35cqw 0 .7cqw; }
+.stage-timer { text-align: left; background: var(--ink); color: #fff; border-radius: 1cqw; padding: .7cqw 1cqw .8cqw; margin-bottom: .7cqw; }
+.t-label { font-size: 1.05cqw; color: rgba(255,255,255,.75); font-weight: 700; white-space: nowrap; }
+.t-value { font-size: 2.6cqw; font-weight: 900; font-variant-numeric: tabular-nums; color: var(--yellow); line-height: 1.15; white-space: nowrap; }
+.t-bar { height: .45cqw; background: rgba(255,255,255,.18); border-radius: 99px; overflow: hidden; margin-top: .35cqw; }
+.t-bar i { display: block; height: 100%; width: 0; background: var(--yellow); border-radius: 99px; transition: width 1s linear; }
+.stage-timer.soon { background: #C62828; animation: pulseBox 1s ease-in-out infinite alternate; }
+.stage-timer.soon .t-value { color: #fff; }
+.stage-timer.class { background: #2F5A48; }
+.stage-timer.class .t-value { color: #FFE58A; }
+.stage-timer.class .t-bar i { background: #8FE3B0; }
+.stage-timer.none .t-value, .stage-timer.done .t-value { font-size: 1.7cqw; }
+@keyframes pulseBox { from { box-shadow: 0 0 0 0 rgba(198,40,40,.6); } to { box-shadow: 0 0 0 .6cqw rgba(198,40,40,0); } }
+.stage-count .lbl { font-size: 1.1cqw; color: var(--ink-2); font-weight: 700; margin-right: .5cqw; }
 .stage-count b { font-size: 2.4cqw; font-variant-numeric: tabular-nums; }
-.stage-count span { font-size: 1.3cqw; color: var(--ink-2); margin-left: .3cqw; }
-.stage-foot { position: absolute; left: 50%; transform: translateX(-50%); top: 1cqw; color: rgba(255,255,255,.85); background: rgba(43,38,32,.45); padding: .3cqw 1.2cqw; border-radius: 999px; font-size: 1cqw; letter-spacing: .14em; font-weight: 700; z-index: 1000; text-shadow: 0 1px 3px rgba(0,0,0,.6); }
+.stage-count span#total { font-size: 1.3cqw; color: var(--ink-2); margin-left: .3cqw; }
+/* 마지막 10초 · 수업 시작 배너 · 장면 전환 */
+.big-count { position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%); font-size: 18cqw; font-weight: 900; color: #fff; -webkit-text-stroke: .5cqw var(--ink); text-shadow: 0 1cqw 0 var(--ink), 0 2cqw 4cqw rgba(0,0,0,.4); z-index: 3000; pointer-events: none; font-variant-numeric: tabular-nums; }
+.big-count.pop { animation: bigpop .9s cubic-bezier(.2, 1.5, .4, 1); }
+@keyframes bigpop { 0% { transform: translate(-50%, -50%) scale(1.8); opacity: 0; } 30% { opacity: 1; } 100% { transform: translate(-50%, -50%) scale(1); opacity: .95; } }
+.stage-banner { position: absolute; left: 50%; top: 38%; transform: translate(-50%, -50%) scale(.6); background: var(--yellow); color: var(--ink); border: .4cqw solid var(--ink); border-radius: 2cqw; padding: 1.4cqw 4cqw; text-align: center; z-index: 3001; opacity: 0; transition: .45s cubic-bezier(.2, 1.4, .4, 1); box-shadow: 0 1cqw 0 var(--ink), 0 2cqw 4cqw rgba(0,0,0,.35); }
+.stage-banner.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+.stage-banner b { display: block; font-size: 6cqw; font-weight: 900; line-height: 1.1; }
+.stage-banner span { display: block; font-size: 1.8cqw; font-weight: 700; margin-top: .4cqw; }
+.stage-banner span:empty { display: none; }
+.stage-wipe { position: absolute; inset: 0; z-index: 2900; pointer-events: none; background: radial-gradient(circle at 93.5% 55%, #FFF6D8 0%, #FFC21A 60%); clip-path: circle(0% at 93.5% 55%); }
+.stage-wipe.go { animation: wipe 1.4s ease-in-out forwards; }
+@keyframes wipe { 0% { clip-path: circle(0% at 93.5% 55%); } 45%, 55% { clip-path: circle(150% at 93.5% 55%); } 100% { clip-path: circle(150% at 6% 55%); opacity: 0; } }
+.stage-foot { position: absolute; left: 50%; transform: translateX(-50%); top: 1cqw; color: rgba(255,255,255,.85); background: rgba(43,38,32,.45); padding: .3cqw 1.2cqw; border-radius: 999px; font-size: 1cqw; letter-spacing: .14em; font-weight: 700; z-index: 2500; text-shadow: 0 1px 3px rgba(0,0,0,.6); }
 .stage-foot span { margin-left: 1cqw; letter-spacing: .04em; font-style: italic; font-weight: 500; }
-.stage-empty { position: absolute; left: 50%; top: 66%; transform: translate(-50%, -50%); text-align: center; background: rgba(255,255,255,.9); padding: 1.6cqw 3cqw; border-radius: 2cqw; z-index: 900; }
+.stage-empty { position: absolute; left: 50%; top: 66%; transform: translate(-50%, -50%); text-align: center; background: rgba(255,255,255,.9); padding: 1.6cqw 3cqw; border-radius: 2cqw; z-index: 2400; }
 .stage-empty .crown { font-size: 4cqw; animation: bob 2s ease-in-out infinite; }
 .stage-empty p { margin: .4cqw 0; font-size: 1.4cqw; color: var(--ink-2); }
 .stage-empty b { font-size: 2cqw; }
 
-.stage-hello { position: absolute; left: 50%; top: 18%; transform: translateX(-50%) translateY(-20px); display: flex; align-items: center; gap: 1.6cqw; background: #fff; border-radius: 2cqw; padding: 1.2cqw 2.4cqw 1.2cqw 1.4cqw; box-shadow: 0 1.2cqw 3cqw rgba(0,0,0,.35); z-index: 1001; opacity: 0; transition: .4s cubic-bezier(.2, 1.3, .4, 1); border: .35cqw solid var(--yellow); }
+.stage-hello { position: absolute; left: 50%; top: 18%; transform: translateX(-50%) translateY(-20px); display: flex; align-items: center; gap: 1.6cqw; background: #fff; border-radius: 2cqw; padding: 1.2cqw 2.4cqw 1.2cqw 1.4cqw; box-shadow: 0 1.2cqw 3cqw rgba(0,0,0,.35); z-index: 2600; opacity: 0; transition: .4s cubic-bezier(.2, 1.3, .4, 1); border: .35cqw solid var(--yellow); }
 .stage-hello.show { opacity: 1; transform: translateX(-50%); }
 .stage-hello-av { width: 10cqw; }
 .stage-hello-av svg { width: 100%; height: auto; display: block; }
@@ -92,13 +203,13 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .stage-hello-sub { margin: .3cqw 0 .6cqw; font-size: 1.5cqw; color: var(--ink-2); font-weight: 700; }
 .stage-hello-line { margin: 0; font-size: 1.6cqw; }
 
-.stage-menu-btn { position: absolute; right: 1.2cqw; bottom: 1.2cqw; width: 44px; height: 44px; border-radius: 50%; border: 0; background: rgba(255,255,255,.85); font-size: 20px; opacity: 0; transition: opacity .3s; z-index: 1100; }
+.stage-menu-btn { position: absolute; right: 1.2cqw; bottom: 1.2cqw; width: 44px; height: 44px; border-radius: 50%; border: 0; background: rgba(255,255,255,.85); font-size: 20px; opacity: 0; transition: opacity .3s; z-index: 3100; }
 .stage-menu-btn.show, .stage-menu-btn:focus { opacity: 1; }
-.stage-menu { position: absolute; right: 1.2cqw; bottom: 70px; background: #fff; border-radius: 16px; padding: 14px; width: 280px; z-index: 1100; box-shadow: 0 10px 30px rgba(0,0,0,.35); display: flex; flex-direction: column; gap: 6px; }
+.stage-menu { position: absolute; right: 1.2cqw; bottom: 70px; background: #fff; border-radius: 16px; padding: 14px; width: 280px; z-index: 3100; box-shadow: 0 10px 30px rgba(0,0,0,.35); display: flex; flex-direction: column; gap: 6px; }
 .stage-menu-title { margin: 0 0 4px; font-weight: 800; }
 .stage-menu button { height: 42px; border-radius: 10px; border: 1px solid var(--line); background: #fff; text-align: left; padding: 0 12px; font-weight: 700; width: 100%; }
 #menu-classes { display: flex; flex-direction: column; gap: 6px; }
-.stage-offline { position: absolute; left: 50%; bottom: 1.2cqw; transform: translateX(-50%); background: #C62828; color: #fff; padding: 8px 16px; border-radius: 999px; font-weight: 700; z-index: 1100; }
+.stage-offline { position: absolute; left: 50%; bottom: 1.2cqw; transform: translateX(-50%); background: #C62828; color: #fff; padding: 8px 16px; border-radius: 999px; font-weight: 700; z-index: 3100; }
 
 /* ═════════════════════════ 입구 태블릿 ═════════════════════════ */
 .kiosk-body { background: #2B2620; color: #fff; overscroll-behavior: none; user-select: none; -webkit-user-select: none; }

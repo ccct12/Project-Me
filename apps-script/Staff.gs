@@ -34,6 +34,7 @@ const STAFF_HANDLERS = {
   aClassSave: aClassSave_,
   aStaffList: aStaffList_,
   aStaffSave: aStaffSave_,
+  aScheduleSave: aScheduleSave_,
 };
 
 // ───────────────────────────── 로그인 ─────────────────────────────
@@ -85,6 +86,7 @@ function aMe_(req, s) {
     themes: THEMES,
     stages: growthStages_(),
     site: String(s['사이트주소'] || ''),
+    schedule: scheduleOf_(s),
   };
 }
 
@@ -379,6 +381,7 @@ function aClassSave_(req) {
   if (!days.length) fail_('BAD_INPUT', { field: '수업 요일' });
   const daysText = days.length === 7 ? '매일' : days.sort().map(function (d) { return DOW_NAMES[d]; }).join(',');
   const cap = Math.max(0, Math.round(Number(c.cap) || 0));
+  const slot = SLOTS.indexOf(String(c.slot || '')) >= 0 ? String(c.slot) : '둘 다';
 
   return withLock_(function () {
     const sh = classSheet_();
@@ -397,12 +400,38 @@ function aClassSave_(req) {
     }
     sh.getRange(rowNum, 1, 1, 2).setValues([[newId, safeText_(name)]]);
     sh.getRange(rowNum, CL.START + 1, 1, 4).setValues([[kstDate_(start), kstDate_(end), daysText, cap || '']]);
-    sh.getRange(rowNum, CL.MEMO + 1).setValue(safeText_(String(c.memo || '').slice(0, 200)));
+    sh.getRange(rowNum, CL.MEMO + 1, 1, 2).setValues([[safeText_(String(c.memo || '').slice(0, 200)), slot]]);
+    if (!String(sh.getRange(1, CL.SLOT + 1).getValue()).trim()) sh.getRange(1, CL.SLOT + 1).setValue('수업시간').setFontWeight('bold');
     sh.getRange(rowNum, CL.START + 1, 1, 2).setNumberFormat('yyyy-mm-dd (ddd)');
     forget_(SHEETS.CLASS);
     delete MEMO.__classes;
-    staffLog_(me, id ? '반 수정' : '반 추가', newId, '', name + ' ' + start + '~' + end + ' ' + daysText, '관리자 화면');
+    staffLog_(me, id ? '반 수정' : '반 추가', newId, '', name + ' ' + start + '~' + end + ' ' + daysText + ' ' + slot, '관리자 화면');
     return { id: newId };
+  });
+}
+
+// ───────────────────────────── 수업 시간 (총괄만) ─────────────────────────────
+/** req.schedule: { morning: '10:00~12:00', evening: '19:30~21:30' } → 설정 탭 '아침수업' · '저녁수업' */
+function aScheduleSave_(req) {
+  const me = staffAuth_(req);
+  if (!me.owner) fail_('FORBIDDEN');
+  const v = req.schedule || {};
+  const pairs = [['아침수업', v.morning], ['저녁수업', v.evening]];
+  pairs.forEach(function (p) { if (!parseRange_(p[1])) fail_('BAD_INPUT', { field: p[0] + ' 시간 (시작이 끝보다 앞)' }); });
+  return withLock_(function () {
+    const sh = sheet_(SHEETS.SETTING);
+    const rows = readRows_(sh, 2);
+    pairs.forEach(function (p) {
+      const text = parseRange_(p[1]).join('~');
+      const i = rows.findIndex(function (r) { return String(r[0]).trim() === p[0]; });
+      const old = i >= 0 ? String(rows[i][1]) : '';
+      if (i >= 0) sh.getRange(i + 2, 2).setNumberFormat('@').setValue(text);
+      else { sh.appendRow([p[0], text]); sh.getRange(sh.getLastRow(), 2).setNumberFormat('@').setValue(text); }
+      if (old !== text) staffLog_(me, '수업 시간 변경', p[0], old, text, '관리자 화면');
+    });
+    forget_(SHEETS.SETTING);
+    CacheService.getScriptCache().remove('settings');
+    return { schedule: scheduleOf_(getSettings_()) };
   });
 }
 
@@ -523,7 +552,7 @@ function visibleClassIds_(me) {
 function canClass_(me, classId) { return me.owner || me.classes.indexOf(classId) >= 0; }
 
 function classOut_(c) {
-  return { id: c.id, name: c.name, start: c.start, end: c.end, days: c.days, daysText: c.daysText, cap: c.cap, memo: c.memo };
+  return { id: c.id, name: c.name, start: c.start, end: c.end, days: c.days, daysText: c.daysText, cap: c.cap, memo: c.memo, slot: c.slot };
 }
 
 function findStudent_(me, sid) {

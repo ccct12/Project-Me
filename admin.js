@@ -169,7 +169,7 @@
   function start() {
     if (MOCK && !S.token) S.token = 'mock';
     api('aMe').then(function (r) {
-      S.me = r.me; S.classes = r.classes; S.themes = r.themes; S.stages = r.stages || [];
+      S.me = r.me; S.classes = r.classes; S.themes = r.themes; S.stages = r.stages || []; S.schedule = r.schedule || [];
       $('login').hidden = true;
       $('shell').hidden = false;
       $('who').textContent = r.me.name + ' · ' + r.me.role;
@@ -528,6 +528,9 @@
       h('p', { style: 'margin:0 0 8px' }, h('b', null, '교육장 모니터'), ' — ', h('a', { href: SITE + 'stage.html', target: '_blank', rel: 'noopener' }, SITE + 'stage.html')),
       h('p', { class: 'muted', style: 'margin:0' }, '두 화면은 기기에서 한 번 로그인하면 30일 유지돼요. 태블릿·모니터에는 "기기" 계정을 따로 만들어 쓰는 걸 권해요. (관리자 화면은 못 열어서 안전해요)')));
 
+    c.appendChild(h('div', { class: 'h2' }, '수업 시간'));
+    c.appendChild(scheduleCard(owner));
+
     var classBox = h('div');
     c.appendChild(h('div', { class: 'toolbar', style: 'margin-top:20px' }, h('div', { class: 'h2', style: 'margin:0;flex:1' }, '반'), owner ? h('button', { class: 'btn sm primary', onclick: function () { classForm(null); } }, '+ 새 반') : null));
     c.appendChild(classBox);
@@ -537,7 +540,7 @@
         return h('button', { class: 'item', type: 'button', onclick: function () { classForm(k); } },
           h('div', { class: 'main' },
             h('div', { class: 't' }, k.name, ' ', h('span', { class: 'muted small' }, k.id)),
-            h('div', { class: 's' }, k.daysText + ' · ' + kDate(k.start) + '~' + kDate(k.end) + ' · ' + k.count + '명'),
+            h('div', { class: 's' }, k.daysText + ' ' + slotText(k.slot) + ' · ' + kDate(k.start) + '~' + kDate(k.end) + ' · ' + k.count + '명'),
             h('div', { class: 's' }, '강사: ' + (k.teachers.join(', ') || '없음'))));
       })));
     }, classBox);
@@ -564,11 +567,44 @@
     c.appendChild(h('p', { class: 'small muted', style: 'margin-top:20px' }, '관리자 화면에서 바꾼 내용은 모두 시트 "변경기록" 탭에 남아요. 시트에서 직접 고쳐도 돼요.'));
   }
 
+  /** 아침·저녁 수업 시간. 교육장 모니터가 이 시간에 맞춰 카운트다운하고, 시작하면 교실로 이동해요. */
+  function slotOf(name) { return (S.schedule || []).find(function (x) { return x.slot === name; }); }
+  function slotText(slot) {
+    var list = (S.schedule || []).filter(function (x) { return !slot || slot === '둘 다' || x.slot === slot; });
+    return list.length ? '(' + list.map(function (x) { return x.slot + ' ' + x.start; }).join(' · ') + ')' : '';
+  }
+  function scheduleCard(owner) {
+    var am = slotOf('아침') || { start: '10:00', end: '12:00' };
+    var pm = slotOf('저녁') || { start: '19:30', end: '21:30' };
+    var v = { amS: am.start, amE: am.end, pmS: pm.start, pmE: pm.end };
+    var errBox = h('p', { class: 'err' });
+    function t(key, label) {
+      return h('label', { class: 'field', style: 'margin:0' }, h('span', null, label), h('input', { type: 'time', step: 300, value: v[key], disabled: !owner, oninput: function (e) { v[key] = e.target.value; } }));
+    }
+    var btn = owner ? h('button', { class: 'btn primary sm', onclick: function () {
+      errBox.textContent = '';
+      if (!v.amS || !v.amE || v.amS >= v.amE) { errBox.textContent = '아침 수업: 끝나는 시간이 시작보다 뒤여야 해요.'; return; }
+      if (!v.pmS || !v.pmE || v.pmS >= v.pmE) { errBox.textContent = '저녁 수업: 끝나는 시간이 시작보다 뒤여야 해요.'; return; }
+      btn.disabled = true;
+      api('aScheduleSave', { schedule: { morning: v.amS + '~' + v.amE, evening: v.pmS + '~' + v.pmE } }).then(function (r) {
+        S.schedule = r.schedule || S.schedule; toast('수업 시간을 저장했어요 (모니터는 1분 안에 반영)'); invalidate('classes'); refresh();
+      }).catch(function (e) { errBox.textContent = errText(e); btn.disabled = false; });
+    } }, '저장') : null;
+    return h('div', { class: 'card small' },
+      h('div', { class: 'grid2', style: 'margin-bottom:8px' },
+        h('div', null, h('b', null, '☀️ 아침 수업'), h('div', { class: 'row', style: 'gap:8px;margin-top:6px' }, t('amS', '시작'), t('amE', '끝'))),
+        h('div', null, h('b', null, '🌙 저녁 수업'), h('div', { class: 'row', style: 'gap:8px;margin-top:6px' }, t('pmS', '시작'), t('pmE', '끝')))),
+      errBox,
+      h('div', { class: 'row wrap', style: 'justify-content:space-between;gap:8px' },
+        h('p', { class: 'muted', style: 'margin:0;flex:1' }, '교육장 모니터 시계 옆에 수업 시작까지 남은 시간이 나와요. 시작 시각이 되면 캐릭터들이 교실로 달려가 자리에 앉아요. 반마다 아침·저녁·둘 다 중 하나를 고르세요 (반 설정).' + (owner ? '' : ' 수업 시간은 총괄만 바꿀 수 있어요.')),
+        btn));
+  }
+
   function classForm(k) {
     var isNew = !k;
     var owner = isOwner();
-    var v = k ? { id: k.id, name: k.name, start: k.start, end: k.end, days: k.days.slice(), cap: k.cap || '', memo: k.memo || '' }
-      : { name: '', start: todayKey(), end: '', days: [], cap: '', memo: '' };
+    var v = k ? { id: k.id, name: k.name, start: k.start, end: k.end, days: k.days.slice(), cap: k.cap || '', memo: k.memo || '', slot: k.slot || '둘 다' }
+      : { name: '', start: todayKey(), end: '', days: [], cap: '', memo: '', slot: '저녁' };
     var dayBox = h('div', { class: 'seg' });
     function drawDays() {
       clear(dayBox);
@@ -597,6 +633,7 @@
         h('label', { class: 'field' }, h('span', null, '시작일'), h('input', { type: 'date', value: v.start, oninput: function (e) { v.start = e.target.value; } })),
         h('label', { class: 'field' }, h('span', null, '종료일'), h('input', { type: 'date', value: v.end, oninput: function (e) { v.end = e.target.value; } }))),
       h('div', { class: 'field' }, h('span', null, '수업 요일 (여러 개 가능)'), dayBox),
+      h('div', { class: 'field' }, h('span', null, '수업 시간대 (모니터 카운트다운·교실 이동)'), segOf([['아침', '☀️ 아침'], ['저녁', '🌙 저녁'], ['둘 다', '둘 다']], v.slot, function (x) { v.slot = x; })),
       h('label', { class: 'field' }, h('span', null, '메모 (관리자만 보여요)'), h('input', { maxlength: 200, value: v.memo, oninput: function (e) { v.memo = e.target.value; } })),
       errBox), (owner || !isNew) ? h('div', { class: 'modal-foot' }, btn) : null]);
   }
@@ -698,6 +735,7 @@
         { id: 'C02', name: '화목반', start: addD(-3), end: addD(240), days: [2, 4], daysText: '화·목', cap: 0, memo: '' }
       ],
       stages: [{ name: '초등', min: 0 }, { name: '중등', min: 12 }, { name: '고등', min: 24 }],
+      schedule: [{ slot: '아침', name: '아침 수업', start: '10:00', end: '12:00' }, { slot: '저녁', name: '저녁 수업', start: '19:30', end: '21:30' }],
       staff: [{ id: 'nowon', name: '최진우', role: '총괄', classes: [], status: '활성' }, { id: 'kim01', name: '김강사', role: '강사', classes: ['C02'], status: '활성' }, { id: 'kiosk1', name: '입구 태블릿', role: '기기', classes: ['C01', 'C02'], status: '활성' }],
       themes: [{ row: 2, start: addD(-6), theme: '원석 광산', title: '1과 · 원석을 찾아서', phrase: '숨어 있던 나를 발견하는 시간', classes: [] }, { row: 3, start: addD(1), theme: '보석 공방', title: '2과 · 불 속의 보석', phrase: '연단을 지나 단단해지는 나', classes: [] }],
       students: ['김하나', '이서준', '박지우', '최민서', '정하윤', '강도윤', '조서연', '윤지호', '장예준', '임수아', '한유진', '오시우'].map(function (n, i) {
@@ -721,7 +759,12 @@
     var a = b.action;
     var t = todayKey();
     if (a === 'aLogin') { r.token = 'mock'; r.me = D.me; }
-    else if (a === 'aMe') Object.assign(r, { me: D.me, classes: D.classes, themes: ['보석 공방', '원석 광산', '연마실', '빛의 전시실'], stages: D.stages });
+    else if (a === 'aMe') Object.assign(r, { me: D.me, classes: D.classes, themes: ['보석 공방', '원석 광산', '연마실', '빛의 전시실'], stages: D.stages, schedule: D.schedule });
+    else if (a === 'aScheduleSave') {
+      var sp = function (x) { return x.split('~'); };
+      D.schedule = [{ slot: '아침', name: '아침 수업', start: sp(b.schedule.morning)[0], end: sp(b.schedule.morning)[1] }, { slot: '저녁', name: '저녁 수업', start: sp(b.schedule.evening)[0], end: sp(b.schedule.evening)[1] }];
+      r.schedule = D.schedule;
+    }
     else if (a === 'aDash') {
       r.date = t;
       r.classes = D.classes.map(function (k) {

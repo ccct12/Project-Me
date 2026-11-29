@@ -25,9 +25,14 @@
         <p id="theme-phrase"></p>
       </div>
       <div class="stage-info">
-        <div class="stage-clock" id="clock">--:--</div>
+        <div class="stage-clock"><span id="clock">--:--</span><small id="clock-s">:--</small></div>
         <div class="stage-date" id="date"></div>
-        <div class="stage-count"><b id="count">0</b><span id="total">/ 0명</span></div>
+        <div class="stage-timer" id="timer">
+          <div class="t-label" id="t-label">수업 시간 확인 중</div>
+          <div class="t-value" id="t-value">--:--</div>
+          <div class="t-bar"><i id="t-bar"></i></div>
+        </div>
+        <div class="stage-count"><span class="lbl">출석</span><b id="count">0</b><span id="total">/ 0명</span></div>
       </div>
     </header>
 
@@ -46,6 +51,10 @@
       </div>
     </div>
 
+    <div class="big-count" id="big-count" hidden></div>
+    <div class="stage-banner" id="banner" hidden><b id="banner-t"></b><span id="banner-s"></span></div>
+    <div class="stage-wipe" id="wipe" hidden></div>
+
     <footer class="stage-foot">PROJECT ME · NOWON <span>Slowly but surely.</span></footer>
 
     <button class="stage-menu-btn" id="menu-btn" type="button" aria-label="설정">⚙</button>
@@ -60,7 +69,9 @@
   </div>
 
   <script src="config.js"></script>
+  <script src="img/manifest.js"></script>
   <script src="avatar.js"></script>
+  <script src="talk.js"></script>
   <script src="rooms.js"></script>
   <script src="pm.js"></script>
   <script src="stage.js"></script>

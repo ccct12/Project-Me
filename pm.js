@@ -156,7 +156,8 @@
       else { var x = mockArrive(db, st); Object.assign(r, { already: false, order: x.av.order, bonus: x.bonus, points: 1 + x.bonus, avatar: x.av, stageUp: x.av.stageUp }); }
       store('pm_mock_db', JSON.stringify(db));
     } else if (b.action === 'sStage') {
-      Object.assign(r, { date: db.date, now: Date.now(), cls: cls, theme: theme, total: db.students.length, arrivals: db.arrivals, stages: ['초등', '중등', '고등'] });
+      Object.assign(r, { date: db.date, now: Date.now(), cls: cls, theme: theme, total: db.students.length, arrivals: db.arrivals, stages: ['초등', '중등', '고등'],
+        schedule: [{ slot: '아침', name: '아침 수업', start: '10:00', end: '12:00' }, { slot: '저녁', name: '저녁 수업', start: '19:30', end: '21:30' }] });
     }
     return delay(Promise.resolve(JSON.parse(JSON.stringify(r))));
   }

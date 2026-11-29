@@ -1,41 +1,28 @@
 /* PROJECT ME — 교육장 모니터 (대형 화면 메타버스)
  * 입구 태블릿에서 출석하면 4초 안에 캐릭터가 방에 등장합니다.
- * 일찍 온 순서대로 앞줄 가운데부터 자리를 잡고, 1~3등은 왕관을 씁니다.
- * 미리보기: stage.html?mock  (?mock&theme=원석 광산 처럼 방도 바꿔 볼 수 있음)
+ *  · 방(공방)에서는 캐릭터들이 돌아다니고, 둘씩 만나 대화하고, 가끔 모여서 구호를 외칩니다.
+ *  · 시계 옆에 수업 시작까지 남은 시간이 보이고, 마지막 10초는 화면 가운데에 크게 셉니다.
+ *  · 수업 시작 시각이 되면 다 같이 문으로 달려가 교실로 이동 → 책상에 앉고, 강사님은 가운데에 섭니다.
+ *    (교실 자리: 일찍 온 순서대로 앞줄 가운데부터)
+ *  · 수업이 끝나면 다시 공방으로 나옵니다.
+ * 미리보기: stage.html?mock   N=새 사람 도착 · K=12초 뒤 수업 시작(2분) · J=70초 뒤 시작 · E=수업 끝내기
+ *            (?mock&theme=원석 광산 처럼 방도 바꿔 볼 수 있음)
  */
 (function () {
   'use strict';
   var $ = function (id) { return document.getElementById(id); };
-  var A = window.PMAvatar, R = window.PMRooms;
+  var A = window.PMAvatar, R = window.PMRooms, T = window.PMTalk;
   var client = new PM.Client('stage');
   var CLASS_KEY = 'pm_stage_class_v1';
   var POLL_MS = 4000;
+  var DOOR = { x: 88, y: 70 };                     // 지금 방의 문 앞 (drawRoom에서 갱신)
+  var FLOOR = { x0: 5, x1: 82, y0: 73, y1: 96 };   // 공방에서 걸어 다니는 바닥
 
-  var S = { classId: PM.store(CLASS_KEY) || '', classes: [], data: null, theme: null, shown: {}, queue: [], busy: false, stages: 3, fails: 0, timer: null };
-
-  // 자리: 앞줄 가운데부터 바깥으로, 앞줄이 차면 뒷줄. (x, 발 위치 y는 화면 비율, s는 크기)
-  var ROWS = [
-    { y: 0.95, n: 9, s: 1.0 },
-    { y: 0.82, n: 10, s: 0.84 },
-    { y: 0.715, n: 11, s: 0.71 },
-    { y: 0.635, n: 13, s: 0.6 },
-    { y: 0.575, n: 15, s: 0.5 }
-  ];
-  function slot(k) {
-    for (var r = 0; r < ROWS.length; r++) {
-      var row = ROWS[r];
-      if (k < row.n) {
-        var i = k; // 가운데 → 왼쪽 → 오른쪽 → …
-        var off = i === 0 ? 0 : (i % 2 ? -Math.ceil(i / 2) : Math.ceil(i / 2));
-        if (row.n % 2 === 0) off += 0.5 * (i === 0 ? 1 : 1); // 짝수 줄은 반 칸 밀기 (뒷줄이 앞줄 사이로 보이게)
-        var gap = 10.3 * row.s;
-        return { x: 50 + off * gap, y: row.y * 100, s: row.s, z: 100 - r * 10, row: r };
-      }
-      k -= row.n;
-    }
-    var extra = Math.floor(k / 14);
-    return { x: 8 + (k % 14) * 6.5, y: 64 - extra * 3, s: 0.55, z: 10, row: 9 };
-  }
+  var S = {
+    classId: PM.store(CLASS_KEY) || '', classes: [], data: null, theme: null, queue: [], busy: false, stages: 3, stageNames: [], fails: 0, timer: null,
+    mates: {}, order: [], scene: 'lobby', transitioning: false, phase: '', clockOff: 0, testSched: null, teacher: null, staff: [], desks: [], chairs: [], groupOn: false, pairs: 0, uniq: {},
+    crowdK: 1
+  };
 
   // ───────────────────────────── 시작 ─────────────────────────────
   function boot() {
@@ -46,7 +33,11 @@
     document.addEventListener('keydown', function (e) {
       if (e.key === 'f') toggleFull();
       if (e.key === 'm' || e.key === 'Escape') { if ($('menu').hidden) openMenu(); else $('menu').hidden = true; }
-      if (PM.MOCK && e.key === 'n') { PM.mockAddRandom(); poll(); }
+      if (!PM.MOCK) return;
+      if (e.key === 'n') { PM.mockAddRandom(); poll(); }
+      if (e.key === 'k') testClass(12, 120);
+      if (e.key === 'j') testClass(70, 120);
+      if (e.key === 'e' && S.testSched) { S.testSched[0].end = nowMs() + 2000; }
     });
     var hideBtn;
     document.addEventListener('mousemove', function () {
@@ -54,13 +45,23 @@
       clearTimeout(hideBtn);
       hideBtn = setTimeout(function () { $('menu-btn').classList.remove('show'); }, 2500);
     });
-    setInterval(function () { $('clock').textContent = PM.kClock(); }, 1000);
-    $('clock').textContent = PM.kClock();
     document.addEventListener('visibilitychange', function () { if (!document.hidden) { keepAwake(); poll(); } });
-    setInterval(talk, 5200);
-
+    setInterval(tick, 250);
+    setInterval(brain, 1300);
+    setInterval(chatter, 2300);
+    requestAnimationFrame(frame);
+    if (PM.MOCK) {
+      var q = location.search;
+      if (/[?&]class=now\b/.test(q)) S.testSched = [{ name: '테스트 수업', start: Date.now() - 60e3, end: Date.now() + 30 * 60e3 }];
+      if (/[?&]class=soon\b/.test(q)) testClass(12, 120);
+      if (/[?&]class=later\b/.test(q)) testClass(25 * 60, 120 * 60);
+    }
     if (!client.signedIn()) return showLogin('');
     start();
+  }
+  function testClass(inSec, lenSec) {
+    var st = nowMs() + inSec * 1000;
+    S.testSched = [{ name: '테스트 수업', start: st, end: st + lenSec * 1000 }];
   }
 
   function showLogin(msg) {
@@ -84,25 +85,31 @@
 
   function poll() {
     if (!client.signedIn() || $('stage').hidden) return;
+    var sent = Date.now();
     client.call('sStage', { classId: S.classId }).then(function (d) {
       S.fails = 0;
       $('offline').hidden = true;
+      if (d.now) S.clockOff = d.now - (sent + Date.now()) / 2; // 서버 시계에 맞춤
       if (!S.classId) { S.classId = d.cls.id; PM.store(CLASS_KEY, d.cls.id); }
-      if (S.data && S.data.date !== d.date) { S.shown = {}; clearCrowd(); } // 자정이 지나면 새 하루
-      if (S.data && S.data.cls.id !== d.cls.id) { S.shown = {}; clearCrowd(); }
+      if (S.data && (S.data.date !== d.date || S.data.cls.id !== d.cls.id)) resetAll(); // 자정·반 변경
       S.data = d;
-      S.stages = (d.stages || []).length || 3;
+      S.stageNames = d.stages || [];
+      S.stages = S.stageNames.length || 3;
       drawHeader(d);
-      if (!S.theme || S.theme.theme !== d.theme.theme) drawRoom(d.theme);
-      S.theme = d.theme;
-      var first = !Object.keys(S.shown).length && !$('crowd').children.length;
+      if (!S.theme || S.theme.theme !== d.theme.theme || S.theme.title !== d.theme.title) { S.theme = d.theme; drawRoom(); }
+      S.crowdK = d.arrivals.length > 26 ? 0.82 : d.arrivals.length > 16 ? 0.9 : 1;
+      S.uniq = A.distinct(d.arrivals); // 같은 탄생석+MBTI는 배지·얼굴 장식으로 구분
+      var first = !S.order.length;
       d.arrivals.forEach(function (a) {
-        if (S.shown[a.id]) { refresh(a); return; }
-        S.shown[a.id] = true;
-        if (first) place(a, false); else S.queue.push(a);
+        if (S.mates[a.id]) { refresh(a); return; }
+        if (first || S.queue.some(function (q) { return q.id === a.id; })) { if (first) addMate(a, 'quiet'); return; }
+        S.queue.push(a);
       });
-      $('empty').hidden = d.arrivals.length > 0;
+      $('empty').hidden = d.arrivals.length > 0 || S.scene === 'class';
+      if (first && S.scene === 'class') seatAllNow();
+      if (S.scene === 'class' && !S.transitioning) drawDesks();
       runQueue();
+      tick();
     }).catch(function (e) {
       if (e.code === 'INVALID_TOKEN' || e.code === 'DEVICE_ONLY') { clearInterval(S.timer); return showLogin(PM.errText(e)); }
       if (e.code === 'FORBIDDEN') { S.classId = ''; PM.store(CLASS_KEY, null); return; }
@@ -110,21 +117,34 @@
     });
   }
 
+  function resetAll() {
+    Object.keys(S.mates).forEach(function (id) { S.mates[id].el.remove(); });
+    S.mates = {}; S.order = []; S.queue = []; S.groupOn = false; S.pairs = 0;
+    clearDesks(); removeTeacher();
+    S.scene = 'lobby'; S.theme = null;
+  }
+
   function drawHeader(d) {
+    var inClass = S.scene === 'class';
     $('theme-title').textContent = d.theme.title || d.theme.theme;
     $('theme-phrase').textContent = d.theme.phrase || '';
-    $('kicker').textContent = d.cls.name + ' · 이번 주 방';
+    $('kicker').textContent = d.cls.name + (inClass ? ' · 수업 중' : ' · 이번 주 방');
     $('date').textContent = PM.kDate(d.date);
     $('count').textContent = d.arrivals.length;
     $('total').textContent = '/ ' + d.total + '명';
   }
 
-  function drawRoom(theme) {
-    $('room').innerHTML = R.svg(theme.theme);
+  function drawRoom() {
+    var th = S.theme || { theme: '보석 공방' };
+    var inClass = S.scene === 'class';
+    var hour = new Date(nowMs() + 9 * 3600e3).getUTCHours();
+    $('room').innerHTML = inClass ? R.html('교실', { title: th.title || th.theme, phrase: th.phrase, kicker: '오늘의 수업', night: hour >= 18 || hour < 6 }) : R.html(th.theme);
+    DOOR = R.door(inClass ? '교실' : th.theme);
+    FLOOR.y0 = R.info(inClass ? '교실' : th.theme).floor + 3;
     var fx = $('fx');
     fx.innerHTML = '';
-    fx.className = 'stage-fx fx-' + R.particle(theme.theme);
-    for (var i = 0; i < 26; i++) {
+    fx.className = 'stage-fx fx-' + R.particle(inClass ? '교실' : th.theme);
+    for (var i = 0; i < (inClass ? 12 : 26); i++) {
       var p = document.createElement('i');
       p.style.left = (Math.random() * 100).toFixed(1) + '%';
       p.style.animationDelay = (Math.random() * 8).toFixed(2) + 's';
@@ -132,59 +152,160 @@
       fx.appendChild(p);
     }
   }
+  function door(open) { $('room').classList.toggle('door-open', !!open); }
 
-  // ───────────────────────────── 캐릭터 놓기 ─────────────────────────────
-  function place(a, animate) {
-    var sl = slot(a.order - 1);
+  // ───────────────────────────── 캐릭터 ─────────────────────────────
+  // 화면 비율 좌표: x(0~100 가로 %), y(0~100 세로 %, 발 위치). 뒤(위)로 갈수록 작게.
+  function scaleAt(y) { return Math.max(0.45, 0.55 + (y - 70) / 28 * 0.45); }
+  function heightPct(m) { var st = $('stage'); return 10.6 * 170 / 140 * m.s * st.clientWidth / Math.max(1, st.clientHeight); }
+
+  function slot(k) { // 공방 첫 자리: 앞줄 가운데부터
+    var rows = [{ y: 94, n: 8 }, { y: 87, n: 9 }, { y: 81.5, n: 10 }, { y: 77.5, n: 11 }, { y: 74.5, n: 13 }];
+    for (var r = 0; r < rows.length; r++) {
+      var row = rows[r];
+      if (k < row.n) {
+        var off = k === 0 ? 0 : (k % 2 ? -Math.ceil(k / 2) : Math.ceil(k / 2));
+        if (r % 2) off += 0.5;
+        return { x: clamp(46 + off * 10.5 * scaleAt(row.y), FLOOR.x0, FLOOR.x1), y: row.y };
+      }
+      k -= row.n;
+    }
+    return randSpot();
+  }
+  function randSpot() { return { x: FLOOR.x0 + Math.random() * (FLOOR.x1 - FLOOR.x0), y: FLOOR.y0 + Math.random() * (FLOOR.y1 - FLOOR.y0) }; }
+  function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+
+  function addMate(a, how) {
     var el = document.createElement('div');
-    el.className = 'mate' + (animate ? ' arrive' : '');
+    el.className = 'mate';
     el.id = 'mate-' + a.id;
-    el.style.left = sl.x + '%';
-    el.style.top = sl.y + '%';
-    el.style.zIndex = String(sl.z + Math.round(sl.x / 10));
-    el.style.setProperty('--s', sl.s);
-    el.style.setProperty('--d', (Math.random() * 2).toFixed(2) + 's');
-    el.innerHTML = mateHtml(a);
+    el.innerHTML = '<div class="mate-flip"><div class="mate-bob" style="animation-delay:' + (Math.random() * 2).toFixed(2) + 's">' + avatarSvg(a) + '</div></div>' +
+      '<div class="mate-name' + (a.order <= 3 ? ' r' + a.order : '') + '">' + A.esc(a.name) + '</div><div class="mate-say"></div><div class="mate-emo"></div>';
     $('crowd').appendChild(el);
-    var tag = document.createElement('div');
-    tag.className = 'mate-name' + (a.order <= 3 ? ' r' + a.order : '') + (animate ? ' late' : '');
-    tag.id = 'name-' + a.id;
-    tag.textContent = a.name;
-    tag.style.left = sl.x + '%';
-    tag.style.top = sl.y + '%';
-    tag.style.setProperty('--s', sl.s);
-    $('names').appendChild(tag);
-    if (animate) burst(sl);
-    return el;
+    var m = { a: a, el: el, say: el.querySelector('.mate-say'), emo: el.querySelector('.mate-emo'), x: 50, y: 80, s: 1, tx: null, ty: null, speed: 7, state: 'idle', dir: 1, done: null, idleUntil: 0 };
+    el.setAttribute('data-k', keyOf(a));
+    S.mates[a.id] = m;
+    S.order.push(a.id);
+    S.order.sort(function (p, q) { return S.mates[p].a.order - S.mates[q].a.order; });
+    var p = slot(a.order - 1);
+    if (S.scene === 'class') {
+      if (how === 'quiet') { var seat = seatOf(m); place(m, seat.x, seat.y); sitDown(m); }
+      else { place(m, DOOR.x, DOOR.y); m.state = 'busy'; goSeat(m, 0); say(m, T.pick(['늦어서 죄송해요!', '안녕하세요!', '저 왔어요~']), 2200); }
+    } else {
+      place(m, p.x, p.y);
+      if (how === 'drop') {
+        el.classList.add('arrive');
+        m.state = 'busy';
+        burst(m);
+        setTimeout(function () { el.classList.remove('arrive'); if (m.state === 'busy') m.state = 'idle'; m.idleUntil = Date.now() + 2500; }, 1500);
+      }
+    }
+    return m;
   }
-  function mateHtml(a) {
-    var rank = a.order <= 3 ? a.order : 0;
-    return '<div class="mate-bob">' + A.svg(a, { stage: a.stage, stages: S.stages, progress: a.progress, rank: rank }) + '</div>' +
-      '<div class="mate-say"></div>';
-  }
+  function uniq(a) { return (S.uniq && S.uniq[a.id]) || {}; }
+  function avatarSvg(a, mood) { var u = uniq(a); return A.svg(a, { stage: a.stage, stages: S.stages, progress: a.progress, rank: a.order <= 3 ? a.order : 0, mood: mood, pin: u.pin, acc: u.acc }); }
+  function keyOf(a) { var u = uniq(a); return a.stage + '|' + a.progress + '|' + a.mbti + '|' + a.enn + '|' + a.month + '|' + a.order + '|' + (u.pin || 0) + (u.acc || 0); }
   function refresh(a) {
-    var el = $('mate-' + a.id);
-    if (!el) return;
-    var key = a.stage + '|' + a.progress + '|' + a.mbti + '|' + a.enn + '|' + a.month;
-    if (el.getAttribute('data-k') === key) return;
-    el.setAttribute('data-k', key);
-    el.innerHTML = mateHtml(a);
+    var m = S.mates[a.id];
+    if (!m) return;
+    m.a = a;
+    if (m.el.getAttribute('data-k') === keyOf(a)) return;
+    m.el.setAttribute('data-k', keyOf(a));
+    m.el.querySelector('.mate-bob').innerHTML = avatarSvg(a);
   }
-  function clearCrowd() { $('crowd').innerHTML = ''; $('names').innerHTML = ''; }
 
+  function place(m, x, y) { m.x = x; m.y = y; m.tx = null; render(m); }
+  function render(m) {
+    m.s = m.teacher ? scaleAt(m.y) * 1.15 : scaleAt(m.y) * S.crowdK * (S.scene === 'class' ? 0.8 : 1);
+    var st = m.el.style;
+    st.left = m.x.toFixed(2) + '%';
+    st.top = m.y.toFixed(2) + '%';
+    st.setProperty('--s', m.s.toFixed(3));
+    st.setProperty('--dir', m.dir);
+    st.zIndex = String(Math.round(m.y * 5) * 3 + 1);   // 의자(+0) · 사람(+1) · 책상(+2)
+  }
+
+  /** 걸어가기. run=true면 뛰기. 도착하면 Promise 완료 */
+  function walkTo(m, x, y, run) {
+    if (m.done) m.done(false);
+    m.tx = x; m.ty = y;
+    m.speed = run ? 22 + Math.random() * 6 : 6 + Math.random() * 3;
+    m.el.classList.add(run ? 'running' : 'walking');
+    m.el.classList.remove(run ? 'walking' : 'running');
+    return new Promise(function (res) {
+      var guard = setTimeout(function () { finish(true); }, 16000);
+      function finish(ok) { clearTimeout(guard); if (m.done === finish) m.done = null; res(ok); }
+      m.done = finish;
+    });
+  }
+  function stopWalk(m) {
+    m.tx = null;
+    m.el.classList.remove('walking', 'running');
+    if (m.done) { var d = m.done; m.done = null; d(true); }
+  }
+
+  var last = 0;
+  function frame(t) {
+    var dt = Math.min(0.05, (t - last) / 1000 || 0);
+    last = t;
+    var ar = 16 / 9;
+    Object.keys(S.mates).forEach(function (id) { step(S.mates[id], dt, ar); });
+    (S.staff || []).forEach(function (t) { step(t, dt, ar); });
+    requestAnimationFrame(frame);
+  }
+  function step(m, dt, ar) {
+    if (m.tx == null) return;
+    var dx = m.tx - m.x, dy = (m.ty - m.y) / ar;
+    var dist = Math.sqrt(dx * dx + dy * dy);
+    var v = m.speed * (0.55 + 0.45 * m.s) * dt;
+    if (Math.abs(dx) > 0.3) m.dir = dx < 0 ? -1 : 1;
+    if (dist <= v || dist < 0.05) { m.x = m.tx; m.y = m.ty; render(m); stopWalk(m); return; }
+    m.x += dx / dist * v;
+    m.y += dy / dist * v * ar;
+    render(m);
+  }
+
+  function face(m, other) { m.dir = other.x < m.x ? -1 : 1; render(m); }
+
+  /** 말풍선 */
+  function say(m, text, ms) {
+    ms = ms || 2600;
+    m.say.textContent = text;
+    m.el.classList.add('talking');
+    clearTimeout(m.sayT);
+    return new Promise(function (res) {
+      m.sayT = setTimeout(function () { m.el.classList.remove('talking'); res(); }, ms);
+    });
+  }
+  /** 머리 위 이모지 */
+  var EMO = { '🙌': 'highfive', '💛': 'heart', '✨': 'sparkle', '😆': 'laugh', '🤣': 'laugh', '🎵': 'music', '💎': 'gem', '💡': 'idea', '✏️': 'pencil', '📝': 'pencil', '🙏': 'pray', '👀': 'eyes', '💫': 'swirl', '👏': 'clap', '😍': 'heart', '☺️': 'heart', '😊': 'sparkle' };
+  function emoHtml(ch) { return EMO[ch] ? '<img src="img/fx/emo_' + EMO[ch] + '.webp" alt="">' : A.esc(ch); }
+  function emote(m, ch, ms) {
+    m.emo.innerHTML = emoHtml(ch);
+    m.el.classList.remove('emo-on'); void m.el.offsetWidth; m.el.classList.add('emo-on');
+    clearTimeout(m.emoT);
+    m.emoT = setTimeout(function () { m.el.classList.remove('emo-on'); }, ms || 1600);
+  }
+  function act(m, cls, ms) {
+    m.el.classList.remove(cls); void m.el.offsetWidth; m.el.classList.add(cls);
+    setTimeout(function () { m.el.classList.remove(cls); }, ms || 900);
+  }
+  function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+
+  // ───────────────────────────── 도착 ─────────────────────────────
   function runQueue() {
-    if (S.busy || !S.queue.length) return;
+    if (S.busy || !S.queue.length || S.transitioning) return;
     S.busy = true;
     var a = S.queue.shift();
-    var el = place(a, true);
-    el.setAttribute('data-k', a.stage + '|' + a.progress + '|' + a.mbti + '|' + a.enn + '|' + a.month);
+    if (!S.mates[a.id]) addMate(a, 'drop');
     hello(a);
+    if (S.scene === 'class' && S.teacher) setTimeout(function () { say(S.teacher, T.welcome(a.name), 2400); }, 900);
     setTimeout(function () { S.busy = false; runQueue(); }, S.queue.length ? 2600 : 4200);
   }
 
   function hello(a) {
     var box = $('hello');
-    $('hello-av').innerHTML = A.svg(a, { stage: a.stage, stages: S.stages, progress: a.progress, rank: a.order <= 3 ? a.order : 0, mood: 'joy' });
+    $('hello-av').innerHTML = avatarSvg(a, 'joy');
     $('hello-name').textContent = a.name + ' 도착!';
     var sub = a.order + '번째';
     if (a.order <= 3) sub += ' · ' + ['🥇 금왕관', '🥈 은왕관', '🥉 동왕관'][a.order - 1];
@@ -200,11 +321,11 @@
     hello.t = setTimeout(function () { box.classList.remove('show'); setTimeout(function () { box.hidden = true; }, 400); }, 3800);
   }
 
-  function burst(sl) {
+  function burst(m, kind) {
     var fx = document.createElement('div');
-    fx.className = 'burst';
-    fx.style.left = sl.x + '%';
-    fx.style.top = (sl.y - 9 * sl.s) + '%';
+    fx.className = 'burst' + (kind ? ' ' + kind : '');
+    fx.style.left = m.x + '%';
+    fx.style.top = (m.y - heightPct(m) * 0.6) + '%';
     for (var i = 0; i < 12; i++) {
       var p = document.createElement('i');
       p.style.setProperty('--a', (i * 30) + 'deg');
@@ -213,18 +334,426 @@
     $('crowd').appendChild(fx);
     setTimeout(function () { fx.remove(); }, 1400);
   }
+  function floatFx(x, y, ch) {
+    var f = document.createElement('div');
+    f.className = 'float-fx';
+    f.innerHTML = emoHtml(ch);
+    f.style.left = x + '%';
+    f.style.top = y + '%';
+    $('crowd').appendChild(f);
+    setTimeout(function () { f.remove(); }, 1600);
+  }
 
-  // 가끔 한 명씩 한마디
-  function talk() {
-    if (!S.data || !S.data.arrivals.length || document.hidden) return;
-    var list = S.data.arrivals;
-    var a = list[Math.floor(Math.random() * list.length)];
-    var el = $('mate-' + a.id);
-    if (!el) return;
-    var say = el.querySelector('.mate-say');
-    say.textContent = A.line(a);
-    el.classList.add('talking');
-    setTimeout(function () { el.classList.remove('talking'); }, 3600);
+  // ───────────────────────────── 공방에서 놀기 ─────────────────────────────
+  function list() { return S.order.map(function (id) { return S.mates[id]; }).filter(Boolean); }
+  function idle() { var now = Date.now(); return list().filter(function (m) { return m.state === 'idle' && m.tx == null && now > m.idleUntil; }); }
+  function any(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
+  function ctx() { return { theme: (S.theme || {}).theme, hour: new Date(nowMs() + 9 * 3600e3).getUTCHours(), stages: S.stageNames }; }
+
+  function brain() {
+    if (S.scene !== 'lobby' || S.transitioning || document.hidden) return;
+    var free = idle();
+    if (!free.length) return;
+    if (S.phase === 'soon') { // 수업 1분 전: 문 쪽으로 모이기
+      var m0 = any(free);
+      var near = m0.x > 54 && m0.y < 85;
+      if (!near) { m0.state = 'walk'; walkTo(m0, 56 + Math.random() * 30, 66 + Math.random() * 18).then(function () { m0.state = 'idle'; if (Math.random() < 0.5) say(m0, T.soon(), 2200); }); }
+      else if (Math.random() < 0.4) { say(m0, T.soon(), 2200); act(m0, 'hop', 700); }
+      return;
+    }
+    var r = Math.random();
+    var zones = R.info((S.theme || {}).theme).zones;
+    if (zones && r < 0.14) return zoneAct(any(free), any(zones));
+    var maxPairs = 1 + Math.floor(list().length / 7);
+    if (r < 0.38 && free.length >= 2 && S.pairs < maxPairs) return pairAct(free);
+    if (r < 0.46 && free.length >= 4 && !S.groupOn) return groupAct(free);
+    if (r < 0.85) return wander(any(free));
+    soloAct(any(free));
+  }
+
+  function wander(m) {
+    var p = Math.random() < 0.7 ? { x: clamp(m.x + (Math.random() - 0.5) * 36, FLOOR.x0, FLOOR.x1), y: clamp(m.y + (Math.random() - 0.5) * 14, FLOOR.y0, FLOOR.y1) } : randSpot();
+    m.state = 'walk';
+    walkTo(m, p.x, p.y).then(function () { m.state = 'idle'; m.idleUntil = Date.now() + 1500 + Math.random() * 3000; });
+  }
+
+  /** 공방 활동 구역(불 달구기 · 보석 세공 · 꾸미기 · 수다)에 가서 놀기 */
+  function zoneAct(m, z) {
+    m.state = 'busy';
+    walkTo(m, clamp(z.x + (Math.random() - 0.5) * 7, FLOOR.x0, FLOOR.x1), z.y + Math.random() * 2.5).then(function () {
+      if (S.scene !== 'lobby' || S.transitioning) return;
+      m.dir = 1; render(m);
+      emote(m, z.emo, 2000); act(m, 'hop', 700);
+      return say(m, any(z.lines), 2600);
+    }).then(function () { if (m.state === 'busy') { m.state = 'idle'; m.idleUntil = Date.now() + 2500; } });
+  }
+
+  function soloAct(m) {
+    var k = Math.floor(Math.random() * 5);
+    if (k === 0) { act(m, 'hop', 700); emote(m, any(['✨', '🎵', '💎', '😊'])); }
+    else if (k === 1) { act(m, 'wave', 1400); say(m, any(['안녕~!', '여기야 여기!', '하이!', '반가워!']), 1800); }
+    else if (k === 2) { act(m, 'spin', 900); emote(m, '💫'); }
+    else if (k === 3) { m.dir = -m.dir; render(m); setTimeout(function () { m.dir = -m.dir; render(m); }, 900); emote(m, '👀'); }
+    else { say(m, A.line(m.a), 2600); }
+    m.idleUntil = Date.now() + 2000;
+  }
+
+  function pairAct(free) {
+    var a = any(free);
+    var others = free.filter(function (x) { return x !== a; }).sort(function (p, q) { return Math.abs(p.x - a.x) - Math.abs(q.x - a.x); });
+    var b = others[Math.floor(Math.random() * Math.min(3, others.length))];
+    if (!b) return;
+    var talk = T.pair(a.a, b.a, ctx());
+    a.state = b.state = 'busy';
+    S.pairs++;
+    var side = a.x < b.x ? -1 : 1;
+    var gap = 7.5 * scaleAt(b.y) * S.crowdK;
+    var tx = clamp(b.x + side * gap, FLOOR.x0, FLOOR.x1 + 4);
+    if (Math.abs(tx - b.x) < gap * 0.6) tx = clamp(b.x - side * gap, FLOOR.x0, FLOOR.x1 + 4);
+    walkTo(a, tx, b.y + 0.3).then(function () {
+      if (S.scene !== 'lobby' || S.transitioning) return;
+      face(a, b); face(b, a);
+      var who = [a, b];
+      var seq = Promise.resolve();
+      talk.lines.forEach(function (l) {
+        seq = seq.then(function () { if (S.transitioning) return; act(who[l[0]], 'nod', 500); return say(who[l[0]], l[1], Math.max(1700, 900 + l[1].length * 85)); });
+      });
+      return seq.then(function () { if (!S.transitioning) return pairFx(a, b, talk.fx); });
+    }).then(function () {
+      S.pairs = Math.max(0, S.pairs - 1);
+      [a, b].forEach(function (m) { if (m.state === 'busy') { m.state = 'idle'; m.idleUntil = Date.now() + 1500 + Math.random() * 2500; } });
+    });
+  }
+
+  function pairFx(a, b, fx) {
+    var mx = (a.x + b.x) / 2, my = Math.min(a.y, b.y) - heightPct(a) * 0.55;
+    if (fx === 'highfive') { act(a, 'hop', 700); act(b, 'hop', 700); act(a, 'wave', 900); act(b, 'wave', 900); floatFx(mx, my, '🙌'); burst({ x: mx, y: my + heightPct(a) * 0.6, s: a.s }, 'small'); }
+    else if (fx === 'heart') { floatFx(mx, my, '💛'); emote(a, '☺️'); emote(b, '☺️'); }
+    else if (fx === 'spark') { floatFx(mx, my, '✨'); act(a, 'hop', 700); }
+    else if (fx === 'laugh') { act(a, 'giggle', 1200); act(b, 'giggle', 1200); emote(a, '😆'); emote(b, '🤣'); }
+    else if (fx === 'dance') { act(a, 'dance', 1800); act(b, 'dance', 1800); floatFx(mx, my, '🎵'); }
+    else if (fx === 'gem') { floatFx(mx, my, '💎'); act(b, 'hop', 700); emote(b, '😍'); }
+    else if (fx === 'bow') { act(a, 'bow', 1000); act(b, 'bow', 1000); }
+    return wait(1300);
+  }
+
+  function groupAct(free) {
+    var n = Math.min(free.length, 3 + Math.floor(Math.random() * 3));
+    var team = free.slice().sort(function () { return Math.random() - 0.5; }).slice(0, n);
+    var c = { x: 18 + Math.random() * 58, y: 72 + Math.random() * 16 };
+    var g = T.group();
+    S.groupOn = true;
+    team.forEach(function (m) { m.state = 'busy'; });
+    var leader = team[0];
+    say(leader, g.call, 2200);
+    Promise.all(team.map(function (m, i) {
+      var ang = (i / team.length) * Math.PI * 2 + Math.PI / 2;
+      return walkTo(m, clamp(c.x + Math.cos(ang) * 6.5, FLOOR.x0, FLOOR.x1), clamp(c.y + Math.sin(ang) * 4, FLOOR.y0, FLOOR.y1), Math.random() < 0.4);
+    })).then(function () {
+      if (S.transitioning || S.scene !== 'lobby') return;
+      team.forEach(function (m) { m.dir = m.x < c.x ? 1 : -1; render(m); });
+      return wait(400).then(function () {
+        team.forEach(function (m, i) { setTimeout(function () { act(m, 'hop', 700); say(m, g.chorus[i % g.chorus.length], 2000); }, i * 120); });
+        floatFx(c.x, c.y - 20, '✨');
+        return wait(2400);
+      });
+    }).then(function () {
+      S.groupOn = false;
+      team.forEach(function (m) { if (m.state === 'busy') { m.state = 'idle'; m.idleUntil = Date.now() + 1000 + Math.random() * 3000; } });
+    });
+  }
+
+  // 혼잣말: 아무나 가끔 한마디 (대화 중이 아닌 사람)
+  function chatter() {
+    if (document.hidden || S.transitioning) return;
+    var pool = list().filter(function (m) { return (m.state === 'idle' || m.state === 'walk' || m.state === 'seated') && !m.el.classList.contains('talking'); });
+    if (!pool.length) return;
+    var m = any(pool);
+    if (S.scene === 'class') return classAct(m);
+    say(m, S.phase === 'soon' ? T.soon() : A.line(m.a), 2600);
+  }
+
+  // ───────────────────────────── 시계 · 수업 시간 ─────────────────────────────
+  function nowMs() { return Date.now() + S.clockOff; }
+  function todayStartMs() { var d = new Date(nowMs() + 9 * 3600e3); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) - 9 * 3600e3; }
+  function hm(t) { var p = String(t).split(':'); return (Number(p[0]) * 60 + Number(p[1])) * 60e3; }
+  function sessions() {
+    if (S.testSched) return S.testSched;
+    if (!S.data || !S.data.cls.isClassDay) return [];
+    var base = todayStartMs();
+    return (S.data.schedule || []).map(function (x) { return { name: x.name, start: base + hm(x.start), end: base + hm(x.end), startText: x.start, endText: x.end }; });
+  }
+  function two(n) { return ('0' + n).slice(-2); }
+  function hhmm(ms) { var d = new Date(ms + 9 * 3600e3); return two(d.getUTCHours()) + ':' + two(d.getUTCMinutes()); }
+  function left(ms) {
+    var s = Math.max(0, Math.ceil(ms / 1000));
+    if (s >= 3600) return Math.floor(s / 3600) + '시간 ' + two(Math.floor(s % 3600 / 60)) + '분';
+    return two(Math.floor(s / 60)) + ':' + two(s % 60);
+  }
+
+  function tick() {
+    var now = nowMs();
+    var d = new Date(now + 9 * 3600e3);
+    $('clock').textContent = two(d.getUTCHours()) + ':' + two(d.getUTCMinutes());
+    $('clock-s').textContent = ':' + two(d.getUTCSeconds());
+    if (!S.data) return;
+    var list = sessions();
+    var cur = list.find(function (x) { return now >= x.start && now < x.end; });
+    var next = list.find(function (x) { return now < x.start; });
+    var phase = cur ? 'class' : next ? (next.start - now <= 60e3 ? 'soon' : 'before') : list.length ? 'done' : 'none';
+    var box = $('timer');
+    box.className = 'stage-timer ' + phase;
+    if (cur) {
+      $('t-label').textContent = cur.name + ' 중 · ' + hhmm(cur.end) + ' 끝';
+      $('t-value').textContent = left(cur.end - now);
+      $('t-bar').style.width = ((now - cur.start) / (cur.end - cur.start) * 100).toFixed(1) + '%';
+    } else if (next) {
+      $('t-label').textContent = next.name + ' ' + hhmm(next.start) + ' 시작까지';
+      $('t-value').textContent = left(next.start - now);
+      $('t-bar').style.width = Math.max(0, 100 - (next.start - now) / 3600e3 * 100).toFixed(1) + '%';
+    } else if (list.length) {
+      $('t-label').textContent = '오늘 수업 끝';
+      $('t-value').textContent = '수고했어요 👏';
+      $('t-bar').style.width = '100%';
+    } else {
+      $('t-label').textContent = S.data.cls.isClassDay ? '수업 시간 미설정' : '오늘은 수업 없는 날';
+      $('t-value').textContent = S.data.cls.daysText || '';
+      $('t-bar').style.width = '0%';
+    }
+    // 마지막 10초: 화면 가운데에 크게
+    var big = $('big-count');
+    var remain = next ? Math.ceil((next.start - now) / 1000) : 99;
+    if (next && remain <= 10 && remain >= 1 && S.scene === 'lobby') {
+      if (big.textContent !== String(remain)) { big.textContent = String(remain); big.hidden = false; big.classList.remove('pop'); void big.offsetWidth; big.classList.add('pop'); }
+    } else if (!big.hidden && big.textContent !== '') { big.hidden = true; big.textContent = ''; }
+
+    var prev = S.phase;
+    S.phase = phase;
+    if (S.transitioning) return;
+    if (phase === 'class' && S.scene !== 'class') {
+      var fresh = cur && now - cur.start < 120e3 && prev && prev !== 'class';
+      goClass(!fresh);
+    } else if (phase !== 'class' && S.scene === 'class') {
+      var ended = prev === 'class';
+      goLobby(!ended);
+    }
+  }
+
+  // ───────────────────────────── 수업 시작: 문으로 달려가 교실로 ─────────────────────────────
+  function banner(text, sub) {
+    var b = $('banner');
+    $('banner-t').textContent = text;
+    $('banner-s').textContent = sub || '';
+    b.hidden = false;
+    b.classList.remove('show'); void b.offsetWidth; b.classList.add('show');
+    clearTimeout(banner.t);
+    banner.t = setTimeout(function () { b.classList.remove('show'); setTimeout(function () { b.hidden = true; }, 500); }, 2600);
+  }
+  function wipe(mid) {
+    var w = $('wipe');
+    w.hidden = false;
+    w.classList.remove('go'); void w.offsetWidth; w.classList.add('go');
+    setTimeout(mid, 650);
+    setTimeout(function () { w.hidden = true; w.classList.remove('go'); }, 1400);
+  }
+
+  /** 모두 문으로 뛰어가서 사라지기 */
+  function rushOut(leaving) {
+    door(true);
+    var ms = list().sort(function (p, q) { return Math.hypot(p.x - DOOR.x, (p.y - DOOR.y) * 0.56) - Math.hypot(q.x - DOOR.x, (q.y - DOOR.y) * 0.56); });
+    ms.forEach(function (m) { m.state = 'busy'; m.el.classList.remove('seated'); });
+    labelDesks();
+    return Promise.all(ms.map(function (m, i) {
+      return wait(i * 110 + Math.random() * 120).then(function () {
+        if (Math.random() < 0.4) say(m, leaving ? T.back() : T.rush(), 1600);
+        return walkTo(m, DOOR.x - 1 + Math.random() * 2, DOOR.y + Math.random() * 1.5, true);
+      }).then(function () { m.el.classList.add('gone'); });
+    }));
+  }
+
+  function goClass(instant) {
+    S.scene = 'class';
+    $('empty').hidden = true;
+    if (instant) {
+      drawRoom(); drawHeader(S.data); addTeacher(); drawDesks(); seatAllNow();
+      return;
+    }
+    S.transitioning = true;
+    $('big-count').hidden = true;
+    banner('수업 시작!', '다 같이 교실로 출발 🏃');
+    list().forEach(function (m) { stopWalk(m); });
+    var timeout = wait(9000);
+    Promise.race([rushOut(), timeout]).then(function () {
+      wipe(function () {
+        drawRoom(); drawHeader(S.data); door(true);
+        addTeacher(); drawDesks();
+        list().forEach(function (m) { m.el.classList.remove('gone'); place(m, DOOR.x, DOOR.y); m.el.classList.add('hidden-in'); });
+      });
+      return wait(900);
+    }).then(function () {
+      say(S.teacher, '어서 와요! 자리에 앉아요 😊', 2600);
+      return Promise.all(list().map(function (m, i) { return wait(i * 180).then(function () { m.el.classList.remove('hidden-in'); return goSeat(m, 0); }); }));
+    }).then(function () {
+      door(false);
+      S.transitioning = false;
+      setTimeout(function () { if (S.teacher) say(S.teacher, '자, 오늘 수업 시작할게요!', 3000); }, 600);
+    });
+  }
+
+  function goLobby(instant) {
+    S.scene = 'lobby';
+    if (instant) {
+      removeTeacher(); clearDesks(); drawRoom(); drawHeader(S.data);
+      list().forEach(function (m) { m.el.classList.remove('seated', 'gone', 'hidden-in'); var p = slot(m.a.order - 1); m.state = 'idle'; place(m, p.x, p.y); });
+      $('empty').hidden = list().length > 0;
+      return;
+    }
+    S.transitioning = true;
+    banner('수업 끝!', '오늘도 수고했어요 👏');
+    if (S.teacher) { say(S.teacher, '오늘도 정말 잘했어요! 👏', 2400); S.staff.forEach(function (t) { pose(t, 'clap', 2600); }); }
+    S.scene = 'class'; // 나가는 동안은 교실 대사
+    wait(1600).then(function () { return Promise.race([rushOut(true), wait(9000)]); }).then(function () {
+      S.scene = 'lobby';
+      wipe(function () {
+        removeTeacher(); clearDesks(); drawRoom(); drawHeader(S.data); door(true);
+        list().forEach(function (m) { m.el.classList.remove('gone', 'seated'); place(m, DOOR.x, DOOR.y); m.el.classList.add('hidden-in'); });
+      });
+      return wait(900);
+    }).then(function () {
+      return Promise.all(list().map(function (m, i) {
+        return wait(i * 150).then(function () {
+          m.el.classList.remove('hidden-in');
+          var p = randSpot();
+          if (Math.random() < 0.35) say(m, T.back(), 2000);
+          return walkTo(m, p.x, p.y, Math.random() < 0.3);
+        }).then(function () { m.state = 'idle'; m.idleUntil = Date.now() + 1500; });
+      }));
+    }).then(function () { door(false); S.transitioning = false; $('empty').hidden = list().length > 0; });
+  }
+
+  // ───────────────────────────── 교실 ─────────────────────────────
+  // 30석 = 5줄 × 6열 (가운데 통로 양쪽 3자리씩). 일찍 온 순서대로 앞줄(단상 쪽) 가운데부터. 30명 넘으면 뒤에 줄 추가.
+  var CROWS = [77.5, 82.8, 88.1, 93.4, 98.7, 74.8];
+  function seats(n) {
+    var out = [];
+    for (var r = 0; r < CROWS.length && out.length < n; r++) {
+      var y = CROWS[r], s = scaleAt(y), gap = 14 * s, aisle = 10 * s;
+      for (var j = 0; j < 3; j++) for (var side = -1; side <= 1; side += 2) {
+        if (out.length >= n) break;
+        out.push({ x: 50 + side * (aisle / 2 + gap * (j + 0.5)), y: y, row: r });
+      }
+    }
+    return out;
+  }
+  function seatCount() { var d = S.data || { total: 0, arrivals: [] }; return Math.max(12, Math.min(36, Math.max(d.total || 0, d.arrivals.length))); }
+  function seatOf(m) {
+    var all = seats(seatCount());
+    var k = S.order.indexOf(m.a.id);
+    return all[k] || { x: 8 + (k % 12) * 7, y: 98 };
+  }
+  function goSeat(m) {
+    var seat = seatOf(m);
+    m.state = 'busy';
+    m.el.classList.remove('seated');
+    // 책상 줄 사이 통로로: 먼저 자기 줄 바로 뒤(아래)로, 그다음 옆으로
+    var lane = seat.y + 2.2;
+    return walkTo(m, clamp(seat.x + (seat.x < 50 ? 5 : -5) * scaleAt(seat.y), 3, 97), lane, false).then(function () {
+      return walkTo(m, seat.x, seat.y);
+    }).then(function () { sitDown(m); });
+  }
+  function sitDown(m) { stopWalk(m); m.state = 'seated'; m.dir = 1; m.el.classList.add('seated'); render(m); labelDesks(); }
+  function seatAllNow() { list().forEach(function (m) { var s = seatOf(m); place(m, s.x, s.y); sitDown(m); }); }
+
+  function drawDesks() {
+    var all = seats(seatCount());
+    if (S.desks.length === all.length) return;
+    clearDesks();
+    all.forEach(function (p) {
+      var s = scaleAt(p.y) * S.crowdK, z = Math.round(p.y * 5) * 3;
+      var ch = document.createElement('div');
+      ch.className = 'chair';
+      ch.style.cssText = 'left:' + p.x + '%;top:' + (p.y - 0.8) + '%;--s:' + s.toFixed(3) + ';z-index:' + z;
+      ch.innerHTML = '<img src="img/class/chair.webp" alt="">';
+      var d = document.createElement('div');
+      d.className = 'desk';
+      d.style.cssText = 'left:' + p.x + '%;top:' + (p.y + 0.9) + '%;--s:' + s.toFixed(3) + ';z-index:' + (z + 2);
+      d.innerHTML = '<img src="img/class/desk.webp" alt=""><div class="desk-name"></div>';
+      $('crowd').appendChild(ch);
+      $('crowd').appendChild(d);
+      S.desks.push(d); S.chairs.push(ch);
+    });
+    list().forEach(function (m) { if (m.state === 'seated') { var s = seatOf(m); place(m, s.x, s.y); } });
+    labelDesks();
+  }
+  /** 앉은 사람 이름은 책상 앞판에 (몸이 책상 뒤에 있어서) */
+  function labelDesks() {
+    S.desks.forEach(function (d, i) {
+      var m = S.mates[S.order[i]];
+      var tag = d.querySelector('.desk-name');
+      var on = m && m.state === 'seated';
+      tag.textContent = on ? m.a.name : '';
+      tag.className = 'desk-name' + (on && m.a.order <= 3 ? ' r' + m.a.order : '');
+    });
+  }
+  function clearDesks() { S.desks.concat(S.chairs).forEach(function (d) { d.remove(); }); S.desks = []; S.chairs = []; }
+
+  // 강사진: 가운데 강사님 + 양옆 이지희 · 안소현 전도사님 (단상 위)
+  function addTeacher() {
+    if (S.teacher) return;
+    var pod = R.info('교실').podium;
+    S.staff = ['main', 'lee', 'ahn'].map(function (who, i) {
+      var t = A.TEACHERS[who];
+      var el = document.createElement('div');
+      el.className = 'mate teacher' + (i ? ' assist' : '');
+      el.innerHTML = '<div class="mate-flip"><div class="mate-bob">' + A.svg({}, { teacher: who }) + '</div></div>' +
+        '<div class="mate-name r1">' + A.esc(t.name) + '</div><div class="mate-say"></div><div class="mate-emo"></div>';
+      $('crowd').appendChild(el);
+      var m = { a: { id: 'staff-' + who, name: t.name }, who: who, el: el, say: el.querySelector('.mate-say'), emo: el.querySelector('.mate-emo'), x: pod.xs[i], y: pod.y + (i ? 0.6 : 0), s: 1, tx: null, ty: null, speed: 5, state: 'teacher', dir: 1, teacher: true };
+      render(m);
+      return m;
+    });
+    S.teacher = S.staff[0];
+    clearInterval(S.lectureT);
+    S.lectureT = setInterval(lecture, 6500);
+  }
+  function removeTeacher() {
+    clearInterval(S.lectureT);
+    (S.staff || []).forEach(function (m) { m.el.remove(); });
+    S.staff = []; S.teacher = null;
+  }
+  /** 강사진 자세 바꾸기 (idle · point · clap) */
+  function pose(m, p, ms) {
+    if (!m) return;
+    m.el.querySelector('.mate-bob').innerHTML = A.svg({}, { teacher: m.who, pose: p });
+    clearTimeout(m.poseT);
+    if (ms) m.poseT = setTimeout(function () { pose(m, 'idle'); }, ms);
+  }
+  function lecture() {
+    var t = S.teacher;
+    if (!t || S.transitioning || document.hidden) return;
+    var r = Math.random();
+    if (r < 0.45) { pose(t, 'point', 3200); act(t, 'point', 1200); }
+    else if (r < 0.6) { pose(t, 'clap', 2000); emote(t, '👏'); }
+    else if (r < 0.7) emote(t, any(['💡', '✨', '📖']));
+    say(t, T.lecture(), 3200);
+    // 전도사님들: 가끔 박수·맞장구
+    if (Math.random() < 0.35 && S.staff[1]) {
+      var e = S.staff[1 + Math.floor(Math.random() * 2)];
+      setTimeout(function () { pose(e, 'clap', 2200); say(e, any(['맞아요!', '아멘!', '좋아요 👏', '잘하고 있어요!', '같이 해 봐요!']), 2000); }, 1800);
+    }
+  }
+
+  function classAct(m) {
+    if (m.state !== 'seated') return;
+    var r = Math.random();
+    if (r < 0.18) {
+      act(m, 'hand', 2400); say(m, T.hand(), 2200);
+      if (S.teacher) setTimeout(function () { pose(S.teacher, 'point', 2400); say(S.teacher, T.reply(m.a.name), 2400); }, 1300);
+    } else if (r < 0.32) { emote(m, '💡'); say(m, '아하!', 1500); act(m, 'hop', 600); }
+    else if (r < 0.48) { emote(m, '✏️', 2200); act(m, 'write', 2200); }
+    else if (r < 0.62) { act(m, 'nod', 1400); act(m, 'nod2', 1400); }
+    else if (r < 0.72) { emote(m, any(['💛', '🙏', '😊', '📝'])); }
+    else say(m, T.cls(), 2200);
   }
 
   // ───────────────────────────── 메뉴 ─────────────────────────────
@@ -237,7 +766,7 @@
       b.textContent = c.name + ' (' + c.daysText + ')' + (c.id === S.classId ? ' ✓' : '');
       b.addEventListener('click', function () {
         S.classId = c.id; PM.store(CLASS_KEY, c.id);
-        S.shown = {}; S.queue = []; clearCrowd(); S.theme = null;
+        resetAll();
         $('menu').hidden = true; poll();
       });
       box.appendChild(b);
@@ -248,10 +777,9 @@
     if (document.fullscreenElement) document.exitFullscreen();
     else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(function () { /* 무시 */ });
   }
-  var wake = null;
   function keepAwake() {
     if (!('wakeLock' in navigator)) return;
-    navigator.wakeLock.request('screen').then(function (l) { wake = l; }).catch(function () { /* 무시 */ });
+    navigator.wakeLock.request('screen').catch(function () { /* 무시 */ });
   }
 
   boot();
