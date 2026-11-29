@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>PROJECT ME · 교육장 모니터</title>
+  <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+  <link rel="stylesheet" href="screens.css">
+</head>
+<body class="stage-body">
+  <div id="login" class="pm-center" hidden></div>
+
+  <div id="stage" class="stage" hidden>
+    <div class="stage-room" id="room"></div>
+    <div class="stage-fx" id="fx"></div>
+    <div class="stage-crowd" id="crowd"></div>
+    <div class="stage-names" id="names"></div>
+
+    <header class="stage-top">
+      <div class="stage-title">
+        <span class="stage-kicker" id="kicker">이번 주 방</span>
+        <h1 id="theme-title">보석 공방</h1>
+        <p id="theme-phrase"></p>
+      </div>
+      <div class="stage-info">
+        <div class="stage-clock" id="clock">--:--</div>
+        <div class="stage-date" id="date"></div>
+        <div class="stage-count"><b id="count">0</b><span id="total">/ 0명</span></div>
+      </div>
+    </header>
+
+    <div class="stage-empty" id="empty" hidden>
+      <div class="crown">👑</div>
+      <p>아직 아무도 오지 않았어요</p>
+      <b>오늘의 첫 번째 주인공은 누구일까요?</b>
+    </div>
+
+    <div class="stage-hello" id="hello" hidden>
+      <div class="stage-hello-av" id="hello-av"></div>
+      <div class="stage-hello-text">
+        <p class="stage-hello-name" id="hello-name"></p>
+        <p class="stage-hello-sub" id="hello-sub"></p>
+        <p class="stage-hello-line" id="hello-line"></p>
+      </div>
+    </div>
+
+    <footer class="stage-foot">PROJECT ME · NOWON <span>Slowly but surely.</span></footer>
+
+    <button class="stage-menu-btn" id="menu-btn" type="button" aria-label="설정">⚙</button>
+    <div class="stage-menu" id="menu" hidden>
+      <p class="stage-menu-title">모니터 설정</p>
+      <div id="menu-classes"></div>
+      <button type="button" id="menu-full">전체 화면</button>
+      <button type="button" id="menu-logout">이 기기 로그아웃</button>
+      <button type="button" id="menu-close">닫기</button>
+    </div>
+    <div class="stage-offline" id="offline" hidden>연결이 끊겼어요 · 다시 연결하는 중…</div>
+  </div>
+
+  <script src="config.js"></script>
+  <script src="avatar.js"></script>
+  <script src="rooms.js"></script>
+  <script src="pm.js"></script>
+  <script src="stage.js"></script>
+</body>
+</html>

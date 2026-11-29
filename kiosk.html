@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#2B2620">
+  <title>PROJECT ME · 입구 출석</title>
+  <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+  <link rel="stylesheet" href="screens.css">
+</head>
+<body class="kiosk-body">
+  <div id="login" class="pm-center" hidden></div>
+
+  <div id="kiosk" class="kiosk" hidden>
+    <header class="k-head">
+      <div class="k-logo" id="logo" title="길게 누르면 설정">◆</div>
+      <div class="k-head-main">
+        <p class="k-head-kicker" id="k-class">반</p>
+        <h1 id="k-theme">보석 공방</h1>
+      </div>
+      <div class="k-head-side">
+        <div class="k-head-date" id="k-date"></div>
+        <div class="k-head-count"><b id="k-count">0</b> / <span id="k-total">0</span>명 도착</div>
+      </div>
+    </header>
+
+    <p class="k-guide">내 이름을 누르고 <b>인증번호 4자리</b>를 입력하세요</p>
+    <div class="k-grid" id="grid"></div>
+    <p class="k-foot">PROJECT ME · NOWON · Slowly but surely.</p>
+  </div>
+
+  <!-- 인증번호 -->
+  <div class="k-modal" id="pin" hidden>
+    <div class="k-sheet">
+      <p class="k-pin-name" id="pin-name"></p>
+      <p class="k-pin-sub">인증번호 4자리</p>
+      <div class="k-dots" id="pin-dots"><i></i><i></i><i></i><i></i></div>
+      <p class="k-pin-err" id="pin-err" role="alert"></p>
+      <div class="k-pad" id="pad"></div>
+      <button class="k-cancel" id="pin-cancel" type="button">취소</button>
+    </div>
+  </div>
+
+  <!-- 출석 완료 -->
+  <div class="k-modal k-done" id="done" hidden>
+    <div class="k-done-box">
+      <div class="k-done-av" id="done-av"></div>
+      <p class="k-done-title" id="done-title"></p>
+      <p class="k-done-sub" id="done-sub"></p>
+      <p class="k-done-line" id="done-line"></p>
+      <button class="k-done-btn" id="done-ok" type="button">확인</button>
+    </div>
+  </div>
+
+  <!-- 기기 설정 (로고 길게 누르기) -->
+  <div class="k-modal" id="menu" hidden>
+    <div class="k-sheet">
+      <p class="k-pin-name">입구 태블릿 설정</p>
+      <div id="menu-classes" class="k-menu-list"></div>
+      <button class="k-cancel" id="menu-logout" type="button">이 기기 로그아웃</button>
+      <button class="k-cancel" id="menu-close" type="button">닫기</button>
+    </div>
+  </div>
+
+  <div class="k-toast" id="toast" role="status"></div>
+
+  <script src="config.js"></script>
+  <script src="avatar.js"></script>
+  <script src="pm.js"></script>
+  <script src="kiosk.js"></script>
+</body>
+</html>
