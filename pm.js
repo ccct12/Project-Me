@@ -110,7 +110,7 @@
 
   // ───────────────────────────── 미리보기 (가짜 서버) ─────────────────────────────
   // ?mock 으로 열면 입구 화면과 모니터 화면이 같은 브라우저 안에서 서로 연결됩니다. (인증번호 1234)
-  var NAMES = ['김하나', '이서준', '박지우', '최민서', '정하윤', '강도윤', '조서연', '윤지호', '장예준', '임수아', '한유진', '오시우', '서은우', '신지아', '권하준', '황채원', '송민재', '유나린', '홍다온', '배시온', '문가온', '남이안', '안예린', '고하람', '양서진', '류지안'];
+  var NAMES = ['김하나', '이서준', '박지우', '최민서', '정하윤', '강도윤', '조서연', '윤지호', '장예준', '임수아', '한유진', '오시우', '서은우', '신지아', '권하준', '황채원', '송민재', '유나린', '홍다온', '배시온', '문가온', '남이안', '안예린', '고하람', '양서진', '류지안', '전하율', '노시현', '하은호', '구태오', '석다인', '변지율'];
   var COLORS = ['00_rough', '01_garnet', '02_amethyst', '03_aquamarine', '04_diamond', '05_emerald', '06_pearl', '07_ruby', '08_peridot', '09_sapphire', '10_opal', '11_topaz', '12_turquoise'];
   var FACES = ['ENFJ', 'ENFP', 'ENTJ', 'ENTP', 'ESFJ', 'ESFP', 'ESTJ', 'ESTP', 'INFJ', 'INFP', 'INTJ', 'INTP', 'ISFJ', 'ISFP', 'ISTJ', 'ISTP'];
   var PROPS = ['e1_journal', 'e2_heartjar', 'e3_trophy', 'e4_palette', 'e5_loupe', 'e6_lantern', 'e7_gem', 'e8_mallet', 'e9_sprout'];
@@ -118,7 +118,9 @@
   function mockDb() {
     var raw = store('pm_mock_db');
     var db = raw ? JSON.parse(raw) : null;
-    if (!db || db.date !== todayKey() || !db.v5) {
+    // ?mock&n=30 → 30명이 이미 출석한 상태로 시작 (테스트용)
+    var want = Math.max(0, Math.min(NAMES.length, Number((location.search.match(/[?&]n=(\d+)/) || [])[1] || 6)));
+    if (!db || db.date !== todayKey() || !db.v5 || db.n !== want) {
       db = { v5: 1, date: todayKey(), arrivals: [], students: NAMES.map(function (n, i) {
         // 미리보기용으로 몇 명은 이미 꾸민 상태
         var lv = i % 7 === 0 ? 'lv0' : ['lv1', 'lv2', 'lv3', 'lv1', 'lv2', 'lv0'][i % 6];
@@ -130,7 +132,10 @@
         ['lv1', 'lv2', 'lv3'].forEach(function (x, k) { if (Number(lv.charAt(2)) > k) own.s.push(x); });
         return { id: 'S' + ('00' + (i + 1)).slice(-3), name: n, look: look, own: own, gems: 15 + (i * 37) % 140 };
       }) };
-      [3, 7, 1, 12, 5, 9].forEach(function (k) { mockArrive(db, db.students[k]); });
+      db.n = want;
+      var first = [3, 7, 1, 12, 5, 9];
+      for (var k = 0; k < db.students.length && first.length < want; k++) if (first.indexOf(k) < 0) first.push(k);
+      first.slice(0, want).forEach(function (k) { mockArrive(db, db.students[k]); });
       store('pm_mock_db', JSON.stringify(db));
     }
     return db;
