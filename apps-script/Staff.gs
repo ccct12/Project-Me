@@ -35,6 +35,8 @@ const STAFF_HANDLERS = {
   aStaffList: aStaffList_,
   aStaffSave: aStaffSave_,
   aScheduleSave: aScheduleSave_,
+  aGemGive: aGemGive_,
+  aLookReset: aLookReset_,
 };
 
 // ───────────────────────────── 로그인 ─────────────────────────────
@@ -80,11 +82,13 @@ function aLogout_(req) {
 
 function aMe_(req, s) {
   const me = staffAuth_(req, true);
+  if (me.owner) ensureShopSettings_(s);
   return {
     me: me.info,
     classes: visibleClasses_(me).map(classOut_),
     themes: THEMES,
-    stages: growthStages_(),
+    prices: pricesOf_(getSettings_()),
+    gemRule: { attend: setNum_(s, '출석보석', 10), first: setNum_(s, '첫출석보석', 10), early: String(s['일찍보너스'] == null ? '3,2,1' : s['일찍보너스']) },
     site: String(s['사이트주소'] || ''),
     schedule: scheduleOf_(s),
   };
@@ -128,20 +132,24 @@ function aDash_(req) {
 function aStudents_(req) {
   const me = staffAuth_(req);
   const ids = visibleClassIds_(me);
-  const pts = {};
   const days = {};
   readRows_(sheet_(SHEETS.ATTEND), AT.N).forEach(function (a) {
     const id = String(a[AT.SID]).trim();
-    pts[id] = (pts[id] || 0) + (Number(a[AT.POINTS]) || 0);
     days[id] = (days[id] || 0) + 1;
   });
+  const gems = gemTotals_();
   const now = new Date();
   return {
     students: readRows_(sheet_(SHEETS.STUDENT), ST.N)
       .filter(function (r) { return String(r[ST.ID]).trim() && (me.owner || ids[String(r[ST.CLASS] || '').trim()]); })
       .map(function (r) {
         const id = String(r[ST.ID]).trim();
-        const av = avatarOf_(r, pts[id] || 0);
+        const av = avatarOf_(r);
+        const g = gems[id] || { gems: 0, earned: 0, spent: 0 };
+        av.gems = g.gems; av.earned = g.earned; av.spent = g.spent;
+        av.own = ownOf_(r);
+        av.realMbti = mbtiOf_(r[ST.MBTI]);
+        av.realEnn = ennOf_(r[ST.ENN]);
         av.birth = birthOf_(r[ST.BIRTH]);
         av.status = String(r[ST.STATUS]).trim();
         av.classId = String(r[ST.CLASS] || '').trim();
@@ -160,7 +168,12 @@ function aStudentDetail_(req) {
     .filter(function (a) { return String(a[AT.SID]).trim() === st.id; })
     .sort(function (a, b) { return timeOf_(b[AT.TIME]) - timeOf_(a[AT.TIME]); })
     .map(function (a) { return { date: dateKey_(a[AT.DATE]), time: timeOf_(a[AT.TIME]), order: Number(a[AT.ORDER]) || 0, points: Number(a[AT.POINTS]) || 0 }; });
-  return { id: st.id, attendance: list };
+  const gemLog = readRows_(gemSheet_(), GL.N)
+    .filter(function (r) { return String(r[GL.SID]).trim() === st.id; })
+    .sort(function (a, b) { return timeOf_(b[GL.TIME]) - timeOf_(a[GL.TIME]); })
+    .slice(0, 60)
+    .map(function (r) { return { time: timeOf_(r[GL.TIME]), delta: Number(r[GL.DELTA]) || 0, why: String(r[GL.WHY] || ''), by: String(r[GL.BY] || '') }; });
+  return { id: st.id, attendance: list, gemLog: gemLog, gems: gemsOf_(st.id).gems };
 }
 
 /** 수강생 추가·수정. 추가하면 인증번호 4자리를 만들어 한 번 돌려줍니다. */
@@ -202,7 +215,7 @@ function aStudentSave_(req) {
     const pin = newPin_();
     const rowNum = rows.length + 2;
     sh.getRange(rowNum, ST.BIRTH + 1, 1, 2).setNumberFormat('@');
-    sh.getRange(rowNum, 1, 1, ST.N).setValues([[id, name, birth, pin, status, '', '', '', 0, '', cls.id, mbti, enn]]);
+    sh.getRange(rowNum, 1, 1, 13).setValues([[id, name, birth, pin, status, '', '', '', 0, '', cls.id, mbti, enn]]);
     forget_(SHEETS.STUDENT);
     staffLog_(me, '수강생 추가', id, '', name + ' ' + cls.id + ' ' + mbti + ' ' + enn, '관리자 화면');
     return { id: id, pin: pin };

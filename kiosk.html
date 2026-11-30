@@ -26,7 +26,7 @@
       </div>
     </header>
 
-    <p class="k-guide">내 이름을 누르고 <b>인증번호 4자리</b>를 입력하세요</p>
+    <p class="k-guide">내 이름을 누르고 <b>인증번호 4자리</b>를 입력하세요 · 출석한 뒤 <b>💎 보석 상점</b>에서 꾸밀 수 있어요</p>
     <div class="k-grid" id="grid"></div>
     <p class="k-foot">PROJECT ME · NOWON · Slowly but surely.</p>
   </div>
@@ -50,8 +50,40 @@
       <p class="k-done-title" id="done-title"></p>
       <p class="k-done-sub" id="done-sub"></p>
       <p class="k-done-line" id="done-line"></p>
-      <button class="k-done-btn" id="done-ok" type="button">확인</button>
+      <div class="k-done-btns">
+        <button class="k-done-btn shop" id="done-shop" type="button">💎 보석 상점 가기</button>
+        <button class="k-done-btn ghost" id="done-ok" type="button">확인</button>
+      </div>
     </div>
+  </div>
+
+  <!-- 보석 상점 (출석 직후, 본인만, 10분) -->
+  <div class="k-shop" id="shop" hidden>
+    <header class="ks-head">
+      <div class="ks-who">
+        <b id="ks-name"></b>
+        <span class="ks-stage" id="ks-stage"></span>
+      </div>
+      <div class="ks-gems"><span>보유 보석</span><b id="ks-gems">0</b></div>
+      <div class="ks-collect">
+        <span>수집률 <b id="ks-rate">0%</b> · <span id="ks-have"></span></span>
+        <i class="ks-bar"><i id="ks-bar"></i></i>
+      </div>
+      <button class="ks-close" id="ks-close" type="button">다 했어요 ✓</button>
+    </header>
+    <div class="ks-body">
+      <section class="ks-preview">
+        <div class="ks-av" id="ks-av"></div>
+        <div class="ks-poses" id="ks-poses"></div>
+        <p class="ks-try" id="ks-try"></p>
+        <button class="ks-buy" id="ks-buy" type="button" disabled>고르면 미리 입어 볼 수 있어요</button>
+      </section>
+      <section class="ks-shelf">
+        <nav class="ks-tabs" id="ks-tabs"></nav>
+        <div class="ks-items" id="ks-items"></div>
+      </section>
+    </div>
+    <p class="ks-foot"><span id="ks-left"></span> · 손을 떼고 1분이 지나면 상점이 자동으로 닫혀요</p>
   </div>
 
   <!-- 기기 설정 (로고 길게 누르기) -->
@@ -67,7 +99,7 @@
   <div class="k-toast" id="toast" role="status"></div>
 
   <script src="config.js"></script>
-  <script src="img/manifest.js"></script>
+  <script src="img/char5616.js"></script>
   <script src="avatar.js"></script>
   <script src="pm.js"></script>
   <script src="kiosk.js"></script>

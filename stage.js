@@ -3,9 +3,11 @@
  *  · 방(공방)에서는 캐릭터들이 돌아다니고, 둘씩 만나 대화하고, 가끔 모여서 구호를 외칩니다.
  *  · 시계 옆에 수업 시작까지 남은 시간이 보이고, 마지막 10초는 화면 가운데에 크게 셉니다.
  *  · 수업 시작 시각이 되면 다 같이 문으로 달려가 교실로 이동 → 책상에 앉고, 강사님은 가운데에 섭니다.
- *    (교실 자리: 일찍 온 순서대로 앞줄 가운데부터)
+ *    (교실 자리: 지그재그 가로 3줄, 일찍 온 순서대로 앞줄 가운데부터)
+ *  · 캐릭터 자세 5가지: 서 있기(idle) · 걷기(walk) · 인사·수다(wave) · 만세(happy) · 앉기(sit)
+ *  · 입구 태블릿 상점에서 꾸미면 다음 확인(4초) 때 모습이 바뀌고 만세 점프를 합니다.
  *  · 수업이 끝나면 다시 공방으로 나옵니다.
- * 미리보기: stage.html?mock   N=새 사람 도착 · K=12초 뒤 수업 시작(2분) · J=70초 뒤 시작 · E=수업 끝내기
+ * 미리보기: stage.html?mock   N=새 사람 도착 · B=누군가 상점에서 꾸미기 · K=12초 뒤 수업 시작(2분) · J=70초 뒤 시작 · E=수업 끝내기
  *            (?mock&theme=원석 광산 처럼 방도 바꿔 볼 수 있음)
  */
 (function () {
@@ -20,8 +22,8 @@
 
   var S = {
     classId: PM.store(CLASS_KEY) || '', classes: [], data: null, theme: null, queue: [], busy: false, stages: 3, stageNames: [], fails: 0, timer: null,
-    mates: {}, order: [], scene: 'lobby', transitioning: false, phase: '', clockOff: 0, testSched: null, teacher: null, staff: [], desks: [], chairs: [], groupOn: false, pairs: 0, uniq: {},
-    crowdK: 1
+    mates: {}, order: [], scene: 'lobby', transitioning: false, phase: '', clockOff: 0, testSched: null, teacher: null, staff: [], desks: [], chairs: [], groupOn: false, pairs: 0,
+    crowdK: 1, classK: 1
   };
 
   // ───────────────────────────── 시작 ─────────────────────────────
@@ -35,6 +37,7 @@
       if (e.key === 'm' || e.key === 'Escape') { if ($('menu').hidden) openMenu(); else $('menu').hidden = true; }
       if (!PM.MOCK) return;
       if (e.key === 'n') { PM.mockAddRandom(); poll(); }
+      if (e.key === 'b') { PM.mockShopRandom(); poll(); }
       if (e.key === 'k') testClass(12, 120);
       if (e.key === 'j') testClass(70, 120);
       if (e.key === 'e' && S.testSched) { S.testSched[0].end = nowMs() + 2000; }
@@ -93,12 +96,9 @@
       if (!S.classId) { S.classId = d.cls.id; PM.store(CLASS_KEY, d.cls.id); }
       if (S.data && (S.data.date !== d.date || S.data.cls.id !== d.cls.id)) resetAll(); // 자정·반 변경
       S.data = d;
-      S.stageNames = d.stages || [];
-      S.stages = S.stageNames.length || 3;
       drawHeader(d);
       if (!S.theme || S.theme.theme !== d.theme.theme || S.theme.title !== d.theme.title) { S.theme = d.theme; drawRoom(); }
       S.crowdK = d.arrivals.length > 26 ? 0.82 : d.arrivals.length > 16 ? 0.9 : 1;
-      S.uniq = A.distinct(d.arrivals); // 같은 탄생석+MBTI는 배지·얼굴 장식으로 구분
       var first = !S.order.length;
       d.arrivals.forEach(function (a) {
         if (S.mates[a.id]) { refresh(a); return; }
@@ -138,6 +138,7 @@
     var th = S.theme || { theme: '보석 공방' };
     var inClass = S.scene === 'class';
     var hour = new Date(nowMs() + 9 * 3600e3).getUTCHours();
+    S.room = inClass ? 'class' : 'lobby';
     $('room').innerHTML = inClass ? R.html('교실', { title: th.title || th.theme, phrase: th.phrase, kicker: '오늘의 수업', night: hour >= 18 || hour < 6 }) : R.html(th.theme);
     DOOR = R.door(inClass ? '교실' : th.theme);
     FLOOR.y0 = R.info(inClass ? '교실' : th.theme).floor + 3;
@@ -179,10 +180,11 @@
     var el = document.createElement('div');
     el.className = 'mate';
     el.id = 'mate-' + a.id;
-    el.innerHTML = '<div class="mate-flip"><div class="mate-bob" style="animation-delay:' + (Math.random() * 2).toFixed(2) + 's">' + avatarSvg(a) + '</div></div>' +
+    A.warm(a);
+    el.innerHTML = '<div class="mate-flip"><div class="mate-bob" style="animation-delay:' + (Math.random() * 2).toFixed(2) + 's">' + avatarSvg(a, 'idle') + '</div></div>' +
       '<div class="mate-name' + (a.order <= 3 ? ' r' + a.order : '') + '">' + A.esc(a.name) + '</div><div class="mate-say"></div><div class="mate-emo"></div>';
     $('crowd').appendChild(el);
-    var m = { a: a, el: el, say: el.querySelector('.mate-say'), emo: el.querySelector('.mate-emo'), x: 50, y: 80, s: 1, tx: null, ty: null, speed: 7, state: 'idle', dir: 1, done: null, idleUntil: 0 };
+    var m = { a: a, el: el, bob: el.querySelector('.mate-bob'), say: el.querySelector('.mate-say'), emo: el.querySelector('.mate-emo'), x: 50, y: 80, s: 1, tx: null, ty: null, speed: 7, state: 'idle', dir: 1, done: null, idleUntil: 0, pose: 'idle' };
     el.setAttribute('data-k', keyOf(a));
     S.mates[a.id] = m;
     S.order.push(a.id);
@@ -196,27 +198,46 @@
       if (how === 'drop') {
         el.classList.add('arrive');
         m.state = 'busy';
+        pz(m, 'happy', 1600);
         burst(m);
         setTimeout(function () { el.classList.remove('arrive'); if (m.state === 'busy') m.state = 'idle'; m.idleUntil = Date.now() + 2500; }, 1500);
       }
     }
     return m;
   }
-  function uniq(a) { return (S.uniq && S.uniq[a.id]) || {}; }
-  function avatarSvg(a, mood) { var u = uniq(a); return A.svg(a, { stage: a.stage, stages: S.stages, progress: a.progress, rank: a.order <= 3 ? a.order : 0, mood: mood, pin: u.pin, acc: u.acc }); }
-  function keyOf(a) { var u = uniq(a); return a.stage + '|' + a.progress + '|' + a.mbti + '|' + a.enn + '|' + a.month + '|' + a.order + '|' + (u.pin || 0) + (u.acc || 0); }
+  function avatarSvg(a, pose) { return A.svg(a, { pose: pose || 'idle', rank: a.order <= 3 ? a.order : 0 }); }
+  function keyOf(a) { return JSON.stringify(A.lookOf(a)) + '|' + a.order; }
+  /** 상점에서 꾸민 모습이 바뀌면 새 모습으로 + 만세 */
   function refresh(a) {
     var m = S.mates[a.id];
     if (!m) return;
+    var changed = JSON.stringify(A.lookOf(m.a)) !== JSON.stringify(A.lookOf(a));
     m.a = a;
     if (m.el.getAttribute('data-k') === keyOf(a)) return;
     m.el.setAttribute('data-k', keyOf(a));
-    m.el.querySelector('.mate-bob').innerHTML = avatarSvg(a);
+    A.warm(a);
+    m.pose = '';
+    pz(m, basePose(m));
+    if (changed && !S.transitioning) {
+      if (m.state !== 'seated') { pz(m, 'happy', 1800); act(m, 'hop', 800); }
+      burst(m);
+      say(m, T.pick(['새로 꾸몄어! ✨', '짠! 어때?', '보석으로 샀어!', '새 모습 공개!']), 2400);
+    }
+  }
+  /** 자세 바꾸기. ms가 있으면 그 시간 뒤 원래 자세로 */
+  function basePose(m) { return m.state === 'seated' ? 'sit' : m.tx != null ? 'walk' : m.talkPose ? 'wave' : 'idle'; }
+  function pz(m, p, ms) {
+    if (m.teacher) return pose(m, p, ms);
+    clearTimeout(m.poseT);
+    if (ms) m.poseT = setTimeout(function () { pz(m, basePose(m)); }, ms);
+    if (m.pose === p) return;
+    m.pose = p;
+    m.bob.innerHTML = avatarSvg(m.a, p);
   }
 
   function place(m, x, y) { m.x = x; m.y = y; m.tx = null; render(m); }
   function render(m) {
-    m.s = m.teacher ? scaleAt(m.y) * 1.15 : scaleAt(m.y) * S.crowdK * (S.scene === 'class' ? 0.8 : 1);
+    m.s = m.teacher ? m.ts : S.room === 'class' ? classScale(m.y) : scaleAt(m.y) * S.crowdK;
     var st = m.el.style;
     st.left = m.x.toFixed(2) + '%';
     st.top = m.y.toFixed(2) + '%';
@@ -232,6 +253,7 @@
     m.speed = run ? 22 + Math.random() * 6 : 6 + Math.random() * 3;
     m.el.classList.add(run ? 'running' : 'walking');
     m.el.classList.remove(run ? 'walking' : 'running');
+    if (!m.teacher) pz(m, 'walk');
     return new Promise(function (res) {
       var guard = setTimeout(function () { finish(true); }, 16000);
       function finish(ok) { clearTimeout(guard); if (m.done === finish) m.done = null; res(ok); }
@@ -239,8 +261,10 @@
     });
   }
   function stopWalk(m) {
+    var was = m.tx != null;
     m.tx = null;
     m.el.classList.remove('walking', 'running');
+    if (was && !m.teacher && m.pose === 'walk') pz(m, basePose(m));
     if (m.done) { var d = m.done; m.done = null; d(true); }
   }
 
@@ -289,6 +313,9 @@
   function act(m, cls, ms) {
     m.el.classList.remove(cls); void m.el.offsetWidth; m.el.classList.add(cls);
     setTimeout(function () { m.el.classList.remove(cls); }, ms || 900);
+    if (m.teacher || m.state === 'seated' || m.tx != null) return;
+    if (cls === 'hop' || cls === 'dance') pz(m, 'happy', (ms || 900) + 200);     // 만세 점프
+    else if (cls === 'wave' || cls === 'bow') pz(m, 'wave', (ms || 900) + 300);  // 손 인사
   }
   function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
 
@@ -299,18 +326,17 @@
     var a = S.queue.shift();
     if (!S.mates[a.id]) addMate(a, 'drop');
     hello(a);
-    if (S.scene === 'class' && S.teacher) setTimeout(function () { say(S.teacher, T.welcome(a.name), 2400); }, 900);
+    if (S.scene === 'class' && S.teacher) setTimeout(function () { pose(S.teacher, 'wave', 2400); say(S.teacher, T.welcome(a.name), 2400); }, 900);
     setTimeout(function () { S.busy = false; runQueue(); }, S.queue.length ? 2600 : 4200);
   }
 
   function hello(a) {
     var box = $('hello');
-    $('hello-av').innerHTML = avatarSvg(a, 'joy');
+    $('hello-av').innerHTML = avatarSvg(a, 'happy');
     $('hello-name').textContent = a.name + ' 도착!';
     var sub = a.order + '번째';
     if (a.order <= 3) sub += ' · ' + ['🥇 금왕관', '🥈 은왕관', '🥉 동왕관'][a.order - 1];
-    if (a.today) sub += ' · +' + a.today + '점';
-    if (a.stageUp) sub += ' · 🎉 ' + a.stageName + '(으)로 성장!';
+    if (a.today) sub += ' · 💎 +' + a.today;
     $('hello-sub').textContent = sub;
     $('hello-line').textContent = '“' + A.line(a) + '”';
     box.hidden = false;
@@ -348,7 +374,7 @@
   function list() { return S.order.map(function (id) { return S.mates[id]; }).filter(Boolean); }
   function idle() { var now = Date.now(); return list().filter(function (m) { return m.state === 'idle' && m.tx == null && now > m.idleUntil; }); }
   function any(arr) { return arr[Math.floor(Math.random() * arr.length)]; }
-  function ctx() { return { theme: (S.theme || {}).theme, hour: new Date(nowMs() + 9 * 3600e3).getUTCHours(), stages: S.stageNames }; }
+  function ctx() { return { theme: (S.theme || {}).theme, hour: new Date(nowMs() + 9 * 3600e3).getUTCHours() }; }
 
   function brain() {
     if (S.scene !== 'lobby' || S.transitioning || document.hidden) return;
@@ -413,6 +439,7 @@
     walkTo(a, tx, b.y + 0.3).then(function () {
       if (S.scene !== 'lobby' || S.transitioning) return;
       face(a, b); face(b, a);
+      a.talkPose = b.talkPose = true; pz(a, 'wave'); pz(b, 'wave');   // 서로 보고 손 흔들며 수다
       var who = [a, b];
       var seq = Promise.resolve();
       talk.lines.forEach(function (l) {
@@ -421,7 +448,7 @@
       return seq.then(function () { if (!S.transitioning) return pairFx(a, b, talk.fx); });
     }).then(function () {
       S.pairs = Math.max(0, S.pairs - 1);
-      [a, b].forEach(function (m) { if (m.state === 'busy') { m.state = 'idle'; m.idleUntil = Date.now() + 1500 + Math.random() * 2500; } });
+      [a, b].forEach(function (m) { m.talkPose = false; if (m.state === 'busy') { m.state = 'idle'; m.idleUntil = Date.now() + 1500 + Math.random() * 2500; } if (m.pose === 'wave') pz(m, basePose(m)); });
     });
   }
 
@@ -561,7 +588,7 @@
   function rushOut(leaving) {
     door(true);
     var ms = list().sort(function (p, q) { return Math.hypot(p.x - DOOR.x, (p.y - DOOR.y) * 0.56) - Math.hypot(q.x - DOOR.x, (q.y - DOOR.y) * 0.56); });
-    ms.forEach(function (m) { m.state = 'busy'; m.el.classList.remove('seated'); });
+    ms.forEach(function (m) { m.state = 'busy'; m.el.classList.remove('seated'); pz(m, 'idle'); });
     labelDesks();
     return Promise.all(ms.map(function (m, i) {
       return wait(i * 110 + Math.random() * 120).then(function () {
@@ -592,6 +619,7 @@
       return wait(900);
     }).then(function () {
       say(S.teacher, '어서 와요! 자리에 앉아요 😊', 2600);
+      S.staff.forEach(function (t) { pose(t, 'wave', 2600); });
       return Promise.all(list().map(function (m, i) { return wait(i * 180).then(function () { m.el.classList.remove('hidden-in'); return goSeat(m, 0); }); }));
     }).then(function () {
       door(false);
@@ -604,13 +632,13 @@
     S.scene = 'lobby';
     if (instant) {
       removeTeacher(); clearDesks(); drawRoom(); drawHeader(S.data);
-      list().forEach(function (m) { m.el.classList.remove('seated', 'gone', 'hidden-in'); var p = slot(m.a.order - 1); m.state = 'idle'; place(m, p.x, p.y); });
+      list().forEach(function (m) { m.el.classList.remove('seated', 'gone', 'hidden-in'); var p = slot(m.a.order - 1); m.state = 'idle'; place(m, p.x, p.y); pz(m, 'idle'); });
       $('empty').hidden = list().length > 0;
       return;
     }
     S.transitioning = true;
     banner('수업 끝!', '오늘도 수고했어요 👏');
-    if (S.teacher) { say(S.teacher, '오늘도 정말 잘했어요! 👏', 2400); S.staff.forEach(function (t) { pose(t, 'clap', 2600); }); }
+    if (S.teacher) { say(S.teacher, '오늘도 정말 잘했어요! 👏', 2400); S.staff.forEach(function (t, i) { pose(t, i ? 'clap' : 'cheer', 2600); }); }
     S.scene = 'class'; // 나가는 동안은 교실 대사
     wait(1600).then(function () { return Promise.race([rushOut(true), wait(9000)]); }).then(function () {
       S.scene = 'lobby';
@@ -632,36 +660,42 @@
   }
 
   // ───────────────────────────── 교실 ─────────────────────────────
-  // 30석 = 5줄 × 6열 (가운데 통로 양쪽 3자리씩). 일찍 온 순서대로 앞줄(단상 쪽) 가운데부터. 30명 넘으면 뒤에 줄 추가.
-  var CROWS = [77.5, 82.8, 88.1, 93.4, 98.7, 74.8];
+  // 지그재그 가로 3줄 (뒷줄 y70 · 가운데줄 y81 반 칸 어긋남 · 앞줄 y92). 겹치지 않게 사람 수에 맞춰 간격·크기를 정함.
+  // 일찍 온 순서대로 앞줄 가운데부터 → 가운데줄 → 뒷줄. 의자 → 사람 → 책상 순서로 겹침.
+  // (가이드 기준 y70/81/92 · 교단 y55~56을 이 교실 그림의 바닥선에 맞춰 조금 내림)
+  var CROWS = [{ y: 93, x0: 10, x1: 90 }, { y: 82.5, x0: 10, x1: 90, half: true }, { y: 72, x0: 10, x1: 90 }];
+  var STAFF_SPOTS = [{ who: 'main', x: 50, y: 61.5, s: 0.98 }, { who: 'lee', x: 34, y: 62.5, s: 0.9 }, { who: 'ahn', x: 66, y: 62.5, s: 0.9 }];
+  var SIT_K = 0.68;  // 앉은 사람은 책상 크기에 맞게 작게 (앞줄 머리가 뒷줄을 가리지 않게)
+  function perRow(n) { var k = 5; while (k < 12 && 3 * k + 1 < n) k++; return k; }
   function seats(n) {
-    var out = [];
-    for (var r = 0; r < CROWS.length && out.length < n; r++) {
-      var y = CROWS[r], s = scaleAt(y), gap = 14 * s, aisle = 10 * s;
-      for (var j = 0; j < 3; j++) for (var side = -1; side <= 1; side += 2) {
-        if (out.length >= n) break;
-        out.push({ x: 50 + side * (aisle / 2 + gap * (j + 0.5)), y: y, row: r });
-      }
-    }
-    return out;
+    var k = perRow(n), sp = 80 / (k - 1), out = [];
+    S.classK = Math.min(1, sp / (9.4 * 0.98 * SIT_K));
+    CROWS.forEach(function (row, r) {
+      var xs = [];
+      if (row.half) for (var i = 0; i <= k; i++) xs.push(row.x0 - sp / 2 + i * sp);
+      else for (var j = 0; j < k; j++) xs.push(row.x0 + j * sp);
+      xs.sort(function (a, b) { return Math.abs(a - 50) - Math.abs(b - 50) || a - b; });   // 가운데부터
+      xs.forEach(function (x) { out.push({ x: x, y: row.y, row: r }); });
+    });
+    return out.slice(0, Math.max(n, 1));
   }
-  function seatCount() { var d = S.data || { total: 0, arrivals: [] }; return Math.max(12, Math.min(36, Math.max(d.total || 0, d.arrivals.length))); }
+  function classScale(y) { return (0.78 + (y - 72) / 21 * 0.2) * S.classK * SIT_K; }
+  function seatCount() { var d = S.data || { total: 0, arrivals: [] }; return Math.max(12, Math.min(37, Math.max(d.total || 0, d.arrivals.length))); }
   function seatOf(m) {
     var all = seats(seatCount());
     var k = S.order.indexOf(m.a.id);
-    return all[k] || { x: 8 + (k % 12) * 7, y: 98 };
+    return all[k] || { x: 8 + (k % 12) * 7, y: 97 };
   }
   function goSeat(m) {
     var seat = seatOf(m);
     m.state = 'busy';
     m.el.classList.remove('seated');
-    // 책상 줄 사이 통로로: 먼저 자기 줄 바로 뒤(아래)로, 그다음 옆으로
-    var lane = seat.y + 2.2;
-    return walkTo(m, clamp(seat.x + (seat.x < 50 ? 5 : -5) * scaleAt(seat.y), 3, 97), lane, false).then(function () {
+    // 책상 줄 사이로: 먼저 자기 책상 바로 앞(아래) 통로로, 그다음 의자로
+    return walkTo(m, seat.x, Math.min(99, seat.y + 4.5), false).then(function () {
       return walkTo(m, seat.x, seat.y);
     }).then(function () { sitDown(m); });
   }
-  function sitDown(m) { stopWalk(m); m.state = 'seated'; m.dir = 1; m.el.classList.add('seated'); render(m); labelDesks(); }
+  function sitDown(m) { stopWalk(m); m.state = 'seated'; m.dir = 1; m.el.classList.add('seated'); render(m); pz(m, 'sit'); labelDesks(); }
   function seatAllNow() { list().forEach(function (m) { var s = seatOf(m); place(m, s.x, s.y); sitDown(m); }); }
 
   function drawDesks() {
@@ -669,10 +703,10 @@
     if (S.desks.length === all.length) return;
     clearDesks();
     all.forEach(function (p) {
-      var s = scaleAt(p.y) * S.crowdK, z = Math.round(p.y * 5) * 3;
+      var s = classScale(p.y) / SIT_K * 0.84, z = Math.round(p.y * 5) * 3;
       var ch = document.createElement('div');
       ch.className = 'chair';
-      ch.style.cssText = 'left:' + p.x + '%;top:' + (p.y - 0.8) + '%;--s:' + s.toFixed(3) + ';z-index:' + z;
+      ch.style.cssText = 'left:' + p.x + '%;top:' + (p.y - 0.6) + '%;--s:' + s.toFixed(3) + ';z-index:' + z;
       ch.innerHTML = '<img src="img/class/chair.webp" alt="">';
       var d = document.createElement('div');
       d.className = 'desk';
@@ -685,7 +719,7 @@
     list().forEach(function (m) { if (m.state === 'seated') { var s = seatOf(m); place(m, s.x, s.y); } });
     labelDesks();
   }
-  /** 앉은 사람 이름은 책상 앞판에 (몸이 책상 뒤에 있어서) */
+  /** 앉은 사람 이름은 책상 앞판 아래 반투명 캡슐에 */
   function labelDesks() {
     S.desks.forEach(function (d, i) {
       var m = S.mates[S.order[i]];
@@ -697,18 +731,17 @@
   }
   function clearDesks() { S.desks.concat(S.chairs).forEach(function (d) { d.remove(); }); S.desks = []; S.chairs = []; }
 
-  // 강사진: 가운데 강사님 + 양옆 이지희 · 안소현 전도사님 (단상 위)
+  // 강사진: 가운데 강사님 + 양옆 이지희 · 안소현 전도사님 (교단, 학생 뒷줄과 통로로 떨어짐)
   function addTeacher() {
     if (S.teacher) return;
-    var pod = R.info('교실').podium;
-    S.staff = ['main', 'lee', 'ahn'].map(function (who, i) {
-      var t = A.TEACHERS[who];
+    S.staff = STAFF_SPOTS.map(function (sp, i) {
+      var t = A.TEACHERS[sp.who];
       var el = document.createElement('div');
       el.className = 'mate teacher' + (i ? ' assist' : '');
-      el.innerHTML = '<div class="mate-flip"><div class="mate-bob">' + A.svg({}, { teacher: who }) + '</div></div>' +
+      el.innerHTML = '<div class="mate-flip"><div class="mate-bob">' + A.svg({}, { teacher: sp.who }) + '</div></div>' +
         '<div class="mate-name r1">' + A.esc(t.name) + '</div><div class="mate-say"></div><div class="mate-emo"></div>';
       $('crowd').appendChild(el);
-      var m = { a: { id: 'staff-' + who, name: t.name }, who: who, el: el, say: el.querySelector('.mate-say'), emo: el.querySelector('.mate-emo'), x: pod.xs[i], y: pod.y + (i ? 0.6 : 0), s: 1, tx: null, ty: null, speed: 5, state: 'teacher', dir: 1, teacher: true };
+      var m = { a: { id: 'staff-' + sp.who, name: t.name }, who: sp.who, el: el, bob: el.querySelector('.mate-bob'), say: el.querySelector('.mate-say'), emo: el.querySelector('.mate-emo'), x: sp.x, y: sp.y, s: sp.s, ts: sp.s, tx: null, ty: null, speed: 5, state: 'teacher', dir: 1, teacher: true, tpose: 'idle' };
       render(m);
       return m;
     });
@@ -721,12 +754,15 @@
     (S.staff || []).forEach(function (m) { m.el.remove(); });
     S.staff = []; S.teacher = null;
   }
-  /** 강사진 자세 바꾸기 (idle · point · clap) */
+  /** 강사진 자세 (강사님: idle · point · clap · cheer · wave / 전도사님: idle · clap · cheer · wave) */
   function pose(m, p, ms) {
     if (!m) return;
-    m.el.querySelector('.mate-bob').innerHTML = A.svg({}, { teacher: m.who, pose: p });
+    if (!A.TEACHERS[m.who].poses[p]) p = p === 'point' ? 'wave' : 'idle';
     clearTimeout(m.poseT);
     if (ms) m.poseT = setTimeout(function () { pose(m, 'idle'); }, ms);
+    if (m.tpose === p) return;
+    m.tpose = p;
+    m.bob.innerHTML = A.svg({}, { teacher: m.who, pose: p });
   }
   function lecture() {
     var t = S.teacher;
@@ -734,12 +770,12 @@
     var r = Math.random();
     if (r < 0.45) { pose(t, 'point', 3200); act(t, 'point', 1200); }
     else if (r < 0.6) { pose(t, 'clap', 2000); emote(t, '👏'); }
-    else if (r < 0.7) emote(t, any(['💡', '✨', '📖']));
+    else if (r < 0.7) { pose(t, 'cheer', 1800); emote(t, any(['💡', '✨'])); }
     say(t, T.lecture(), 3200);
     // 전도사님들: 가끔 박수·맞장구
     if (Math.random() < 0.35 && S.staff[1]) {
       var e = S.staff[1 + Math.floor(Math.random() * 2)];
-      setTimeout(function () { pose(e, 'clap', 2200); say(e, any(['맞아요!', '아멘!', '좋아요 👏', '잘하고 있어요!', '같이 해 봐요!']), 2000); }, 1800);
+      setTimeout(function () { pose(e, any(['clap', 'cheer', 'wave']), 2200); say(e, any(['맞아요!', '아멘!', '좋아요 👏', '잘하고 있어요!', '같이 해 봐요!']), 2000); }, 1800);
     }
   }
 

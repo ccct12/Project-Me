@@ -32,10 +32,14 @@
     { lines: [[0, '{b}, 오늘 표정 좋다!'], [1, '진짜? 좋은 일 있었거든 ㅎㅎ']], fx: 'spark' },
     { lines: [[0, '꾸벅, 오늘도 잘 부탁해!'], [1, '나도 잘 부탁해!']], fx: 'bow' },
 
-    // ── 같은 탄생석
-    { c: function (a, b) { return a.month && a.month === b.month; }, w: 4, lines: [[0, '어? 너도 {stone}이야?'], [1, '탄생석 친구다!!'], [0, '보석 쌍둥이 ✨']], fx: 'gem' },
-    // ── 같은 MBTI
-    { c: function (a, b) { return a.mbti && a.mbti === b.mbti; }, w: 4, lines: [[0, '혹시 너도 {mbti}?'], [1, '헉, 어떻게 알았어?'], [0, '느낌이 와 ㅋㅋ']], fx: 'laugh' },
+    // ── 같은 모자 색 · 같은 표정 (상점에서 산 것)
+    { c: function (a, b) { return a.month && a.month === b.month; }, w: 4, lines: [[0, '어? 너도 {stone} 모자야?'], [1, '모자 색 쌍둥이다!!'], [0, '보석 쌍둥이 ✨']], fx: 'gem' },
+    { c: function (a, b) { return a.mbti && a.mbti === b.mbti; }, w: 4, lines: [[0, '어, 우리 표정 똑같다!'], [1, '헉, 같은 거 샀네 ㅋㅋ'], [0, '취향 통했다!']], fx: 'laugh' },
+    // ── 보석 상점
+    { c: function (a, b) { return (b.stage || 0) === 0; }, w: 2, lines: [[0, '보석 모아서 뭐 살 거야?'], [1, '음… 모자 색부터 바꿀래!'], [0, '나도 고민 중이야 ㅎㅎ']], fx: 'gem' },
+    { c: function (a, b) { return b.month && b.month !== a.month; }, w: 2, lines: [[0, '{b}, 모자 새로 샀어? 예쁘다!'], [1, '헤헤, 출석 보석 모아서 샀지!']], fx: 'heart' },
+    { c: function (a, b) { return b.enn && !a.enn; }, w: 2, lines: [[0, '손에 든 거 뭐야? 멋있다!'], [1, '상점에서 샀어! 너도 하나 골라 봐.']], fx: 'spark' },
+    { lines: [[0, '오늘 보석 몇 개 받았어?'], [1, '출석하고 일찍 와서 더 받았어!'], [0, '나도 내일 일찍 와야지!']], fx: 'gem' },
     // ── E ↔ I
     { c: function (a, b) { return has(a, 0, 'E') && has(b, 0, 'I'); }, w: 2, lines: [[0, '오늘 무슨 일 있었는지 다 말해 줘!'], [1, '음… 조용히 하나만 말해 줄게 😊'], [0, '그거면 충분해!']], fx: 'heart' },
     { c: function (a, b) { return has(a, 0, 'I') && has(b, 0, 'E'); }, w: 2, lines: [[0, '저기… 안녕.'], [1, '와! 먼저 인사해 줘서 너무 좋아!']], fx: 'heart' },
@@ -64,8 +68,8 @@
     // ── 왕관 · 성장
     { c: function (a, b) { return b.order === 1; }, w: 5, lines: [[0, '오늘 1등 축하해! 금왕관 멋지다 👑'], [1, '고마워! 내일은 네가 써 봐!']], fx: 'highfive' },
     { c: function (a, b) { return b.order >= 2 && b.order <= 3; }, w: 3, lines: [[0, '왕관 반짝반짝하다!'], [1, '일찍 오니까 좋더라 ㅎㅎ']], fx: 'spark' },
-    { c: function (a, b) { return (b.stage || 0) > (a.stage || 0); }, w: 3, lines: [[0, '와, 너 {bstage} 단계야?'], [1, '꾸준히 왔더니 자랐어!'], [0, '나도 곧 따라갈게!']], fx: 'spark' },
-    { c: function (a, b) { return b.stageUp; }, w: 6, lines: [[0, '오늘 성장했다며? 축하해!! 🎉'], [1, '고마워! 다 같이 와 준 덕분이야.']], fx: 'dance' },
+    { c: function (a, b) { return (b.stage || 0) > (a.stage || 0); }, w: 3, lines: [[0, '와, 너 벌써 {bstage}야?'], [1, '보석 꾸준히 모았더니 됐어!'], [0, '나도 곧 따라갈게!']], fx: 'spark' },
+    { c: function (a, b) { return (b.stage || 0) === 3; }, w: 3, lines: [[0, '망토랑 고글 진짜 멋있다!'], [1, 'Lv3까지 오래 걸렸어 ㅎㅎ'], [0, 'Slowly but surely!']], fx: 'dance' },
     // ── 방 테마
     { c: function (a, b, x) { return x.theme === '보석 공방'; }, w: 2, lines: [[0, '망치질 같이 해 볼래?'], [1, '쾅! 쾅! 단단해지는 중!']], fx: 'highfive' },
     { c: function (a, b, x) { return x.theme === '보석 공방'; }, w: 1, lines: [[0, '불 앞에 있으니까 따뜻하다.'], [1, '연단은 뜨겁지만, 그래서 빛나는 거래.']], fx: 'spark' },
@@ -89,8 +93,8 @@
     for (var i = 0; i < list.length; i++) { r -= list[i][1]; if (r <= 0) { chosen = list[i][0]; break; } }
     var map = {
       '{a}': short(a.name), '{b}': short(b.name),
-      '{stone}': A.stoneOf(a.month).name, '{mbti}': a.mbti || '',
-      '{bstage}': (ctx.stages && ctx.stages[b.stage]) || '다음'
+      '{stone}': A.colorName(((a.look || {}).color) || ''), '{mbti}': a.mbti || '',
+      '{bstage}': ['스타터', 'Lv1', 'Lv2', 'Lv3'][b.stage || 0]
     };
     return {
       lines: chosen.lines.map(function (l) { return [l[0], l[1].replace(/\{\w+\}/g, function (k) { return map[k] != null ? map[k] : k; })]; }),

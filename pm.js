@@ -18,11 +18,16 @@
     NETWORK: '인터넷 연결을 확인해 주세요.',
     CONFIG: 'config.js의 API_URL을 먼저 설정해 주세요.',
     SERVER: '서버 오류가 났어요. 잠시 후 다시 해 주세요.',
-    BAD_REQUEST: '서버 버전이 맞지 않아요. Apps Script를 새 버전으로 배포했는지 확인하세요.'
+    BAD_REQUEST: '서버 버전이 맞지 않아요. Apps Script를 새 버전으로 배포했는지 확인하세요.',
+    SHOP_CLOSED: '상점 시간이 끝났어요. 이름을 눌러 인증번호를 다시 넣어 주세요.',
+    SHOP_GEMS: '보석이 {n}개 모자라요. 출석하면 보석이 모여요!',
+    SHOP_OWNED: '이미 가지고 있어요.',
+    SHOP_NEED: '먼저 아래 단계를 열어야 해요.',
+    SHOP_NOT_OWNED: '아직 사지 않은 물건이에요.'
   };
   function errText(e) {
     var m = MSG[e.code] || MSG.SERVER;
-    m = m.replace('{m}', (e.data && e.data.minutes) || 10);
+    m = m.replace('{m}', (e.data && e.data.minutes) || 10).replace('{n}', (e.data && e.data.need) || '');
     if (e.code === 'AUTH_FAIL' && e.data && e.data.left > 0 && e.data.left <= 3) m += ' (' + e.data.left + '번 더 틀리면 잠겨요)';
     return m;
   }
@@ -104,37 +109,61 @@
   function todayKey() { return new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10); }
 
   // ───────────────────────────── 미리보기 (가짜 서버) ─────────────────────────────
-  // ?mock 으로 열면 입구 화면과 모니터 화면이 같은 브라우저 안에서 서로 연결됩니다.
-  var MB = ['ENFP', 'ISTJ', 'INFJ', 'ESTP', 'INTP', 'ESFJ', 'ISFP', 'ENTJ', 'INFP', 'ESTJ', 'ENTP', 'ISFJ', 'ESFP', 'INTJ', 'ENFJ', 'ISTP'];
-  var NAMES = ['김하나', '이서준', '박지우', '최민서', '정하윤', '강도윤', '조서연', '윤지호', '장예준', '임수아', '한유진', '오시우', '서은우', '신지아', '권하준', '황채원', '송민재', '유나린', '홍다온', '배시온', '문가온', '남이안'];
+  // ?mock 으로 열면 입구 화면과 모니터 화면이 같은 브라우저 안에서 서로 연결됩니다. (인증번호 1234)
+  var NAMES = ['김하나', '이서준', '박지우', '최민서', '정하윤', '강도윤', '조서연', '윤지호', '장예준', '임수아', '한유진', '오시우', '서은우', '신지아', '권하준', '황채원', '송민재', '유나린', '홍다온', '배시온', '문가온', '남이안', '안예린', '고하람', '양서진', '류지안'];
+  var COLORS = ['00_rough', '01_garnet', '02_amethyst', '03_aquamarine', '04_diamond', '05_emerald', '06_pearl', '07_ruby', '08_peridot', '09_sapphire', '10_opal', '11_topaz', '12_turquoise'];
+  var FACES = ['ENFJ', 'ENFP', 'ENTJ', 'ENTP', 'ESFJ', 'ESFP', 'ESTJ', 'ESTP', 'INFJ', 'INFP', 'INTJ', 'INTP', 'ISFJ', 'ISFP', 'ISTJ', 'ISTP'];
+  var PROPS = ['e1_journal', 'e2_heartjar', 'e3_trophy', 'e4_palette', 'e5_loupe', 'e6_lantern', 'e7_gem', 'e8_mallet', 'e9_sprout'];
+  var PRICES = { color: 10, face: 10, prop: 20, lv2: 60, lv3: 120 };
   function mockDb() {
     var raw = store('pm_mock_db');
     var db = raw ? JSON.parse(raw) : null;
-    if (!db || db.date !== todayKey()) {
-      db = { date: todayKey(), arrivals: [], students: NAMES.map(function (n, i) {
-        return { id: 'S' + ('00' + (i + 1)).slice(-3), name: n, month: (i * 5) % 12 + 1, mbti: MB[i % 16], enn: String((i * 4) % 9 + 1), seed: (i + 1) * 7919, points: (i * 7) % 30 };
+    if (!db || db.date !== todayKey() || !db.v5) {
+      db = { v5: 1, date: todayKey(), arrivals: [], students: NAMES.map(function (n, i) {
+        // 미리보기용으로 몇 명은 이미 꾸민 상태
+        var lv = i % 7 === 0 ? 'lv0' : ['lv1', 'lv2', 'lv3', 'lv1', 'lv2', 'lv0'][i % 6];
+        var own = { c: [], f: [], p: [], s: ['lv0'] };
+        var look = { stage: lv, color: i % 5 === 0 ? '00_plain' : COLORS[(i * 5) % 13], face: i % 4 === 0 ? 'BASIC' : FACES[(i * 3) % 16], prop: lv === 'lv0' ? '' : PROPS[(i * 4) % 9] };
+        if (look.color !== '00_plain') own.c.push(look.color);
+        if (look.face !== 'BASIC') own.f.push(look.face);
+        if (look.prop) own.p.push(look.prop);
+        ['lv1', 'lv2', 'lv3'].forEach(function (x, k) { if (Number(lv.charAt(2)) > k) own.s.push(x); });
+        return { id: 'S' + ('00' + (i + 1)).slice(-3), name: n, look: look, own: own, gems: 15 + (i * 37) % 140 };
       }) };
-      // 미리 몇 명 도착
-      [3, 7, 1, 12, 5].forEach(function (k) { mockArrive(db, db.students[k]); });
+      [3, 7, 1, 12, 5, 9].forEach(function (k) { mockArrive(db, db.students[k]); });
       store('pm_mock_db', JSON.stringify(db));
     }
     return db;
   }
-  function mockGrowth(points) {
-    var mins = [0, 12, 24];
-    var i = points >= 24 ? 2 : points >= 12 ? 1 : 0;
-    var next = mins[i + 1];
-    return { stage: i, stageName: ['초등', '중등', '고등'][i], progress: next ? Math.round((points - mins[i]) / (next - mins[i]) * 100) / 100 : 1 };
+  function mockAv(st) {
+    var n = Number(st.look.stage.charAt(2));
+    return { id: st.id, name: st.name, look: st.look, month: Number(st.look.color.slice(0, 2)) || 0, mbti: st.look.face === 'BASIC' ? '' : st.look.face, enn: st.look.prop ? st.look.prop.charAt(1) : '', stage: n, stageName: ['스타터', 'Lv1', 'Lv2', 'Lv3'][n] };
   }
   function mockArrive(db, st) {
     var order = db.arrivals.length + 1;
     var bonus = [3, 2, 1][order - 1] || 0;
-    var before = mockGrowth(st.points).stage;
-    st.points += 1 + bonus;
-    var g = mockGrowth(st.points);
-    var av = Object.assign({}, st, g, { order: order, time: Date.now(), today: 1 + bonus, stageUp: g.stage > before });
-    db.arrivals.push(av);
-    return { av: av, bonus: bonus };
+    st.gems += 10 + bonus;
+    db.arrivals.push({ id: st.id, order: order, time: Date.now(), today: 10 + bonus });
+    return { order: order, bonus: bonus, points: 10 + bonus };
+  }
+  function mockState(st) {
+    var have = st.own.c.length + st.own.f.length + st.own.p.length + st.own.s.length - 1;
+    return { id: st.id, name: st.name, gems: st.gems, earned: st.gems, spent: 0, look: st.look, own: st.own, prices: PRICES, collect: { have: have, total: 41 } };
+  }
+  function mockBuy(st, kind, id) {
+    var list = { color: st.own.c, face: st.own.f, prop: st.own.p, stage: st.own.s }[kind];
+    var cost = kind === 'stage' ? PRICES[id] : PRICES[kind];
+    if (!list || cost == null) throw err('BAD_REQUEST');
+    if (list.indexOf(id) >= 0) throw err('SHOP_OWNED');
+    if (kind === 'stage' && st.own.s.indexOf(id === 'lv2' ? 'lv1' : 'lv2') < 0) throw err('SHOP_NEED');
+    if (st.gems < cost) throw err('SHOP_GEMS', { need: cost - st.gems });
+    st.gems -= cost;
+    list.push(id);
+    if (kind === 'prop' && st.own.s.indexOf('lv1') < 0) st.own.s.push('lv1');
+    if (kind === 'color') st.look.color = id;
+    if (kind === 'face') st.look.face = id;
+    if (kind === 'prop') { st.look.prop = id; if (st.look.stage === 'lv0') st.look.stage = st.own.s[st.own.s.length - 1]; }
+    if (kind === 'stage') { st.look.stage = id; if (!st.look.prop) st.look.prop = st.own.p[0]; }
   }
   function mock(b) {
     var db = mockDb();
@@ -142,23 +171,39 @@
     var theme = { theme: (location.search.match(/theme=([^&]+)/) || [])[1] ? decodeURIComponent(location.search.match(/theme=([^&]+)/)[1]) : '보석 공방', title: '보석 공방', phrase: '나를 깎고 다듬어, 빛나는 보석이 되는 곳' };
     theme.title = theme.theme;
     var cls = { id: 'C01', name: '월수반', daysText: '월·수', isClassDay: true };
-    if (b.action === 'aLogin') { r.token = 'mock'; r.me = { id: 'nowon', name: '미리보기', role: '총괄', classes: [] }; }
-    else if (b.action === 'aMe') Object.assign(r, { me: { id: 'nowon', name: '미리보기', role: '총괄', classes: [] }, classes: [{ id: 'C01', name: '월수반', daysText: '월·수' }, { id: 'C02', name: '화목반', daysText: '화·목' }], themes: ['보석 공방', '원석 광산', '연마실', '빛의 전시실'] });
-    else if (b.action === 'kRoster') {
-      var done = {};
-      db.arrivals.forEach(function (a) { done[a.id] = a.order; });
-      Object.assign(r, { date: db.date, cls: cls, theme: theme, students: db.students.map(function (s) { return { id: s.id, name: s.name, tag: '', order: done[s.id] || 0, locked: false }; }).sort(function (a, c) { return a.name.localeCompare(c.name, 'ko'); }) });
-    } else if (b.action === 'kCheckin') {
-      if (b.pin !== '1234') return delay(Promise.reject(err('AUTH_FAIL', { left: 3 })));
-      var st = db.students.find(function (s) { return s.id === b.sid; });
-      var had = db.arrivals.find(function (a) { return a.id === b.sid; });
-      if (had) Object.assign(r, { already: true, order: had.order, avatar: had, stageUp: false });
-      else { var x = mockArrive(db, st); Object.assign(r, { already: false, order: x.av.order, bonus: x.bonus, points: 1 + x.bonus, avatar: x.av, stageUp: x.av.stageUp }); }
-      store('pm_mock_db', JSON.stringify(db));
-    } else if (b.action === 'sStage') {
-      Object.assign(r, { date: db.date, now: Date.now(), cls: cls, theme: theme, total: db.students.length, arrivals: db.arrivals, stages: ['초등', '중등', '고등'],
-        schedule: [{ slot: '아침', name: '아침 수업', start: '10:00', end: '12:00' }, { slot: '저녁', name: '저녁 수업', start: '19:30', end: '21:30' }] });
-    }
+    var byId = function (id) { return db.students.find(function (s) { return s.id === id; }); };
+    try {
+      if (b.action === 'aLogin') { r.token = 'mock'; r.me = { id: 'nowon', name: '미리보기', role: '총괄', classes: [] }; }
+      else if (b.action === 'aMe') Object.assign(r, { me: { id: 'nowon', name: '미리보기', role: '총괄', classes: [] }, classes: [{ id: 'C01', name: '월수반', daysText: '월·수' }, { id: 'C02', name: '화목반', daysText: '화·목' }], themes: ['보석 공방', '원석 광산', '연마실', '빛의 전시실'] });
+      else if (b.action === 'kRoster') {
+        var done = {};
+        db.arrivals.forEach(function (a) { done[a.id] = a.order; });
+        Object.assign(r, { date: db.date, cls: cls, theme: theme, students: db.students.map(function (s) { return { id: s.id, name: s.name, tag: '', order: done[s.id] || 0, locked: false }; }).sort(function (a, c) { return a.name.localeCompare(c.name, 'ko'); }) });
+      } else if (b.action === 'kCheckin') {
+        if (b.pin !== '1234') return delay(Promise.reject(err('AUTH_FAIL', { left: 3 })));
+        var st = byId(b.sid);
+        var had = db.arrivals.find(function (a) { return a.id === b.sid; });
+        if (had) Object.assign(r, { already: true, order: had.order, points: had.today, avatar: mockAv(st) });
+        else { var x = mockArrive(db, st); Object.assign(r, { already: false, order: x.order, bonus: x.bonus, first: 0, points: x.points, avatar: mockAv(st) }); }
+        r.shop = { key: 'mockshop' + st.id, until: Date.now() + 600e3 };
+        r.state = mockState(st);
+      } else if (b.action === 'kShop' || b.action === 'kBuy' || b.action === 'kEquip') {
+        if (b.shop !== 'mockshop' + b.sid) throw err('SHOP_CLOSED');
+        var s2 = byId(b.sid);
+        if (b.action === 'kBuy') { mockBuy(s2, b.kind, b.id); r.bought = { kind: b.kind, id: b.id }; }
+        if (b.action === 'kEquip') {
+          var v = b.look || {};
+          if (!(v.stage === 'lv0' || s2.own.s.indexOf(v.stage) >= 0) || !(v.color === '00_plain' || s2.own.c.indexOf(v.color) >= 0) || !(v.face === 'BASIC' || s2.own.f.indexOf(v.face) >= 0) || (v.prop && s2.own.p.indexOf(v.prop) < 0)) throw err('SHOP_NOT_OWNED');
+          s2.look = { stage: v.stage, color: v.color, face: v.face, prop: v.stage === 'lv0' ? '' : (v.prop || s2.own.p[0]) };
+        }
+        r.state = mockState(s2);
+      } else if (b.action === 'sStage') {
+        Object.assign(r, { date: db.date, now: Date.now(), cls: cls, theme: theme, total: db.students.length,
+          arrivals: db.arrivals.map(function (a) { return Object.assign(mockAv(byId(a.id)), a); }),
+          schedule: [{ slot: '아침', name: '아침 수업', start: '10:00', end: '12:00' }, { slot: '저녁', name: '저녁 수업', start: '19:30', end: '21:30' }] });
+      }
+    } catch (e) { return delay(Promise.reject(e)); }
+    store('pm_mock_db', JSON.stringify(db));
     return delay(Promise.resolve(JSON.parse(JSON.stringify(r))));
   }
   function delay(p) { return new Promise(function (res) { setTimeout(res, 200); }).then(function () { return p; }); }
@@ -169,6 +214,16 @@
     mockArrive(db, left[Math.floor(Math.random() * left.length)]);
     store('pm_mock_db', JSON.stringify(db));
   }
+  /** 미리보기: 도착한 사람 중 하나가 상점에서 산 것처럼 (모니터 실시간 반영 확인용) */
+  function mockShopRandom() {
+    var db = mockDb();
+    if (!db.arrivals.length) return;
+    var st = db.students.find(function (s) { return s.id === db.arrivals[Math.floor(Math.random() * db.arrivals.length)].id; });
+    st.gems += 100;
+    var opts = [['color', COLORS[Math.floor(Math.random() * 13)]], ['face', FACES[Math.floor(Math.random() * 16)]], ['prop', PROPS[Math.floor(Math.random() * 9)]]];
+    for (var i = 0; i < 3; i++) { try { mockBuy(st, opts[i][0], opts[i][1]); } catch (e) { /* 이미 있음 */ } }
+    store('pm_mock_db', JSON.stringify(db));
+  }
 
-  global.PM = { Client: Client, loginView: loginView, errText: errText, store: store, kDate: kDate, kClock: kClock, MOCK: MOCK, mockAddRandom: mockAddRandom };
+  global.PM = { Client: Client, loginView: loginView, errText: errText, store: store, kDate: kDate, kClock: kClock, MOCK: MOCK, mockAddRandom: mockAddRandom, mockShopRandom: mockShopRandom };
 })(window);

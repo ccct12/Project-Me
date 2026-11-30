@@ -1,43 +1,41 @@
-/* PROJECT ME — 캐릭터 그리기 (SVG)
+/* PROJECT ME — 캐릭터 그리기 (보석 상점 꾸미기 방식)
  *
- * 한 사람의 캐릭터 = 탄생석(생년월일의 달) + MBTI + 애니어그램 + 성장 단계 + 고유 번호(seed)
- *  · 탄생석   → 보석 베레모 색, 이마 장식, 눈동자 빛
- *  · MBTI     → 표정 (E 큰 눈 / I 차분한 눈, T 또렷한 눈썹 / F 큰 볼터치, N 반짝 / S 주근깨, J 반듯한 모자 / P 비스듬한 모자·윙크)
- *  · 애니어그램 → 손에 든 물건 (1 체크리스트 … 9 새싹)
- *  · 성장 단계 → 키·옷차림 (초등 → 중등 스카프·가방 → 고등 망토·고글·빛)
- *  · 단계 안 성장도 → 주변 반짝임 개수
- *  · 도착 순서 1~3등 → 금·은·동 왕관
- *  · seed     → 얼굴 폭·눈 간격·입 모양·몸 색조가 사람마다 조금씩 다름
+ * 모두 개강 첫날 같은 '민무늬 스타터'(lv0 · 베이지 · 기본 표정 · 빈손)로 시작하고,
+ * 출석으로 모은 보석으로 입구 태블릿 상점에서 꾸밉니다.
+ *   look = { stage: 'lv0'~'lv3', color: '00_plain' | '00_rough'~'12_turquoise', face: 'BASIC' | 'ENFP'…, prop: '' | 'e1_journal'… }
+ *   · color → 모자(·스카프·망토)의 파란 부분을 그 색으로 바꿔 칠함
+ *   · face  → 흰 바탕 표정 그림을 곱하기(multiply)로 얼굴에 합성
+ *   · prop  → 손에 든 소품 (lv1 이상, 기본 자세에서만 보임)
+ *   · stage → lv0 천 베레모 · lv1 보석 베레모 · lv2 스카프·가방 · lv3 망토·고글·나침반
+ * 자세(pose): idle · happy · sit · wave · walk
+ *
+ * 그림은 캔버스에서 한 번 만들어 blob 주소로 기억해 둡니다 (같은 모습·자세는 다시 안 그림).
+ * svg(av, opts)는 <img> HTML을 바로 돌려주고, 그림이 다 되면 같은 키의 <img>를 모두 채웁니다.
  */
 (function (global) {
   'use strict';
 
-  var STONES = {
-    1: { name: '가넷', c: '#A3233A', l: '#D9546C', d: '#6B1426' },
-    2: { name: '자수정', c: '#8E5BD9', l: '#BFA0F0', d: '#5B3399' },
-    3: { name: '아쿠아마린', c: '#5CCAD8', l: '#A8EAF2', d: '#2A8C9C' },
-    4: { name: '다이아몬드', c: '#BFD8EE', l: '#F4FAFF', d: '#7FA3C4' },
-    5: { name: '에메랄드', c: '#1FA36B', l: '#6FD9A6', d: '#0F6B45' },
-    6: { name: '진주', c: '#E9DFD2', l: '#FFFDF8', d: '#B9A994' },
-    7: { name: '루비', c: '#D7263D', l: '#F26B7D', d: '#8E1224' },
-    8: { name: '페리도트', c: '#93C83A', l: '#C9EC86', d: '#5E8A1C' },
-    9: { name: '사파이어', c: '#2F5FD0', l: '#7D9CF0', d: '#1B3A8A' },
-    10: { name: '오팔', c: '#EAA9CF', l: '#FBE0F0', d: '#B46A99' },
-    11: { name: '토파즈', c: '#F2A93B', l: '#FAD38A', d: '#B5701A' },
-    12: { name: '터키석', c: '#26B3AC', l: '#7FDDD7', d: '#14756F' },
-    0: { name: '원석', c: '#F2C14E', l: '#FBE3A0', d: '#B88A1F' }
+  var C5 = global.PM_C5 || { anchors: {}, colors: {}, props: {}, faces: [], w: 512, h: 640, foot: 0.94 };
+  var IMG = global.PM_IMG_BASE || 'img/';
+  var STARTER = { stage: 'lv0', color: '00_plain', face: 'BASIC', prop: '' };
+  var STAGE_NAME = { lv0: '스타터', lv1: 'Lv1', lv2: 'Lv2', lv3: 'Lv3' };
+  var POSES = ['idle', 'happy', 'sit', 'wave', 'walk'];
+  var TEACHERS = {
+    main: { name: '강사님', file: 'teacher', poses: { idle: 1, point: 1, clap: 1, cheer: 1, wave: 1 } },
+    lee: { name: '이지희 전도사님', file: 'evangelist_lee', poses: { idle: 1, clap: 1, cheer: 1, wave: 1 } },
+    ahn: { name: '안소현 전도사님', file: 'evangelist_ahn', poses: { idle: 1, clap: 1, cheer: 1, wave: 1 } }
   };
-  var SKIN = ['#FFFFFF', '#FFFCF6', '#FFF7EE', '#FCFAFF', '#F7FBFF', '#FFF9F3'];
-  var INK = '#3B302B';
-  var SHADE = '#ECE6EF'; // 몸 가장자리 아주 옅은 그림자
-  
 
-  var ENN = {
-    1: '체크리스트', 2: '하트', 3: '트로피', 4: '팔레트', 5: '돋보기', 6: '랜턴', 7: '종이비행기', 8: '깃발', 9: '새싹'
-  };
-  var ENN_NAME = { 1: '개혁가', 2: '조력가', 3: '성취가', 4: '예술가', 5: '탐구자', 6: '충성가', 7: '열정가', 8: '도전가', 9: '평화주의자' };
+  // ───────────────────────── 이름표 ─────────────────────────
+  var COLOR_SHORT = {};
+  Object.keys(C5.colors).forEach(function (k) {
+    COLOR_SHORT[k] = String(C5.colors[k].name).replace(/^\d+월\s*/, '').replace(/\s*\(.*\)$/, '');
+  });
+  COLOR_SHORT['00_plain'] = '베이지';
+  var PROP_SHORT = {};
+  Object.keys(C5.props).forEach(function (k) { PROP_SHORT[k] = String(C5.props[k]).split('·').pop().trim(); });
 
-  // ───────────────────────── 대사 (MBTI별 + 애니어그램별) ─────────────────────────
+  // ───────────────────────── 대사 (표정별 + 소품별) ─────────────────────────
   var LINES = {
     ENFP: ['오늘 뭔가 반짝이는 일이 생길 것 같아!', '다들 왔어? 같이 빛나 보자!', '나 오늘 아이디어 폭발 직전이야 ✨', '우와, 오늘 방 분위기 너무 좋다!', '누구랑 먼저 인사하지? 다 반가워!', '새로운 나를 찾으러 왔어!', '같이 하면 두 배로 재밌어!', '오늘의 나, 어제보다 반짝 +1!'],
     ENFJ: ['다들 와 줘서 고마워!', '오늘도 서로 응원하자 💛', '함께라서 더 단단해지는 것 같아.', '처음 온 친구 있으면 나한테 와!', '너 오늘 표정 좋다!', '우리 다 같이 성장하자!', '네 이야기 듣고 싶어.', '오늘도 누군가에게 힘이 되고 싶어.'],
@@ -56,196 +54,185 @@
     ISTP: ['조용히 손부터 움직이는 중.', '도구 상태 확인 완료.', '말보단 결과로.', '이거 고치는 법 알아.', '흠, 괜찮네.', '필요하면 불러.', '직접 해 봐야 알지.', '집중 모드 on.'],
     ISTJ: ['출석 완료. 오늘도 성실하게.', '정해진 대로 차근차근.', 'Slowly but surely.', '어제 배운 거 복습했어.', '빠짐없이 오는 게 내 목표.', '기록은 정확하게.', '늘 하던 대로, 꾸준히.', '오늘도 제시간!']
   };
-  var ENN_LINES = {
-    1: ['오늘도 바르게, 한 줄씩 체크!', '조금 더 잘할 수 있어!', '정리 정돈 완료 ✔', '옳은 쪽으로 한 걸음.'],
-    2: ['도움 필요한 사람 있으면 불러 줘!', '너 오늘 멋지다 💛', '내가 들어 줄게.', '같이 하자, 혼자 말고.'],
-    3: ['오늘 목표 달성해 보자!', '한 단계 더 올라갈 거야!', '노력하면 빛나!', '나 오늘 반짝 모드!'],
-    4: ['나만의 빛깔을 찾는 중이야.', '다르다는 건 특별한 거야.', '오늘 기분은… 보라색.', '마음을 담아 다듬을래.'],
-    5: ['오늘 배울 것, 다 알아 갈 거야.', '관찰 중… 🔍', '궁금한 건 못 참아.', '조금 더 알고 싶어.'],
-    6: ['같이 있으면 든든해.', '준비는 내가 확인할게.', '우리 팀 최고!', '믿을 수 있는 친구가 되고 싶어.'],
-    7: ['재밌는 거 하자, 재밌는 거!', '오늘 또 뭐 하고 놀지?', '설렌다 설레!', '새로운 거 해 보자!'],
-    8: ['어려운 건 내가 먼저 해 볼게.', '걱정 마, 내가 있잖아.', '힘내! 할 수 있어!', '정면 돌파!'],
-    9: ['천천히 해도 괜찮아, 다 같이 가자.', '다들 사이좋게~', '평화로운 오늘 🌿', '편하게 있어, 괜찮아.']
+  var PROP_LINES = {
+    1: ['다이어리에 오늘 할 일 적었어!', '한 줄씩 체크 ✔', '오늘 배운 거 꼭 적어 둘래.'],
+    2: ['하트 유리병에 고마운 마음 모으는 중 💛', '도움 필요한 사람 있으면 불러 줘!', '너 오늘 멋지다!'],
+    3: ['트로피처럼 반짝이고 싶어!', '오늘 목표 달성해 보자!', '한 단계 더 올라갈 거야!'],
+    4: ['나만의 색으로 칠해 볼래 🎨', '다르다는 건 특별한 거야.', '마음을 담아 다듬을래.'],
+    5: ['루페로 자세히 들여다보는 중 🔍', '궁금한 건 못 참아.', '조금 더 알고 싶어.'],
+    6: ['랜턴으로 길 비춰 줄게!', '같이 있으면 든든해.', '우리 팀 최고!'],
+    7: ['이 보석 좀 봐, 반짝반짝!', '오늘 또 뭐 하고 놀지?', '설렌다 설레!'],
+    8: ['망치로 쾅쾅, 나를 다듬는 중!', '어려운 건 내가 먼저 해 볼게.', '정면 돌파!'],
+    9: ['새싹처럼 천천히 자라는 중 🌱', '천천히 해도 괜찮아, 다 같이 가자.', '평화로운 오늘 🌿']
   };
-  var DEFAULT_LINES = ['안녕! 오늘도 반가워.', '조금씩, 꾸준히!', '나를 깎아 보석이 되는 중.', 'Slowly but surely!', '오늘도 와서 다행이야.', '반짝반짝 준비 완료!'];
+  var STARTER_LINES = ['안녕! 오늘도 반가워.', '조금씩, 꾸준히!', '나를 깎아 보석이 되는 중.', 'Slowly but surely!', '보석 모아서 꾸밀 거야!', '어떤 색 모자 살까~?', '반짝반짝 준비 완료!', '오늘도 와서 다행이야.'];
 
-  function rng(seed) {
-    var s = (Number(seed) || 1) % 2147483647;
-    if (s <= 0) s += 2147483646;
-    return function () { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; };
-  }
-  function pick(r, arr) { return arr[Math.floor(r() * arr.length)]; }
   function esc(t) { return String(t).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function pick(r, arr) { return arr[Math.floor(r() * arr.length)]; }
 
-  /** 한 사람의 대사 하나 (MBTI 2 : 애니어그램 1 비율) */
+  function lookOf(av) {
+    var l = (av && av.look) || {};
+    var o = {
+      stage: /^lv[0-3]$/.test(l.stage) ? l.stage : 'lv0',
+      color: C5.colors[l.color] ? l.color : '00_plain',
+      face: C5.faces.indexOf(l.face) >= 0 ? l.face : 'BASIC',
+      prop: C5.props[l.prop] ? l.prop : ''
+    };
+    if (o.stage === 'lv0') o.prop = '';
+    return o;
+  }
+
+  /** 대사 하나 (표정 2 : 소품 1) */
   function line(av, r) {
     r = r || Math.random;
-    var pool = (LINES[av.mbti] || DEFAULT_LINES).slice();
-    var e = String(av.enn || '').charAt(0);
-    if (ENN_LINES[e]) pool = pool.concat(ENN_LINES[e]);
+    var lk = lookOf(av);
+    var pool = (LINES[lk.face] || STARTER_LINES).slice();
+    var n = lk.prop ? Number(lk.prop.charAt(1)) : 0;
+    if (PROP_LINES[n]) pool = pool.concat(PROP_LINES[n]);
     return pick(r, pool);
   }
 
-  function stoneOf(month) { return STONES[month] || STONES[0]; }
+  // ───────────────────────── 캔버스 그리기 ─────────────────────────
+  var RES = 384;                    // 만드는 그림 가로 픽셀 (모니터 384, 태블릿 상점은 setRes로 키움)
+  var imgs = {}, urls = {}, jobs = [], working = false;
 
-  // ───────────────────────── 이미지 캐릭터 (Gemini 통그림 + 얼굴·소품 겹치기) ─────────────────────────
-  var IMG = global.PM_IMG_BASE || 'img/';
-  var P = global.PM_PARTS || {};
-  var SZ = global.PM_SIZES || {};
-  var FILE = { 0: '00_rough', 1: '01_garnet', 2: '02_amethyst', 3: '03_aquamarine', 4: '04_diamond', 5: '05_emerald', 6: '06_pearl', 7: '07_ruby', 8: '08_peridot', 9: '09_sapphire', 10: '10_opal', 11: '11_topaz', 12: '12_turquoise' };
-  var LV_SCALE = [0.82, 0.92, 1.0];
-  var TEACHERS = {
-    main: { name: '강사님', file: 'teacher', poses: { idle: 1, point: 1, clap: 1 }, h: 168 },
-    lee: { name: '이지희 전도사님', file: 'evangelist_lee', poses: { idle: 1, clap: 1 }, h: 160 },
-    ahn: { name: '안소현 전도사님', file: 'evangelist_ahn', poses: { idle: 1, clap: 1 }, h: 160 }
-  };
-
-  function img(name, r, cls) {
-    if (!r) return '';
-    var t = r[4] ? ' transform="rotate(' + r[4] + ' ' + (r[0] + r[2] / 2).toFixed(1) + ' ' + (r[1] + r[3] / 2).toFixed(1) + ')"' : '';
-    return '<image' + (cls ? ' class="' + cls + '"' : '') + ' href="' + IMG + name + '" x="' + r[0] + '" y="' + r[1] + '" width="' + r[2] + '" height="' + r[3] + '" preserveAspectRatio="none"' + t + '/>';
+  function load(src) {
+    if (!imgs[src]) imgs[src] = new Promise(function (res, rej) {
+      var i = new Image();
+      i.decoding = 'async';
+      i.onload = function () { res(i); };
+      i.onerror = function () { rej(new Error('이미지 없음: ' + src)); };
+      i.src = src;
+    });
+    return imgs[src];
   }
-  function part(name, cls) { return img('char/' + name + '.webp', P[name], cls); }
 
-  /** 강사진: 완성된 전신 그림 한 장 */
-  function teacherSvg(who, pose) {
-    var t = TEACHERS[who] || TEACHERS.main;
-    pose = t.poses[pose] ? pose : 'idle';
-    var key = t.file + '_' + pose, sz = SZ[key] || [800, 1050];
-    var h = t.h, w = h * sz[0] / sz[1];
-    return '<svg viewBox="0 0 140 170" xmlns="http://www.w3.org/2000/svg" class="pm-avatar pm-teacher">' +
-      '<ellipse class="pm-shadow" cx="70" cy="164" rx="36" ry="6" fill="#000" opacity=".16"/>' +
-      img('teacher/' + key + '.webp', [+(70 - w / 2).toFixed(2), 166 - h, +w.toFixed(2), h, 0]) + '</svg>';
+  function baseOf(lk, pose) {
+    if (pose === 'idle' && lk.stage !== 'lv0' && lk.prop) return 'bases/' + lk.stage + '_' + lk.prop;
+    if (pose === 'idle' && lk.stage !== 'lv0') return 'poses/' + lk.stage + '_wave';  // 소품이 없으면 인사 자세
+    return 'poses/' + lk.stage + '_' + pose;
+  }
+  function keyOf(lk, pose, res) { return [lk.stage, lk.color, lk.face, lk.prop || '-', pose, res || RES].join('.'); }
+
+  /** 모자 파란 부분을 색 띠(ramp)로 다시 칠하기 (engine_5616.js와 같은 계산) */
+  function recolor(d, ramp) {
+    if (!ramp) return;
+    var c0 = ramp[0], c1 = ramp[1], c2 = ramp[2];
+    for (var i = 0; i < d.length; i += 4) {
+      if (d[i + 3] === 0) continue;
+      var r = d[i], g = d[i + 1], b = d[i + 2];
+      if (b <= r || b <= g) continue;                        // 파랑 계열만 (빠른 걸러내기)
+      var mx = b, mn = r < g ? r : g, dd = mx - mn;
+      if (dd < 1) continue;
+      var h = r >= g ? 240 + 60 * (r - g) / dd : 240 - 60 * (g - r) / dd;
+      var s = dd / mx, v = mx / 255;
+      var w = Math.max(0, Math.min(1, 1 - Math.abs(h - 224) / 36)) * Math.max(0, Math.min(1, (s - 0.15) / 0.16)) * Math.max(0, Math.min(1, (v - 0.16) / 0.10));
+      if (w <= 0.001) continue;
+      var t = Math.max(0, Math.min(1, ((0.299 * r + 0.587 * g + 0.114 * b) / 255 - 0.16) / 0.76));
+      var tr, tg, tb, u;
+      if (t < 0.45) { u = t / 0.45; tr = c0[0] + (c1[0] - c0[0]) * u; tg = c0[1] + (c1[1] - c0[1]) * u; tb = c0[2] + (c1[2] - c0[2]) * u; }
+      else if (t < 0.82) { u = (t - 0.45) / 0.37; tr = c1[0] + (c2[0] - c1[0]) * u; tg = c1[1] + (c2[1] - c1[1]) * u; tb = c1[2] + (c2[2] - c1[2]) * u; }
+      else { u = (t - 0.82) / 0.18; tr = c2[0] + (255 - c2[0]) * u; tg = c2[1] + (255 - c2[1]) * u; tb = c2[2] + (255 - c2[2]) * u; }
+      d[i] = Math.round(r + (tr - r) * w); d[i + 1] = Math.round(g + (tg - g) * w); d[i + 2] = Math.round(b + (tb - b) * w);
+    }
+  }
+
+  function draw(lk, pose, res) {
+    var base = baseOf(lk, pose);
+    var an = C5.anchors[base.split('/')[1]];
+    return Promise.all([load(IMG + 'c5/' + base + '.webp'), load(IMG + 'c5/faces/mbti_' + lk.face + '.webp')]).then(function (pair) {
+      var W = res, H = Math.round(res * C5.h / C5.w), k = W / C5.w;
+      var cv = document.createElement('canvas');
+      cv.width = W; cv.height = H;
+      var cx = cv.getContext('2d', { willReadFrequently: true });
+      cx.drawImage(pair[0], 0, 0, W, H);
+      var id = cx.getImageData(0, 0, W, H);
+      recolor(id.data, (C5.colors[lk.color] || {}).ramp);
+      cx.putImageData(id, 0, 0);
+      if (an) {
+        var fw = (lk.face === 'BASIC' ? an[2] * 0.8 : an[2]) * k;
+        var fh = pair[1].height * fw / pair[1].width;
+        cx.globalCompositeOperation = 'multiply';
+        cx.drawImage(pair[1], an[0] * k - fw / 2, an[1] * k - fh / 2, fw, fh);
+      }
+      return new Promise(function (res2) { cv.toBlob(function (b) { res2(b ? URL.createObjectURL(b) : cv.toDataURL()); }, 'image/png'); });
+    });
+  }
+
+  /** 그리기 예약 (한 번에 하나씩, 화면이 버벅이지 않게) */
+  function want(lk, pose, res, first) {
+    var key = keyOf(lk, pose, res);
+    if (urls[key] || jobs.some(function (j) { return j.key === key; })) return key;
+    var job = { key: key, lk: lk, pose: pose, res: res || RES };
+    if (first) jobs.unshift(job); else jobs.push(job);
+    pump();
+    return key;
+  }
+  function pump() {
+    if (working || !jobs.length) return;
+    working = true;
+    var j = jobs.shift();
+    draw(j.lk, j.pose, j.res).then(function (u) {
+      urls[j.key] = u;
+      var list = document.querySelectorAll('img[data-avk="' + j.key + '"]');
+      for (var i = 0; i < list.length; i++) { list[i].src = u; list[i].classList.add('on'); }
+    }).catch(function (e) { if (global.console) console.warn(e); }).then(function () {
+      working = false;
+      setTimeout(pump, 0);
+    });
+  }
+  /** 한 사람의 다섯 자세를 미리 그려 두기 */
+  function warm(av, res) { var lk = lookOf(av); POSES.forEach(function (p) { want(lk, p, res); }); }
+  function setRes(n) { RES = n; }
+
+  /** 이미 그려진 그림 주소 (없으면 같은 모습의 다른 자세라도) */
+  function ready(lk, pose, res) {
+    var u = urls[keyOf(lk, pose, res)];
+    if (u) return u;
+    for (var i = 0; i < POSES.length; i++) { u = urls[keyOf(lk, POSES[i], res)]; if (u) return u; }
+    return '';
   }
 
   /**
-   * opts: { stage(0~), stages(단계 수), progress(0~1), rank(1~3), mood('joy'|''), pin(1~8), acc(1~6), teacher('main'|'lee'|'ahn'), pose }
-   * 반환: SVG 문자열 (viewBox 0 0 140 170, 발 아래 중앙이 (70,166))
+   * 캐릭터 HTML. opts: { pose, rank(1~3), teacher('main'|'lee'|'ahn'), res }
+   * (이름은 예전 SVG 방식 때문에 svg로 남겨 둠)
    */
   function svg(av, opts) {
     opts = opts || {};
-    if (opts.teacher) return teacherSvg(opts.teacher === true ? 'main' : opts.teacher, opts.pose);
-    var r = rng((av.seed || 7) + 13);
-    var st = stoneOf(av.month);
-    var mb = av.mbti || '';
-    var E = mb.charAt(0) !== 'I', N = mb.charAt(1) === 'N', T = mb.charAt(2) === 'T', P_ = mb.charAt(3) === 'P';
-    var hasMbti = !!mb;
-    var enn = Number(String(av.enn || '').charAt(0)) || 0;
-    var stages = Math.max(1, opts.stages || 3);
-    var stage = Math.max(0, Math.min(stages - 1, av.stage || 0));
-    var grow = stages > 1 ? stage / (stages - 1) : 1;
-    var lv = Math.round(grow * 2);                   // 0 초등 · 1 중등 · 2 고등
-    var uid = 'a' + String(av.id || 'x').replace(/\W/g, '') + Math.floor(r() * 1e6);
-    var scale = LV_SCALE[lv];
-
-    var out = [];
-    out.push('<svg viewBox="0 0 140 170" xmlns="http://www.w3.org/2000/svg" class="pm-avatar">');
-    out.push('<defs>' +
-      '<radialGradient id="' + uid + 'h" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="' + st.l + '" stop-opacity=".75"/><stop offset="1" stop-color="' + st.l + '" stop-opacity="0"/></radialGradient>' +
-      '<radialGradient id="' + uid + 'c" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#FF8FA6" stop-opacity="' + (hasMbti && !T ? '.75' : '.55') + '"/><stop offset="1" stop-color="#FF8FA6" stop-opacity="0"/></radialGradient>' +
-      '</defs>');
-    out.push('<ellipse class="pm-shadow" cx="70" cy="164" rx="' + (40 * scale) + '" ry="6" fill="#000" opacity=".16"/>');
-    if (grow >= 1 && stages > 1) out.push('<circle cx="70" cy="92" r="70" fill="url(#' + uid + 'h)" class="pm-glow"/>');
-    if (opts.rank >= 1 && opts.rank <= 3) out.push('<circle cx="70" cy="88" r="62" fill="' + ['#FFD54A', '#E6ECF2', '#F0B27A'][opts.rank - 1] + '" opacity=".28"/>');
-
-    out.push('<g transform="translate(70 166) scale(' + scale + ') translate(-70 -166)">');
-    out.push('<g class="pm-body">' + img('char/full/' + FILE[STONES[av.month] && av.month ? av.month : 0] + '_lv' + (lv + 1) + '.webp', P.full) + '</g>');
-
-    // 얼굴 (끄덕이기용 묶음)
-    out.push('<g class="pm-face">');
-    var bw = hasMbti && !T ? 10 : 8.5;
-    out.push('<ellipse cx="41" cy="95" rx="' + bw + '" ry="' + (bw * 0.6) + '" fill="url(#' + uid + 'c)"/><ellipse cx="99" cy="95" rx="' + bw + '" ry="' + (bw * 0.6) + '" fill="url(#' + uid + 'c)"/>');
-    if (hasMbti && !N && r() < 0.6) out.push(part('freckles'));
-    var wink = P_ && E && r() < 0.5;
-    var calm = hasMbti && !E && r() < 0.45;
-    var eyes = opts.mood === 'joy' ? 'joy' : wink ? 'wink' : calm ? 'calm' : E ? 'big' : 'small';
-    out.push(part('eye_' + eyes + '_L') + part('eye_' + eyes + '_R'));
-    if (hasMbti && T) out.push(part('brows'));
-    var mouths = E ? ['open', 'open', 'smile', 'cat'] : ['smile', 'smile', 'small', 'cat'];
-    var m = hasMbti ? pick(r, mouths) : 'smile';
-    if (opts.mood === 'joy') m = 'open';
-    out.push(part('mouth_' + m));
-    if (opts.acc) out.push(part('acc_' + opts.acc));
-    out.push('</g>');
-
-    if (opts.pin) out.push(part('pin_' + opts.pin));
-    if (hasMbti && N) out.push(part('sparkle') + part('star'));
-    if (ENN[enn]) out.push('<g class="pm-prop">' + part('item_' + enn) + '</g>');
-    if (opts.rank >= 1 && opts.rank <= 3) out.push(part('crown_' + opts.rank));
-    out.push('</g>');
-
-    // 단계 안 성장도 → 반짝임 (최대 4개)
-    var n = Math.round((opts.progress != null ? opts.progress : av.progress || 0) * 4);
-    var spots = [[12, 66], [128, 60], [10, 118], [130, 116]];
-    for (var k = 0; k < n; k++) out.push('<g class="pm-spark" style="animation-delay:' + (k * 0.35) + 's">' + spark(spots[k][0], spots[k][1], 5.5, st.l === '#FFFDF8' ? '#FFD54A' : st.l) + '</g>');
-    out.push('</svg>');
-    return out.join('');
-  }
-
-  /** 같은 탄생석+MBTI가 겹치는 사람에게 배지·얼굴 장식을 나눠 줌. list: 아바타 배열 → { id: {pin, acc} } */
-  function distinct(list) {
-    var groups = {}, outp = {};
-    list.slice().sort(function (a, b) { return String(a.id) < String(b.id) ? -1 : 1; }).forEach(function (a) {
-      var k = (a.month || 0) + '|' + (a.mbti || '');
-      (groups[k] = groups[k] || []).push(a);
-    });
-    var ACC = [3, 4, 5, 6, 1, 2];
-    Object.keys(groups).forEach(function (k) {
-      groups[k].forEach(function (a, i) {
-        if (!i) return;
-        var s = Number(a.seed) || i * 7;
-        outp[a.id] = { pin: 1 + (s + i) % 8, acc: i >= 2 ? ACC[(s + i) % ACC.length] : 0 };
-      });
-    });
-    return outp;
-  }
-
-  function prop(n, st) {
-    var g = '<g transform="translate(106 92)">';
-    switch (n) {
-      case 1: g += '<rect x="-9" y="-14" width="18" height="24" rx="2" fill="#F3E3C3" stroke="' + INK + '" stroke-width="2"/><rect x="-4" y="-17" width="8" height="5" rx="1.5" fill="#B88A5A" stroke="' + INK + '" stroke-width="1.5"/><path d="M-5 -6 l2 2 l4 -4 M-5 1 l2 2 l4 -4" stroke="#2E9E5B" stroke-width="2" fill="none"/>'; break;
-      case 2: g += '<path d="M0 8 C-14 -2 -10 -14 -2 -10 L0 -8 L2 -10 C10 -14 14 -2 0 8 Z" fill="#F06A86" stroke="' + INK + '" stroke-width="2" stroke-linejoin="round"/>'; break;
-      case 3: g += '<path d="M-9 -14 h18 v6 q0 9 -9 11 q-9 -2 -9 -11 z" fill="#F7C948" stroke="' + INK + '" stroke-width="2"/><rect x="-2" y="2" width="4" height="6" fill="#E0A82E"/><rect x="-7" y="8" width="14" height="4" rx="1" fill="#B88A2E" stroke="' + INK + '" stroke-width="1.5"/>'; break;
-      case 4: g += '<path d="M-12 0 q0 -13 14 -13 q12 0 12 9 q0 5 -6 5 q-4 0 -4 4 q0 6 -7 6 q-9 0 -9 -11 z" fill="#F3E3C3" stroke="' + INK + '" stroke-width="2"/><circle cx="-5" cy="-6" r="2.4" fill="#E8606F"/><circle cx="2" cy="-8" r="2.4" fill="#4C8DF0"/><circle cx="8" cy="-4" r="2.4" fill="#F7C948"/>'; break;
-      case 5: g += '<circle cx="0" cy="-6" r="9" fill="' + st.l + '" fill-opacity=".55" stroke="' + INK + '" stroke-width="2.6"/><path d="M6 1 l7 9" stroke="#7A5A3A" stroke-width="4.5" stroke-linecap="round"/>'; break;
-      case 6: g += '<path d="M-6 -16 q6 -6 12 0" stroke="' + INK + '" stroke-width="2" fill="none"/><rect x="-8" y="-14" width="16" height="22" rx="4" fill="#FFE9A8" stroke="' + INK + '" stroke-width="2"/><circle cx="0" cy="-3" r="4" fill="#FFB81C"/><rect x="-9" y="6" width="18" height="4" rx="1.5" fill="#7A5A3A"/>'; break;
-      case 7: g += '<path d="M-12 2 L14 -12 L4 10 L1 2 Z" fill="#fff" stroke="' + INK + '" stroke-width="2" stroke-linejoin="round"/><path d="M1 2 L14 -12" stroke="' + INK + '" stroke-width="1.4"/>'; break;
-      case 8: g += '<path d="M-3 12 L-3 -20" stroke="#7A5A3A" stroke-width="3" stroke-linecap="round"/><path d="M-2 -20 L16 -15 L-2 -9 Z" fill="' + st.c + '" stroke="' + INK + '" stroke-width="2" stroke-linejoin="round"/>'; break;
-      case 9: g += '<path d="M0 10 Q0 -2 0 -6" stroke="#4E9A2F" stroke-width="2.6"/><path d="M0 -4 Q-12 -6 -10 -16 Q0 -14 0 -4 Z" fill="#8CD45A" stroke="' + INK + '" stroke-width="1.8"/><path d="M0 -6 Q10 -10 12 -18 Q2 -18 0 -6 Z" fill="#A6E070" stroke="' + INK + '" stroke-width="1.8"/>'; break;
+    if (opts.teacher) {
+      var t = TEACHERS[opts.teacher === true ? 'main' : opts.teacher] || TEACHERS.main;
+      var p = t.poses[opts.pose] ? opts.pose : 'idle';
+      return '<div class="pmc pmc-teacher"><i class="pmc-shadow"></i><img class="pmc-img on" alt="" src="' + IMG + 'teacher/' + t.file + '_' + p + '.webp"></div>';
     }
-    return g + '</g>';
+    var lk = lookOf(av);
+    var pose = POSES.indexOf(opts.mood === 'joy' ? 'happy' : opts.pose) >= 0 ? (opts.mood === 'joy' ? 'happy' : opts.pose) : 'idle';
+    var res = opts.res || RES;
+    var key = want(lk, pose, res, true);
+    var src = ready(lk, pose, res);
+    var an = C5.anchors[baseOf(lk, pose).split('/')[1]] || [256, 280, 200];
+    var crown = opts.rank >= 1 && opts.rank <= 3
+      ? '<img class="pmc-crown" alt="" src="' + IMG + 'char/crown_' + opts.rank + '.webp" style="left:' + (an[0] / C5.w * 100).toFixed(1) + '%">' : '';
+    return '<div class="pmc pmc-' + lk.stage + ' pose-' + pose + '"><i class="pmc-shadow"></i>' +
+      '<img class="pmc-img' + (src ? ' on' : '') + '" alt="" data-avk="' + key + '"' + (src ? ' src="' + src + '"' : '') + '>' + crown + '</div>';
   }
 
-  function crown(rank, tilt) {
-    var c = ['#FFC83D', '#DCE3EA', '#E39A5B'][rank - 1];
-    var d = ['#C9901A', '#9AA6B2', '#A8632F'][rank - 1];
-    return '<g transform="rotate(' + tilt + ' 70 60) translate(70 22)">' +
-      '<path d="M-15 6 L-15 -8 L-7 -1 L0 -11 L7 -1 L15 -8 L15 6 Z" fill="' + c + '" stroke="' + d + '" stroke-width="2" stroke-linejoin="round"/>' +
-      '<circle cx="0" cy="1" r="2.6" fill="#E8414F"/><circle cx="-9" cy="2" r="1.8" fill="#4C8DF0"/><circle cx="9" cy="2" r="1.8" fill="#2EAF6B"/>' +
-      '<text x="0" y="-14" text-anchor="middle" font-size="9" font-weight="800" fill="' + d + '" font-family="sans-serif">' + rank + '</text></g>';
-  }
-
-  function spark(x, y, s, c) {
-    return '<path d="M' + x + ' ' + (y - s) + ' Q' + x + ' ' + y + ' ' + (x + s) + ' ' + y + ' Q' + x + ' ' + y + ' ' + x + ' ' + (y + s) + ' Q' + x + ' ' + y + ' ' + (x - s) + ' ' + y + ' Q' + x + ' ' + y + ' ' + x + ' ' + (y - s) + ' Z" fill="' + c + '" stroke="#fff" stroke-width=".6"/>';
-  }
-  function star(x, y, s, c) {
-    var p = [];
-    for (var i = 0; i < 10; i++) {
-      var a = -Math.PI / 2 + i * Math.PI / 5;
-      var rr = i % 2 ? s * 0.45 : s;
-      p.push((x + Math.cos(a) * rr).toFixed(1) + ' ' + (y + Math.sin(a) * rr).toFixed(1));
-    }
-    return '<path d="M' + p.join(' L') + ' Z" fill="' + c + '" stroke="' + INK + '" stroke-width="1.4" stroke-linejoin="round"/>';
-  }
-
-  /** 사람이 읽는 설명: "자수정 · ENFP · 7번 열정가" */
+  /** 사람이 읽는 설명: "가넷 모자 · ENFP 표정 · 루페 · Lv2" */
   function describe(av) {
-    var parts = [stoneOf(av.month).name];
-    if (av.mbti) parts.push(av.mbti);
-    var e = String(av.enn || '');
-    if (e) parts.push(e + ' ' + (ENN_NAME[e.charAt(0)] || ''));
+    var lk = lookOf(av);
+    var parts = [COLOR_SHORT[lk.color] + ' 모자'];
+    parts.push(lk.face === 'BASIC' ? '기본 표정' : lk.face + ' 표정');
+    if (lk.prop) parts.push(PROP_SHORT[lk.prop]);
+    parts.push(STAGE_NAME[lk.stage]);
     return parts.join(' · ');
   }
+  function colorName(id) { return COLOR_SHORT[id] || id; }
+  function propName(id) { return PROP_SHORT[id] || id; }
+  function stageName(id) { return STAGE_NAME[id] || id; }
+  function colorSwatch(id) { var c = (C5.colors[id] || {}).ramp; return c ? 'rgb(' + c[1].join(',') + ')' : '#ccc'; }
 
-  global.PMAvatar = { svg: svg, line: line, stoneOf: stoneOf, describe: describe, distinct: distinct, TEACHERS: TEACHERS, STONES: STONES, ENN_NAME: ENN_NAME, ENN_ITEM: ENN, esc: esc };
+  global.PMAvatar = {
+    svg: svg, line: line, describe: describe, esc: esc, warm: warm, setRes: setRes, lookOf: lookOf,
+    colorName: colorName, propName: propName, stageName: stageName, colorSwatch: colorSwatch,
+    STARTER: STARTER, POSES: POSES, TEACHERS: TEACHERS, C5: C5
+  };
 })(window);

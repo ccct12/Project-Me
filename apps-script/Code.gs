@@ -27,29 +27,28 @@ const SHEETS = {
   ATTEND: '출석',
   GROWTH: '성장단계',
   THEME: '주간테마',
+  GEM: '보석기록',
 };
 
-// 수강생: 개인ID | 이름 | 생년월일 | 인증번호 | 상태 | (미사용) | (미사용) | 최근출석 | 실패횟수 | 잠금해제시각 | 반ID | MBTI | 애니어그램
-const ST = { ID: 0, NAME: 1, BIRTH: 2, PIN: 3, STATUS: 4, LAST: 7, FAIL: 8, LOCK: 9, CLASS: 10, MBTI: 11, ENN: 12, N: 13 };
+// 수강생: 개인ID | 이름 | 생년월일 | 인증번호 | 상태 | (미사용) | (미사용) | 최근출석 | 실패횟수 | 잠금해제시각 | 반ID | MBTI | 애니어그램 | 꾸미기 | 보유
+//   꾸미기 = 지금 입은 모습 {"stage":"lv0","color":"00_plain","face":"BASIC","prop":""}
+//   보유   = 산 물건 {"c":[색],"f":[표정],"p":[소품],"s":[단계]}  (MBTI·애니어그램은 참고 정보, 캐릭터와 무관)
+const ST = { ID: 0, NAME: 1, BIRTH: 2, PIN: 3, STATUS: 4, LAST: 7, FAIL: 8, LOCK: 9, CLASS: 10, MBTI: 11, ENN: 12, LOOK: 13, OWN: 14, N: 15 };
+const ST_HEADERS = ['개인ID', '이름', '생년월일', '인증번호', '상태', '(미사용)', '(미사용)', '최근출석', '실패횟수', '잠금해제', '반ID', 'MBTI', '애니어그램', '꾸미기', '보유'];
 // 반: 반ID | 반이름 | 가입코드(미사용) | 시작일 | 종료일 | 수업요일 | 정원 | 가입허용(미사용) | 승인필요(미사용) | 메모 | 수업시간(아침/저녁/둘 다)
 const CL = { ID: 0, NAME: 1, CODE: 2, START: 3, END: 4, DAYS: 5, CAP: 6, OPEN: 7, APPROVE: 8, MEMO: 9, SLOT: 10, N: 11 };
 const SLOTS = ['아침', '저녁', '둘 다'];
 // 수업 시간은 '설정' 탭의 '아침수업' · '저녁수업' 줄 (예: 10:00~12:00)
 const DEFAULT_SCHEDULE = { '아침수업': '10:00~12:00', '저녁수업': '19:30~21:30' };
-// 출석: 일시 | 날짜 | 개인ID | 이름 | 반ID | 순서 | 성장점수 | 기기
+// 출석: 일시 | 날짜 | 개인ID | 이름 | 반ID | 순서 | 보석(그날 받은 출석 보석) | 기기
 const AT = { TIME: 0, DATE: 1, SID: 2, NAME: 3, CLASS: 4, ORDER: 5, POINTS: 6, BY: 7, N: 8 };
-// 성장단계: 단계 이름 | 필요 성장점수 | 설명
-const GR = { NAME: 0, MIN: 1, DESC: 2, N: 3 };
+// 보석기록 (출석 보석 말고 나머지): 일시 | 날짜 | 개인ID | 이름 | 변동(+/-) | 사유 | 기록자
+const GL = { TIME: 0, DATE: 1, SID: 2, NAME: 3, DELTA: 4, WHY: 5, BY: 6, N: 7 };
 // 주간테마: 시작일 | 테마 | 제목 | 문구 | 대상반
 const TH = { START: 0, THEME: 1, TITLE: 2, PHRASE: 3, CLASS: 4, N: 5 };
 
 const THEMES = ['보석 공방', '원석 광산', '연마실', '빛의 전시실'];
 const DEFAULT_THEME = { theme: '보석 공방', title: '보석 공방', phrase: '나를 깎고 다듬어, 빛나는 보석이 되는 곳' };
-const DEFAULT_GROWTH = [
-  { name: '초등', min: 0, desc: '' },
-  { name: '중등', min: 12, desc: '' },
-  { name: '고등', min: 24, desc: '' },
-];
 
 // ───────────────────────────── 진입점 ─────────────────────────────
 function doGet() {
@@ -82,6 +81,9 @@ const HANDLERS = {
   kRoster: kRoster_,
   kCheckin: kCheckin_,
   sStage: sStage_,
+  kShop: kShop_,
+  kBuy: kBuy_,
+  kEquip: kEquip_,
 };
 
 // ───────────────────────────── 입구 태블릿 ─────────────────────────────
@@ -137,7 +139,11 @@ function kCheckin_(req, s) {
       fail_('AUTH_FAIL', { left: max - n });
     }
     if (Number(r[ST.FAIL]) > 0) st.sh.getRange(st.rowNum, ST.FAIL + 1, 1, 2).setValues([[0, '']]);
-    return recordAttendance_(st, me, s, now);
+    const res = recordAttendance_(st, me, s, now);
+    // 인증번호를 맞힌 사람만 10분 동안 상점 이용 (태블릿에서만, 본인 것만)
+    res.shop = openShop_(st.id);
+    res.state = shopState_(st.row, s);
+    return res;
   });
 }
 
@@ -148,19 +154,24 @@ function recordAttendance_(st, me, s, now) {
   const rows = readRows_(sheet_(SHEETS.ATTEND), AT.N);
   const mine = rows.filter(function (a) { return String(a[AT.SID]).trim() === st.id; });
   const already = mine.find(function (a) { return dateKey_(a[AT.DATE]) === date; });
-  const before = growthOf_(sumPoints_(mine));
   if (already) {
-    return { already: true, order: Number(already[AT.ORDER]) || 0, avatar: avatarOf_(st.row, sumPoints_(mine)), stageUp: false };
+    return { already: true, order: Number(already[AT.ORDER]) || 0, avatar: avatarOf_(st.row), points: Number(already[AT.POINTS]) || 0 };
   }
   const order = rows.filter(function (a) { return dateKey_(a[AT.DATE]) === date && String(a[AT.CLASS] || '').trim() === classId; }).length + 1;
   const bonus = earlyBonus_(s, order);
-  const points = (Number(s['출석점수']) || 1) + bonus;
+  const first = mine.length ? 0 : setNum_(s, '첫출석보석', 10);
+  const points = setNum_(s, '출석보석', 10) + bonus + first;
   sheet_(SHEETS.ATTEND).appendRow([now, kstDate_(date), st.id, String(st.row[ST.NAME]), classId, order, points, me.info.id]);
   st.sh.getRange(st.rowNum, ST.LAST + 1).setValue(now);
   forget_(SHEETS.ATTEND);
-  const total = sumPoints_(mine) + points;
-  const after = growthOf_(total);
-  return { already: false, order: order, bonus: bonus, points: points, avatar: avatarOf_(st.row, total), stageUp: after.index > before.index };
+  return { already: false, order: order, bonus: bonus, first: first, points: points, avatar: avatarOf_(st.row) };
+}
+
+/** 설정 숫자 (빈칸이면 기본값, 0은 0) */
+function setNum_(s, key, def) {
+  const v = s[key];
+  if (v === '' || v == null || isNaN(Number(v))) return def;
+  return Number(v);
 }
 
 function earlyBonus_(s, order) {
@@ -183,7 +194,6 @@ function sStage_(req) {
     theme: themeFor_(cls.id, date),
     total: total,
     arrivals: arrived,
-    stages: growthStages_().map(function (g) { return g.name; }),
     schedule: classSchedule_(cls),
   };
 }
@@ -216,13 +226,6 @@ function parseRange_(v) {
 
 function todayArrivals_(classId, date) {
   const rows = readRows_(sheet_(SHEETS.ATTEND), AT.N);
-  const points = {};
-  const todayPts = {};
-  rows.forEach(function (a) {
-    const id = String(a[AT.SID]).trim();
-    points[id] = (points[id] || 0) + (Number(a[AT.POINTS]) || 0);
-    if (dateKey_(a[AT.DATE]) === date) todayPts[id] = (todayPts[id] || 0) + (Number(a[AT.POINTS]) || 0);
-  });
   const byId = {};
   readRows_(sheet_(SHEETS.STUDENT), ST.N).forEach(function (r) { byId[String(r[ST.ID]).trim()] = r; });
   return rows
@@ -231,60 +234,31 @@ function todayArrivals_(classId, date) {
     .map(function (a) {
       const id = String(a[AT.SID]).trim();
       const row = byId[id];
-      const av = row ? avatarOf_(row, points[id] || 0) : { id: id, name: String(a[AT.NAME]) };
+      const av = row ? avatarOf_(row) : { id: id, name: String(a[AT.NAME]), look: STARTER_LOOK };
       av.order = Number(a[AT.ORDER]) || 0;
       av.time = timeOf_(a[AT.TIME]);
       av.today = Number(a[AT.POINTS]) || 0;
-      av.stageUp = row ? growthOf_((points[id] || 0) - (todayPts[id] || 0)).index < av.stage : false;
       return av;
     });
 }
 
-// ───────────────────────────── 캐릭터 · 성장 ─────────────────────────────
-/** 화면에서 캐릭터를 그리는 데 필요한 값 (탄생석은 생년월일의 달로 화면에서 정합니다) */
-function avatarOf_(row, points) {
-  const birth = birthOf_(row[ST.BIRTH]);
-  const g = growthOf_(points);
+// ───────────────────────────── 캐릭터 ─────────────────────────────
+/** 화면에서 캐릭터를 그리는 데 필요한 값. 모습은 상점에서 산 것(꾸미기 열)으로만 정해집니다. */
+function avatarOf_(row) {
+  const look = lookOf_(row);
+  const n = Number(look.stage.charAt(2));
   return {
     id: String(row[ST.ID]).trim(),
     name: String(row[ST.NAME]).trim(),
-    month: birth ? Number(birth.slice(2, 4)) : 0,
-    mbti: mbtiOf_(row[ST.MBTI]),
-    enn: ennOf_(row[ST.ENN]),
-    points: points,
-    stage: g.index,
-    stageName: g.name,
-    progress: g.progress, // 이 단계 안에서 얼마나 자랐는지 0~1 (반짝임 개수)
+    look: look,
+    // 대화 고르기용 (모니터 talk.js): 모자 색 번호 · 표정 · 소품 번호 · 단계
+    month: Number(look.color.slice(0, 2)) || 0,
+    mbti: look.face === 'BASIC' ? '' : look.face,
+    enn: look.prop ? look.prop.charAt(1) : '',
+    stage: n,
+    stageName: STAGE_NAMES[n],
     seed: seedOf_(String(row[ST.ID]).trim() + '|' + String(row[ST.NAME])),
   };
-}
-
-function growthStages_() {
-  if (MEMO.__growth) return MEMO.__growth;
-  let list = [];
-  const sh = ss_().getSheetByName(SHEETS.GROWTH);
-  if (sh) {
-    list = readRows_(sh, GR.N)
-      .filter(function (r) { return String(r[GR.NAME]).trim(); })
-      .map(function (r) { return { name: String(r[GR.NAME]).trim(), min: Number(r[GR.MIN]) || 0, desc: String(r[GR.DESC] || '') }; })
-      .sort(function (a, b) { return a.min - b.min; });
-  }
-  if (!list.length) list = DEFAULT_GROWTH.slice();
-  MEMO.__growth = list;
-  return list;
-}
-
-function growthOf_(points) {
-  const list = growthStages_();
-  let i = 0;
-  list.forEach(function (g, k) { if (points >= g.min) i = k; });
-  const next = list[i + 1];
-  const progress = next ? Math.max(0, Math.min(1, (points - list[i].min) / Math.max(1, next.min - list[i].min))) : 1;
-  return { index: i, name: list[i].name, progress: Math.round(progress * 100) / 100, nextAt: next ? next.min : null };
-}
-
-function sumPoints_(rows) {
-  return rows.reduce(function (n, a) { return n + (Number(a[AT.POINTS]) || 0); }, 0);
 }
 
 function mbtiOf_(v) {
@@ -490,7 +464,9 @@ function readRows_(sh, ncol) {
   const key = sh.getName() + '|' + ncol;
   if (MEMO[key]) return MEMO[key];
   const last = sh.getLastRow();
-  const rows = last < 2 ? [] : sh.getRange(2, 1, last - 1, ncol).getValues();
+  const w = Math.min(ncol, sh.getMaxColumns());
+  const rows = last < 2 ? [] : sh.getRange(2, 1, last - 1, w).getValues();
+  if (w < ncol) rows.forEach(function (r) { while (r.length < ncol) r.push(''); }); // 아직 없는 열은 빈칸
   MEMO[key] = rows;
   return rows;
 }

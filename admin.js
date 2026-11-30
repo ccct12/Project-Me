@@ -49,8 +49,10 @@
   function clear(el) { while (el.firstChild) el.removeChild(el.firstChild); return el; }
   function chip(text, kind) { return h('span', { class: 'chip' + (kind ? ' ' + kind : '') }, text); }
   function avatarBox(av, size, opts) {
-    return h('div', { class: 'ava-svg', style: 'width:' + size + 'px', html: A.svg(av, Object.assign({ stage: av.stage, stages: S.stages.length || 3, progress: av.progress }, opts || {})) });
+    return h('div', { class: 'ava-svg', style: 'width:' + size + 'px', html: A.svg(av, Object.assign({ res: size > 100 ? 320 : 160 }, opts || {})) });
   }
+  var ENN_NAME = { 1: '개혁가', 2: '조력가', 3: '성취가', 4: '예술가', 5: '탐구자', 6: '충성가', 7: '열정가', 8: '도전가', 9: '평화주의자' };
+  function ownCount(o) { return o ? o.c.length + o.f.length + o.p.length + o.s.filter(function (x) { return x !== 'lv0'; }).length : 0; }
 
   function toast(msg, bad) {
     var t = $('toast');
@@ -169,7 +171,7 @@
   function start() {
     if (MOCK && !S.token) S.token = 'mock';
     api('aMe').then(function (r) {
-      S.me = r.me; S.classes = r.classes; S.themes = r.themes; S.stages = r.stages || []; S.schedule = r.schedule || [];
+      S.me = r.me; S.classes = r.classes; S.themes = r.themes; S.prices = r.prices || {}; S.gemRule = r.gemRule || {}; S.schedule = r.schedule || [];
       $('login').hidden = true;
       $('shell').hidden = false;
       $('who').textContent = r.me.name + ' · ' + r.me.role;
@@ -235,7 +237,7 @@
           card.appendChild(h('div', { class: 'arrive-list' }, k.arrived.map(function (a) {
             return h('button', { class: 'arrive', type: 'button', onclick: function () { arrivedSheet(a); } },
               avatarBox(a, 56, { rank: a.order <= 3 ? a.order : 0 }),
-              h('div', { class: 'arrive-t' }, h('b', null, a.order + '. ' + a.name), h('span', null, hhmm(a.time) + ' · +' + (a.today || 0) + '점' + (a.stageUp ? ' · 🎉' : ''))));
+              h('div', { class: 'arrive-t' }, h('b', null, a.order + '. ' + a.name), h('span', null, hhmm(a.time) + ' · 💎 +' + (a.today || 0))));
           })));
         }
         if (k.missing.length) {
@@ -257,11 +259,10 @@
     openModal(a.order + '번째 · ' + a.name, [h('div', { style: 'text-align:center' }, avatarBox(a, 160, { rank: a.order <= 3 ? a.order : 0 })),
       h('dl', { class: 'kv' },
         h('dt', null, '도착'), h('dd', null, hhmm(a.time) + ' (' + a.order + '번째)'),
-        h('dt', null, '오늘 점수'), h('dd', null, '+' + (a.today || 0) + '점' + (a.stageUp ? ' · 오늘 ' + a.stageName + '(으)로 성장!' : '')),
-        h('dt', null, '캐릭터'), h('dd', null, A.describe(a)),
-        h('dt', null, '성장'), h('dd', null, a.stageName + ' · 누적 ' + a.points + '점')),
+        h('dt', null, '오늘 보석'), h('dd', null, '💎 +' + (a.today || 0)),
+        h('dt', null, '캐릭터'), h('dd', null, A.describe(a))),
       h('div', { class: 'modal-foot' }, h('button', { class: 'btn danger', onclick: function () {
-        confirmBox('출석 취소', a.name + ' 님의 오늘 출석을 취소할까요? 잘못 눌렀을 때만 쓰세요. 받은 점수도 사라져요.', '출석 취소', function () {
+        confirmBox('출석 취소', a.name + ' 님의 오늘 출석을 취소할까요? 잘못 눌렀을 때만 쓰세요. 그날 받은 출석 보석도 빠져요.', '출석 취소', function () {
           return api('aUncheck', { sid: a.id }).then(function () { toast('취소했어요'); invalidate('dash', 'students'); refresh(); });
         });
       } }, '출석 취소'), h('button', { class: 'btn primary', onclick: closeModal }, '닫기'))]);
@@ -271,7 +272,7 @@
   function renderStudents(c) {
     var f = S.filters;
     var search = h('input', { class: 'search', type: 'search', placeholder: '이름으로 찾기', value: f.q });
-    var stat = h('div', { class: 'filters' }, [['', '전체'], ['활성', '활성'], ['중지', '중지'], ['lock', '잠김'], ['nochar', '성향 미입력']].map(function (o) {
+    var stat = h('div', { class: 'filters' }, [['', '전체'], ['활성', '활성'], ['중지', '중지'], ['lock', '잠김'], ['starter', '아직 스타터']].map(function (o) {
       return h('button', { class: f.sStatus === o[0] ? 'on' : '', onclick: function () { f.sStatus = o[0]; refresh(); } }, o[1]);
     }));
     var box = h('div');
@@ -285,7 +286,7 @@
       var list = data.students.filter(function (s) {
         if (f.sClass && s.classId !== f.sClass) return false;
         if (f.sStatus === 'lock') { if (!s.locked) return false; }
-        else if (f.sStatus === 'nochar') { if (s.mbti && s.enn) return false; }
+        else if (f.sStatus === 'starter') { if (ownCount(s.own)) return false; }
         else if (f.sStatus && s.status !== f.sStatus) return false;
         return !q || s.name.replace(/\s/g, '').indexOf(q) >= 0;
       }).sort(function (a, b) { return a.name.localeCompare(b.name, 'ko'); });
@@ -296,8 +297,8 @@
           avatarBox(s, 46),
           h('div', { class: 'main' },
             h('div', { class: 't' }, s.name, h('span', { class: 'muted small' }, ' ' + className(s.classId))),
-            h('div', { class: 's' }, A.describe(s) + ' · ' + s.stageName + ' ' + s.points + '점 · 출석 ' + s.days + '일')),
-          s.status === '중지' ? chip('중지', 'gray') : s.locked ? chip('잠김', 'danger') : (!s.mbti || !s.enn) ? chip('성향 미입력', 'warn') : null);
+            h('div', { class: 's' }, A.describe(s) + ' · 💎 ' + s.gems + ' · 출석 ' + s.days + '일')),
+          s.status === '중지' ? chip('중지', 'gray') : s.locked ? chip('잠김', 'danger') : null);
       })));
     }
     search.addEventListener('input', function () { f.q = search.value; if (data) draw(); });
@@ -321,17 +322,18 @@
           .catch(function (er) { btn.disabled = false; toast(errText(er), true); });
       };
     }
-    var nextStage = S.stages[s.stage + 1];
+    var gemBox = h('div', null);
     openModal(s.name, h('div', null,
       h('div', { class: 'char-hero' }, avatarBox(s, 150), h('div', null,
         h('p', { class: 'char-desc' }, A.describe(s)),
-        h('p', { class: 'small muted', style: 'margin:4px 0' }, s.stageName + ' 단계 · 누적 ' + s.points + '점' + (nextStage ? ' · ' + nextStage.name + '까지 ' + Math.max(0, nextStage.min - s.points) + '점' : ' · 마지막 단계')),
+        h('p', { class: 'small muted', style: 'margin:4px 0' }, '💎 보유 ' + s.gems + ' · 받은 보석 ' + s.earned + ' · 쓴 보석 ' + s.spent),
+        h('p', { class: 'small muted', style: 'margin:4px 0' }, '상점 수집 ' + ownCount(s.own) + ' / 41개 (모습은 학생이 입구 태블릿 상점에서 직접 꾸며요)'),
         h('p', { class: 'small', style: 'margin:6px 0 0' }, '“' + A.line(s) + '”'))),
       h('dl', { class: 'kv' },
         h('dt', null, '반'), h('dd', null, className(s.classId)),
-        h('dt', null, '생년월일'), h('dd', null, s.birth + ' (탄생석 ' + A.stoneOf(s.month).name + ')'),
-        h('dt', null, 'MBTI'), h('dd', null, s.mbti || '미입력'),
-        h('dt', null, '애니어그램'), h('dd', null, s.enn ? s.enn + ' ' + (A.ENN_NAME[s.enn.charAt(0)] || '') + ' · ' + (A.ENN_ITEM[s.enn.charAt(0)] || '') : '미입력'),
+        h('dt', null, '생년월일'), h('dd', null, s.birth),
+        h('dt', null, 'MBTI (참고)'), h('dd', null, s.realMbti || '미입력'),
+        h('dt', null, '애니어그램 (참고)'), h('dd', null, s.realEnn ? s.realEnn + ' ' + (ENN_NAME[s.realEnn.charAt(0)] || '') : '미입력'),
         h('dt', null, '상태'), h('dd', null, s.status + (s.locked ? ' · 잠김' : '')),
         h('dt', null, '최근 출석'), h('dd', null, kTime(s.last))),
       h('div', { class: 'actions' },
@@ -341,6 +343,12 @@
             return api('aStudentAct', { sid: s.id, act: 'resetPin' }).then(function (r) { showPin(s.name, r.pin); return 'keep'; });
           });
         } }, '인증번호 재발급'),
+        h('button', { class: 'btn', onclick: function () { gemForm(s); } }, '💎 보석 지급·차감'),
+        h('button', { class: 'btn', onclick: function () {
+          confirmBox('모습 초기화', s.name + ' 님의 지금 모습을 개강 스타터로 되돌려요. 산 물건과 보석은 그대로이고, 학생이 상점에서 다시 입을 수 있어요.', '초기화', function () {
+            return api('aLookReset', { sid: s.id }).then(function () { toast('스타터로 되돌렸어요'); invalidate('students', 'dash'); refresh(); });
+          });
+        } }, '모습 초기화'),
         s.locked ? h('button', { class: 'btn', onclick: act('unlock', '잠금 해제') }, '잠금 해제') : null,
         s.status === '중지' ? h('button', { class: 'btn', onclick: act('activate', '이용 재개') }, '이용 재개') :
           h('button', { class: 'btn danger', onclick: function () {
@@ -348,33 +356,60 @@
               return api('aStudentAct', { sid: s.id, act: 'suspend' }).then(function () { toast('중지했어요'); invalidate('students', 'dash'); refresh(); });
             });
           } }, '이용 중지')),
-      h('div', { class: 'h2' }, '출석 기록'),
-      listBox));
+      h('div', { class: 'h2' }, '출석 기록 (💎 받은 보석)'),
+      listBox,
+      h('div', { class: 'h2' }, '보석 사용·지급 기록'),
+      gemBox));
     api('aStudentDetail', { sid: s.id }, true).then(function (r) {
       clear(listBox);
+      clear(gemBox);
+      var gl = r.gemLog || [];
+      gemBox.appendChild(gl.length ? h('div', { class: 'list' }, gl.map(function (x) {
+        return h('div', { class: 'small', style: 'padding:6px 2px;border-bottom:1px solid var(--line)' }, kTime(x.time) + ' · ', h('b', { style: 'color:' + (x.delta < 0 ? '#C62828' : '#2E7D32') }, (x.delta > 0 ? '+' : '') + x.delta), ' · ' + x.why);
+      })) : h('div', { class: 'small muted' }, '아직 없어요. (상점에서 사면 여기에 남아요)'));
       if (!r.attendance.length) { listBox.appendChild(h('div', { class: 'small muted' }, '아직 출석 기록이 없어요.')); return; }
       listBox.appendChild(h('div', { class: 'seg' }, r.attendance.map(function (x) {
-        return h('span', { class: 'chip' + (x.order <= 3 ? ' warn' : ' gray'), style: 'height:30px' }, kDate(x.date) + ' · ' + x.order + '번째 +' + x.points);
+        return h('span', { class: 'chip' + (x.order <= 3 ? ' warn' : ' gray'), style: 'height:30px' }, kDate(x.date) + ' · ' + x.order + '번째 💎+' + x.points);
       })));
     }).catch(function (e) { clear(listBox); listBox.appendChild(h('div', { class: 'small muted' }, errText(e))); });
+  }
+
+  /** 보석 지급·차감 (예: 미션 완료 +5, 잘못 지급 -5) */
+  function gemForm(s) {
+    var amt = h('input', { type: 'number', inputmode: 'numeric', value: '5', style: 'width:120px' });
+    var why = h('input', { maxlength: 60, placeholder: '예: 미션 완료, 발표, 잘못 지급 정정' });
+    var errBox = h('p', { class: 'err' });
+    var ok = h('button', { class: 'btn primary', type: 'button', onclick: function () {
+      var n = Math.round(Number(amt.value));
+      errBox.textContent = '';
+      if (!n) { errBox.textContent = '보석 수를 적어 주세요. 빼려면 -5처럼 적어요.'; return; }
+      if (!why.value.trim()) { errBox.textContent = '사유를 적어 주세요.'; return; }
+      ok.disabled = true;
+      api('aGemGive', { sid: s.id, amount: n, reason: why.value.trim() }).then(function (r) {
+        toast(s.name + ' 💎 ' + (n > 0 ? '+' : '') + n + ' (지금 ' + r.gems + ')'); invalidate('students'); closeModal(); refresh();
+      }).catch(function (e) { errBox.textContent = errText(e); ok.disabled = false; });
+    } }, '기록하기');
+    openModal('💎 보석 지급·차감 · ' + s.name, [h('div', null,
+      h('p', { class: 'small muted' }, '지금 ' + s.gems + '개. 출석 보석은 자동으로 들어가요. 미션·칭찬 보석이나 정정할 때 쓰세요. 기록은 시트 "보석기록" 탭에 남아요.'),
+      h('label', { class: 'field' }, h('span', null, '보석 수 (빼려면 -)'), amt),
+      h('label', { class: 'field' }, h('span', null, '사유'), why), errBox), h('div', { class: 'modal-foot' }, ok)]);
   }
 
   function showPin(name, pin) {
     openModal('인증번호', h('div', null, h('p', null, name + ' 님께 알려 주세요. 입구 태블릿에서 이름을 누르고 이 번호를 넣으면 출석돼요.'), h('div', { class: 'big-code' }, pin), h('p', { class: 'small muted' }, '시트 "수강생" 탭에서도 볼 수 있어요.'), h('div', { class: 'modal-foot' }, h('button', { class: 'btn primary', onclick: function () { closeModal(); refresh(); } }, '확인'))));
   }
 
-  /** 수강생 추가·수정: MBTI·애니어그램을 고르면 캐릭터가 바로 바뀌어 보입니다 */
+  /** 수강생 추가·수정 (캐릭터 모습은 학생이 입구 태블릿 상점에서 꾸밈) */
   function studentForm(s) {
     var isNew = !s;
-    var v = s ? { id: s.id, name: s.name, birth: s.birth, classId: s.classId, mbti: s.mbti || '', enn: s.enn || '', status: s.status }
+    var v = s ? { id: s.id, name: s.name, birth: s.birth, classId: s.classId, mbti: s.realMbti || '', enn: s.realEnn || '', status: s.status }
       : { name: '', birth: '', classId: (S.classes[0] || {}).id || '', mbti: '', enn: '', status: '활성' };
     var preview = h('div', { class: 'ava-svg', style: 'width:130px;margin:0 auto' });
     var desc = h('p', { class: 'small muted', style: 'text-align:center;margin:4px 0 12px' });
     function paint() {
-      var m = /^(\d{2})(\d{2})(\d{2})$/.exec(v.birth);
-      var av = { id: v.id || 'new' + v.name, name: v.name, month: m ? Number(m[2]) : 0, mbti: /^[EI][SN][TF][JP]$/.test(v.mbti) ? v.mbti : '', enn: v.enn, seed: s ? s.seed : hashSeed(v.name + v.birth), stage: s ? s.stage : 0, progress: s ? s.progress : 0 };
-      preview.innerHTML = A.svg(av, { stage: av.stage, stages: S.stages.length || 3, progress: av.progress });
-      desc.textContent = A.describe(av) + (av.month ? '' : ' (생년월일을 넣으면 탄생석 색이 정해져요)');
+      var av = { look: s ? s.look : A.STARTER };
+      preview.innerHTML = A.svg(av, { res: 300 });
+      desc.textContent = isNew ? '처음엔 모두 개강 스타터 모습이에요. 출석 보석으로 입구 태블릿 상점에서 직접 꾸며요.' : A.describe(av) + ' (모습은 상점에서 바뀌어요)';
     }
     // MBTI: 네 글자를 하나씩 고르기
     var mb = (v.mbti || '____').split('');
@@ -411,8 +446,9 @@
         h('label', { class: 'field' }, h('span', null, '이름'), h('input', { value: v.name, maxlength: 10, oninput: function (e) { v.name = e.target.value.replace(/\s/g, ''); paint(); } })),
         h('label', { class: 'field' }, h('span', null, '생년월일 6자리'), h('input', { value: v.birth, inputmode: 'numeric', maxlength: 6, placeholder: '990126', oninput: function (e) { e.target.value = e.target.value.replace(/\D/g, '').slice(0, 6); v.birth = e.target.value; paint(); } }))),
       h('label', { class: 'field' }, h('span', null, '반'), h('select', { onchange: function (e) { v.classId = e.target.value; } }, S.classes.map(function (k) { return h('option', { value: k.id, selected: k.id === v.classId }, k.name + ' (' + k.daysText + ')'); }))),
-      h('div', { class: 'field' }, h('span', null, 'MBTI'), mbBox, h('button', { type: 'button', class: 'btn sm', style: 'margin-top:6px', onclick: function () { mb = '____'.split(''); v.mbti = ''; Array.prototype.forEach.call(mbBox.querySelectorAll('button'), function (b) { b.classList.remove('on'); }); paint(); } }, 'MBTI 지우기')),
-      h('div', { class: 'field' }, h('span', null, '애니어그램'), segOf([['', '모름']].concat([1, 2, 3, 4, 5, 6, 7, 8, 9].map(function (n) { return [String(n), n + ' ' + A.ENN_NAME[n]]; })), ennMain, function (x) { ennMain = x; ennWing = ''; drawWing(); syncEnn(); })),
+      h('p', { class: 'small muted', style: 'margin:14px 0 4px' }, 'MBTI·애니어그램은 상담·참고용 기록이에요. 캐릭터 모습과는 관계없어요.'),
+      h('div', { class: 'field' }, h('span', null, 'MBTI (참고)'), mbBox, h('button', { type: 'button', class: 'btn sm', style: 'margin-top:6px', onclick: function () { mb = '____'.split(''); v.mbti = ''; Array.prototype.forEach.call(mbBox.querySelectorAll('button'), function (b) { b.classList.remove('on'); }); paint(); } }, 'MBTI 지우기')),
+      h('div', { class: 'field' }, h('span', null, '애니어그램 (참고)'), segOf([['', '모름']].concat([1, 2, 3, 4, 5, 6, 7, 8, 9].map(function (n) { return [String(n), n + ' ' + ENN_NAME[n]]; })), ennMain, function (x) { ennMain = x; ennWing = ''; drawWing(); syncEnn(); })),
       wingBox,
       !isNew ? h('div', { class: 'field' }, h('span', null, '상태'), segOf([['활성', '활성'], ['중지', '중지']], v.status, function (x) { v.status = x; })) : null,
       isNew ? h('p', { class: 'small muted' }, '추가하면 인증번호 4자리가 자동으로 만들어져요.') : null,
@@ -545,10 +581,13 @@
       })));
     }, classBox);
 
-    c.appendChild(h('div', { class: 'h2' }, '성장 단계'));
+    var P = S.prices || {}, G = S.gemRule || {};
+    c.appendChild(h('div', { class: 'h2' }, '보석 · 상점'));
     c.appendChild(h('div', { class: 'card small' },
-      h('div', { class: 'seg', style: 'margin-bottom:8px' }, S.stages.map(function (g) { return chip(g.name + ' · ' + g.min + '점부터', 'gray'); })),
-      h('p', { class: 'muted', style: 'margin:0' }, '출석 1번 = 1점, 1·2·3등은 +3·+2·+1점 (시트 "설정" 탭에서 바꿀 수 있어요). 단계와 기준 점수는 시트 "성장단계" 탭에서 바꿔요.')));
+      h('div', { class: 'seg', style: 'margin-bottom:8px' }, [
+        chip('출석 💎' + (G.attend != null ? G.attend : 10), 'ok'), chip('1·2·3등 +' + String(G.early || '3,2,1').replace(/,/g, '·'), 'ok'), chip('첫 출석 +' + (G.first != null ? G.first : 10), 'ok'),
+        chip('모자 색 ' + P.color, 'gray'), chip('표정 ' + P.face, 'gray'), chip('손 소품 ' + P.prop + ' (첫 소품 = Lv1)', 'gray'), chip('Lv2 ' + P.lv2, 'gray'), chip('Lv3 ' + P.lv3, 'gray')]),
+      h('p', { class: 'muted', style: 'margin:0' }, '모두 개강 스타터로 시작해 출석 보석으로 입구 태블릿 상점에서 꾸며요. 숫자는 시트 "설정" 탭(출석보석 · 일찍보너스 · 첫출석보석 · 가격_컬러 · 가격_표정 · 가격_소품 · 가격_Lv2 · 가격_Lv3)에서 바꿔요. 미션 보석은 수강생 → 💎 보석 지급.')));
 
     if (owner) {
       var staffBox = h('div');
@@ -734,24 +773,21 @@
         { id: 'C01', name: '월수반', start: addD(-3), end: addD(240), days: [1, 3], daysText: '월·수', cap: 0, memo: '' },
         { id: 'C02', name: '화목반', start: addD(-3), end: addD(240), days: [2, 4], daysText: '화·목', cap: 0, memo: '' }
       ],
-      stages: [{ name: '초등', min: 0 }, { name: '중등', min: 12 }, { name: '고등', min: 24 }],
+      prices: { color: 10, face: 10, prop: 20, lv2: 60, lv3: 120 }, gemRule: { attend: 10, first: 10, early: '3,2,1' },
       schedule: [{ slot: '아침', name: '아침 수업', start: '10:00', end: '12:00' }, { slot: '저녁', name: '저녁 수업', start: '19:30', end: '21:30' }],
       staff: [{ id: 'nowon', name: '최진우', role: '총괄', classes: [], status: '활성' }, { id: 'kim01', name: '김강사', role: '강사', classes: ['C02'], status: '활성' }, { id: 'kiosk1', name: '입구 태블릿', role: '기기', classes: ['C01', 'C02'], status: '활성' }],
       themes: [{ row: 2, start: addD(-6), theme: '원석 광산', title: '1과 · 원석을 찾아서', phrase: '숨어 있던 나를 발견하는 시간', classes: [] }, { row: 3, start: addD(1), theme: '보석 공방', title: '2과 · 불 속의 보석', phrase: '연단을 지나 단단해지는 나', classes: [] }],
       students: ['김하나', '이서준', '박지우', '최민서', '정하윤', '강도윤', '조서연', '윤지호', '장예준', '임수아', '한유진', '오시우'].map(function (n, i) {
-        var pts = (i * 7) % 30;
-        return { id: 'S' + ('00' + (i + 1)).slice(-3), name: n, birth: String(990000 + ((i % 12) + 1) * 100 + 10 + i).slice(-6), month: (i % 12) + 1, mbti: i === 4 ? '' : MB[i], enn: i === 4 ? '' : String((i % 9) + 1) + (i % 3 ? '' : 'w' + ((i % 9) + 2 > 9 ? 1 : (i % 9) + 2)), seed: (i + 1) * 7919, status: i === 9 ? '중지' : '활성', classId: i % 2 ? 'C02' : 'C01', locked: i === 5, points: pts, days: Math.floor(pts / 2), last: Date.now() - i * 3600e3 };
+        var COL = ['01_garnet', '05_emerald', '09_sapphire', '11_topaz', '02_amethyst', '12_turquoise'];
+        var lv = ['lv0', 'lv1', 'lv2', 'lv3', 'lv1', 'lv0'][i % 6];
+        var look = { stage: lv, color: i % 3 ? COL[i % 6] : '00_plain', face: i % 4 ? MB[i] : 'BASIC', prop: lv === 'lv0' ? '' : ['e1_journal', 'e5_loupe', 'e7_gem', 'e9_sprout'][i % 4] };
+        var own = { c: look.color === '00_plain' ? [] : [look.color], f: look.face === 'BASIC' ? [] : [look.face], p: look.prop ? [look.prop] : [], s: ['lv0', 'lv1', 'lv2', 'lv3'].slice(0, Number(lv.charAt(2)) + 1) };
+        var gems = 12 + (i * 23) % 90;
+        return { id: 'S' + ('00' + (i + 1)).slice(-3), name: n, birth: String(990000 + ((i % 12) + 1) * 100 + 10 + i).slice(-6), realMbti: i === 4 ? '' : MB[i], realEnn: i === 4 ? '' : String((i % 9) + 1), look: look, own: own, gems: gems, earned: gems + 40, spent: 40, status: i === 9 ? '중지' : '활성', classId: i % 2 ? 'C02' : 'C01', locked: i === 5, days: 3 + i % 5, last: Date.now() - i * 3600e3 };
       }),
       arrived: ['S003', 'S001', 'S007']
     };
-    M.students.forEach(function (s) { Object.assign(s, grow(s.points)); });
     return M;
-  }
-  function grow(p) {
-    var st = M.stages, i = 0;
-    st.forEach(function (g, k) { if (p >= g.min) i = k; });
-    var nx = st[i + 1];
-    return { stage: i, stageName: st[i].name, progress: nx ? (p - st[i].min) / (nx.min - st[i].min) : 1 };
   }
   function mockApi(b) {
     var D = mockDb();
@@ -759,7 +795,7 @@
     var a = b.action;
     var t = todayKey();
     if (a === 'aLogin') { r.token = 'mock'; r.me = D.me; }
-    else if (a === 'aMe') Object.assign(r, { me: D.me, classes: D.classes, themes: ['보석 공방', '원석 광산', '연마실', '빛의 전시실'], stages: D.stages, schedule: D.schedule });
+    else if (a === 'aMe') Object.assign(r, { me: D.me, classes: D.classes, themes: ['보석 공방', '원석 광산', '연마실', '빛의 전시실'], prices: D.prices, gemRule: D.gemRule, schedule: D.schedule });
     else if (a === 'aScheduleSave') {
       var sp = function (x) { return x.split('~'); };
       D.schedule = [{ slot: '아침', name: '아침 수업', start: sp(b.schedule.morning)[0], end: sp(b.schedule.morning)[1] }, { slot: '저녁', name: '저녁 수업', start: sp(b.schedule.evening)[0], end: sp(b.schedule.evening)[1] }];
@@ -770,16 +806,17 @@
       r.classes = D.classes.map(function (k) {
         var mine = D.students.filter(function (s) { return s.classId === k.id && s.status === '활성'; });
         var arrived = D.arrived.map(function (id, i) { return D.students.find(function (s) { return s.id === id; }); }).filter(function (s) { return s && s.classId === k.id; })
-          .map(function (s, i) { return Object.assign({}, s, { order: i + 1, time: Date.now() - (3 - i) * 600e3, today: 1 + ([3, 2, 1][i] || 0), stageUp: i === 1 }); });
+          .map(function (s, i) { return Object.assign({}, s, { order: i + 1, time: Date.now() - (3 - i) * 600e3, today: 10 + ([3, 2, 1][i] || 0) }); });
         return { id: k.id, name: k.name, daysText: k.daysText, isClassDay: k.id === 'C01', theme: D.themes[0], arrived: arrived, missing: mine.filter(function (s) { return D.arrived.indexOf(s.id) < 0; }).map(function (s) { return { id: s.id, name: s.name }; }) };
       });
     } else if (a === 'aStudents') r.students = D.students;
-    else if (a === 'aStudentDetail') r.attendance = [{ date: t, order: 2, points: 3 }, { date: t, order: 5, points: 1 }];
+    else if (a === 'aStudentDetail') { r.attendance = [{ date: t, order: 2, points: 12 }, { date: t, order: 5, points: 10 }]; r.gemLog = [{ time: Date.now() - 3600e3, delta: -10, why: '상점: 모자 색 01_garnet', by: 'kiosk1' }, { time: Date.now() - 86400e3, delta: 5, why: '미션 완료', by: 'nowon' }]; }
+    else if (a === 'aGemGive') { var sg = D.students.find(function (s) { return s.id === b.sid; }); sg.gems += b.amount; r.gems = sg.gems; }
+    else if (a === 'aLookReset') { D.students.find(function (s) { return s.id === b.sid; }).look = { stage: 'lv0', color: '00_plain', face: 'BASIC', prop: '' }; }
     else if (a === 'aStudentSave') {
       var v = b.student;
-      var m = /^(\d{2})(\d{2})/.exec(v.birth);
-      if (v.id) Object.assign(D.students.find(function (s) { return s.id === v.id; }), v, { month: Number(m[2]) });
-      else { D.students.push(Object.assign({ id: 'S' + (D.students.length + 1), month: Number(m[2]), seed: hashSeed(v.name), points: 0, days: 0, locked: false, last: 0 }, v, grow(0))); r.pin = '4827'; }
+      if (v.id) Object.assign(D.students.find(function (s) { return s.id === v.id; }), v, { realMbti: v.mbti, realEnn: v.enn });
+      else { D.students.push(Object.assign({ id: 'S' + (D.students.length + 1), look: { stage: 'lv0', color: '00_plain', face: 'BASIC', prop: '' }, own: { c: [], f: [], p: [], s: ['lv0'] }, gems: 0, earned: 0, spent: 0, days: 0, locked: false, last: 0, realMbti: v.mbti, realEnn: v.enn }, v)); r.pin = '4827'; }
     } else if (a === 'aStudentAct') {
       var s2 = D.students.find(function (s) { return s.id === b.sid; });
       if (b.act === 'resetPin') r.pin = '5831';

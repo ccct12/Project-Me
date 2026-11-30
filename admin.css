@@ -226,3 +226,12 @@ button.item:hover { border-color: var(--yellow); }
 .room-thumb.big { width: 100%; border-radius: 14px; }
 .theme-item .main .s { white-space: normal; }
 a.btn { text-decoration: none; }
+
+/* ───────── 캐릭터 그림 (avatar.js · 상점 꾸미기) ───────── */
+.pmc { position: relative; width: 100%; aspect-ratio: 512 / 602; line-height: 0; }
+.pmc-img { position: absolute; left: 0; top: 0; width: 100%; height: auto; opacity: 0; transition: opacity .18s; pointer-events: none; -webkit-user-drag: none; user-select: none; }
+.pmc-img.on { opacity: 1; }
+.pmc-shadow { position: absolute; left: 22%; width: 56%; bottom: -3%; height: 8%; border-radius: 50%; background: radial-gradient(closest-side, rgba(0,0,0,.24), rgba(0,0,0,0)); }
+.pmc.pose-happy .pmc-shadow { transform: scale(.8); opacity: .7; }
+.pmc-crown { position: absolute; top: -15%; width: 30%; transform: translateX(-50%); filter: drop-shadow(0 2px 3px rgba(0,0,0,.25)); animation: crownfloat 2.6s ease-in-out infinite; pointer-events: none; }
+@keyframes crownfloat { 0%, 100% { margin-top: 0; } 50% { margin-top: -2.5%; } }
