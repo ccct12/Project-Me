@@ -7,10 +7,15 @@
   <meta name="theme-color" content="#2B2620">
   <title>PROJECT ME · 입구 출석</title>
   <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
+  <link rel="manifest" href="kiosk.webmanifest">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
   <link rel="stylesheet" href="screens.css">
 </head>
-<body class="kiosk-body">
+<body class="kiosk-body" data-fit="landscape">
   <div id="login" class="pm-center" hidden></div>
 
   <div id="kiosk" class="kiosk" hidden>
@@ -28,7 +33,7 @@
 
     <p class="k-guide">내 이름을 누르고 <b>생년월일 6자리</b>(예: 990126)를 입력하세요 · 출석한 뒤 <b>💎 보석 상점</b>에서 꾸밀 수 있어요</p>
     <div class="k-grid" id="grid"></div>
-    <p class="k-foot">PROJECT ME · NOWON · Slowly but surely.</p>
+    <p class="k-foot"><span>PROJECT ME · NOWON · Slowly but surely.</span><button class="k-fs" type="button" data-fs hidden><span data-fs-t>전체 화면</span></button></p>
   </div>
 
   <!-- 인증번호 -->
@@ -91,6 +96,7 @@
     <div class="k-sheet">
       <p class="k-pin-name">입구 태블릿 설정</p>
       <div id="menu-classes" class="k-menu-list"></div>
+      <button class="k-cancel" type="button" data-fs hidden><span data-fs-t>전체 화면</span></button>
       <button class="k-cancel" id="menu-logout" type="button">이 기기 로그아웃</button>
       <button class="k-cancel" id="menu-close" type="button">닫기</button>
     </div>
@@ -98,6 +104,7 @@
 
   <div class="k-toast" id="toast" role="status"></div>
 
+  <script src="fit.js"></script>
   <script src="config.js"></script>
   <script src="img/char5616.js"></script>
   <script src="avatar.js"></script>

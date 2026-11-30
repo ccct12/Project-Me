@@ -816,6 +816,7 @@
     $('menu').hidden = false;
   }
   function toggleFull() {
+    if (window.PMFit) return PMFit.toggle();
     if (document.fullscreenElement) document.exitFullscreen();
     else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(function () { /* 무시 */ });
   }

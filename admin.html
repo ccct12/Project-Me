@@ -7,6 +7,11 @@
   <meta name="theme-color" content="#FFF9E8">
   <title>PROJECT ME · 관리자</title>
   <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
+  <link rel="manifest" href="admin.webmanifest">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
   <link rel="stylesheet" href="admin.css">
@@ -32,6 +37,7 @@
     <header class="top">
       <div class="brand">PROJECT ME <b>관리자</b></div>
       <div class="sp"></div>
+      <button class="fs-btn" type="button" data-fs hidden title="전체 화면">⛶</button>
       <button class="who" id="who" type="button" aria-label="내 계정"></button>
     </header>
 
@@ -41,6 +47,7 @@
       <button type="button" data-tab="students"><i>☺</i><span>수강생</span></button>
       <button type="button" data-tab="themes"><i>◇</i><span>주간 테마</span></button>
       <button type="button" data-tab="settings"><i>⚙</i><span>설정</span></button>
+      <button type="button" class="nav-fs" data-fs hidden><i>⛶</i><span data-fs-t>전체 화면</span></button>
       <div class="nav-foot">PROJECT ME · NOWON</div>
     </nav>
 
@@ -59,6 +66,7 @@
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <div class="loadbar" id="loadbar"></div>
 
+  <script src="fit.js"></script>
   <script src="config.js"></script>
   <script src="img/char5616.js"></script>
   <script src="avatar.js"></script>

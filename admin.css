@@ -239,3 +239,23 @@ canvas.pmc-img { aspect-ratio: 512 / 640; }
 
 .seg .chip .chip-x, .chip-x { border: 0 !important; min-height: 0 !important; min-width: 0 !important; box-shadow: none !important; font-size: 13px; background: rgba(0,0,0,.08); border-radius: 50%; width: 20px; height: 20px; line-height: 18px; padding: 0; font-weight: 900; cursor: pointer; color: inherit; }
 .seg .chip .chip-x:hover, .chip-x:hover { background: var(--danger-bg); color: var(--danger); }
+
+/* ── 화면 맞춤: 전체 화면 버튼 · 휴대폰 가로(왼쪽 세로 메뉴) ── */
+.fs-btn { width: 36px; height: 36px; border-radius: 50%; border: 1px solid var(--line); background: #fff; font-size: 16px; line-height: 1; padding: 0; }
+.nav-fs { display: none !important; }
+@media (min-width: 960px) {
+  .nav .nav-fs:not([hidden]) { display: flex !important; margin-top: auto; }
+  .nav .nav-fs + .nav-foot { margin-top: 8px; }
+}
+@media (orientation: landscape) and (max-height: 560px) and (max-width: 959px) {
+  .nav { top: 0; bottom: 0; right: auto; width: calc(76px + var(--safe-l, 0px)); flex-direction: column; justify-content: center; gap: 6px; border-top: 0; border-right: 1px solid var(--line); padding: 8px 6px 8px calc(6px + env(safe-area-inset-left, 0px)); }
+  .nav button { flex: none; padding: 9px 0; }
+  .shell { padding-left: calc(76px + env(safe-area-inset-left, 0px)); }
+  .top { padding: 8px calc(16px + env(safe-area-inset-right, 0px)) 8px 16px; }
+  .content { padding: 12px calc(16px + env(safe-area-inset-right, 0px)) calc(24px + var(--safe-b)) 16px; }
+  .toast { bottom: calc(16px + var(--safe-b)); }
+  .modal { align-items: center; padding: 10px 10px 10px calc(86px + env(safe-area-inset-left, 0px)); }
+  .modal-box { max-width: 640px; border-radius: 18px; max-height: calc(100dvh - 20px); }
+  .modal-head { padding: 10px 16px 4px; }
+  .modal-foot { bottom: calc(-18px - var(--safe-b)); }
+}
