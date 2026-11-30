@@ -1,5 +1,5 @@
 /* PROJECT ME — 입구 태블릿 출석 + 보석 상점
- * 이름 누르기 → 인증번호 4자리 → 출석 완료 (캐릭터와 한마디) → 💎 보석 상점(본인만, 10분)
+ * 이름 누르기(아이디) → 생년월일 6자리(비밀번호) → 출석 완료 (캐릭터와 한마디) → 💎 보석 상점(본인만, 10분)
  * 이미 출석한 사람도 이름을 누르고 인증번호를 넣으면 상점에 들어갈 수 있습니다.
  * 이 화면은 강사·기기 계정으로 로그인한 기기에서만 열리므로 교육장 밖에서는 출석할 수 없습니다.
  * 설정(반 바꾸기·로그아웃): 왼쪽 위 ◆를 2초 동안 누르기
@@ -14,6 +14,7 @@
 
   var S = { classId: PM.store(CLASS_KEY) || '', classes: [], roster: null, pick: null, pin: '', busy: false, doneTimer: null, last: null, shop: null };
   A.setRes(480);
+  var PIN_LEN = 6;   // 비밀번호 = 생년월일 6자리
 
   function boot() {
     buildPad();
@@ -109,7 +110,7 @@
   function openPin(s) {
     S.pick = s; S.pin = '';
     $('pin-name').textContent = s.name + (s.tag ? ' (' + s.tag + ')' : '');
-    $('pin').querySelector('.k-pin-sub').textContent = s.order ? '인증번호 4자리 · 보석 상점 들어가기' : '인증번호 4자리';
+    $('pin').querySelector('.k-pin-sub').textContent = s.order ? '생년월일 6자리 · 보석 상점 들어가기' : '생년월일 6자리 (예: 990126)';
     $('pin-err').textContent = '';
     dots();
     $('pin').hidden = false;
@@ -122,10 +123,10 @@
     if (S.busy || !S.pick) return;
     if (k === 'del') S.pin = S.pin.slice(0, -1);
     else if (k === 'clear') S.pin = '';
-    else if (S.pin.length < 4) S.pin += k;
+    else if (S.pin.length < PIN_LEN) S.pin += k;
     $('pin-err').textContent = '';
     dots();
-    if (S.pin.length === 4) submit();
+    if (S.pin.length === PIN_LEN) submit();
   }
   function submit() {
     S.busy = true;
@@ -220,7 +221,8 @@
     if (kind === 'stage') return id === 'lv0' || o.s.indexOf(id) >= 0;
     return false;
   }
-  function priceOf(st, kind, id) { return kind === 'stage' ? st.prices[id] : st.prices[kind]; }
+  function priceOf(st, kind, id) { return st.price && st.price[id] != null ? st.price[id] : kind === 'stage' ? st.prices[id] : st.prices[kind]; }
+  function onSale(st, id) { return !st.sale || st.sale[id] !== false; }
   function topStage(st) { return ['lv3', 'lv2', 'lv1'].find(function (x) { return st.own.s.indexOf(x) >= 0; }) || 'lv0'; }
 
   /** 고른 물건을 지금 모습에 입혀 본 모습 */
@@ -258,7 +260,12 @@
     var box = $('ks-items');
     box.innerHTML = '';
     box.className = 'ks-items k-' + sh.tab;
-    itemsOf(sh.tab, st).forEach(function (it) {
+    itemsOf(sh.tab, st).map(function (it) {
+      // 시트 '상점' 탭의 물건별 가격 · 판매 여부
+      it.price = priceOf(st, it.kind, it.id) || 0;
+      if (!it.lock && !owned(st, it.kind, it.id) && !onSale(st, it.id)) it.lock = '지금은 안 팔아요';
+      return it;
+    }).filter(function (it) { return !(it.lock === '지금은 안 팔아요' && sh.tab !== 'stage'); }).forEach(function (it) {
       var b = document.createElement('button');
       b.type = 'button';
       var have = owned(st, it.kind, it.id);
@@ -294,7 +301,7 @@
 
   function choose(it) {
     var sh = S.shop, st = sh.st;
-    if (it.lock) { toast(it.lock === '손 소품을 처음 사면 열려요' ? '손 소품을 하나 사면 Lv1 보석 모자로 바뀌어요!' : it.lock + ' 열어야 해요.'); return; }
+    if (it.lock) { toast(it.lock === '손 소품을 처음 사면 열려요' ? '손 소품을 하나 사면 Lv1 보석 모자로 바뀌어요!' : it.lock === '지금은 안 팔아요' ? it.lock : it.lock + ' 열어야 해요.'); return; }
     sh.sel = { kind: it.kind, id: it.id };
     sh.trial = trialOf(st, it.kind, it.id);
     if (sh.pose === 'sit' || sh.pose === 'walk') sh.pose = 'idle';

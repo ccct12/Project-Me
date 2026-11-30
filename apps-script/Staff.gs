@@ -37,6 +37,10 @@ const STAFF_HANDLERS = {
   aScheduleSave: aScheduleSave_,
   aGemGive: aGemGive_,
   aLookReset: aLookReset_,
+  aOwnSave: aOwnSave_,
+  aAttendAdd: aAttendAdd_,
+  aAttendDel: aAttendDel_,
+  aSetupSheets: aSetupSheets_,
 };
 
 // ───────────────────────────── 로그인 ─────────────────────────────
@@ -87,8 +91,11 @@ function aMe_(req, s) {
     me: me.info,
     classes: visibleClasses_(me).map(classOut_),
     themes: THEMES,
-    prices: pricesOf_(getSettings_()),
+    shop: shopItems_(),
     gemRule: { attend: setNum_(s, '출석보석', 10), first: setNum_(s, '첫출석보석', 10), early: String(s['일찍보너스'] == null ? '3,2,1' : s['일찍보너스']) },
+    talk: talkStats_(),
+    sheet: me.owner ? sheetLinks_() : null,
+    sheetReady: String(sheet_(SHEETS.STUDENT).getRange(1, 4).getValue()).trim() === '반ID',
     site: String(s['사이트주소'] || ''),
     schedule: scheduleOf_(s),
   };
@@ -176,7 +183,7 @@ function aStudentDetail_(req) {
   return { id: st.id, attendance: list, gemLog: gemLog, gems: gemsOf_(st.id).gems };
 }
 
-/** 수강생 추가·수정. 추가하면 인증번호 4자리를 만들어 한 번 돌려줍니다. */
+/** 수강생 추가·수정. 아이디 = 이름, 비밀번호 = 생년월일 6자리 */
 function aStudentSave_(req) {
   const me = staffAuth_(req);
   const v = req.student || {};
@@ -203,8 +210,8 @@ function aStudentSave_(req) {
       const st = findStudent_(me, v.id);
       const old = st.row;
       sh.getRange(st.rowNum, ST.BIRTH + 1).setNumberFormat('@');
-      sh.getRange(st.rowNum, 1, 1, 5).setValues([[st.id, name, birth, pinText_(old[ST.PIN]), status]]);
-      sh.getRange(st.rowNum, ST.CLASS + 1, 1, 3).setValues([[cls.id, mbti, enn]]);
+      sh.getRange(st.rowNum, 1, 1, 5).setValues([[st.id, name, birth, cls.id, status]]);
+      sh.getRange(st.rowNum, ST.MBTI + 1, 1, 2).setValues([[mbti, enn]]);
       forget_(SHEETS.STUDENT);
       staffLog_(me, '수강생 수정', st.id, String(old[ST.NAME]) + ' ' + String(old[ST.CLASS]) + ' ' + String(old[ST.MBTI]) + ' ' + String(old[ST.ENN]), name + ' ' + cls.id + ' ' + mbti + ' ' + enn + ' ' + status, '관리자 화면');
       return { id: st.id };
@@ -212,13 +219,16 @@ function aStudentSave_(req) {
     let max = 0;
     rows.forEach(function (r) { const n = Number(String(r[ST.ID]).replace(/\D/g, '')); if (n > max) max = n; });
     const id = 'S' + ('00' + (max + 1)).slice(-3);
-    const pin = newPin_();
     const rowNum = rows.length + 2;
-    sh.getRange(rowNum, ST.BIRTH + 1, 1, 2).setNumberFormat('@');
-    sh.getRange(rowNum, 1, 1, 13).setValues([[id, name, birth, pin, status, '', '', '', 0, '', cls.id, mbti, enn]]);
+    sh.getRange(rowNum, ST.BIRTH + 1).setNumberFormat('@');
+    sh.getRange(rowNum, 1, 1, 5).setValues([[id, name, birth, cls.id, status]]);
+    sh.getRange(rowNum, ST.GEMS + 1, 1, 2).setFormulas([studentFormulas_(rowNum)]);
+    sh.getRange(rowNum, ST.STAGE + 1, 1, 4).setValues([['스타터', '베이지', '기본', '']]);
+    sh.getRange(rowNum, ST.MBTI + 1, 1, 2).setValues([[mbti, enn]]);
+    sh.getRange(rowNum, ST.FAIL + 1).setValue(0);
     forget_(SHEETS.STUDENT);
     staffLog_(me, '수강생 추가', id, '', name + ' ' + cls.id + ' ' + mbti + ' ' + enn, '관리자 화면');
-    return { id: id, pin: pin };
+    return { id: id };
   });
 }
 
@@ -240,12 +250,6 @@ function aStudentAct_(req) {
     } else if (act === 'unlock') {
       sh.getRange(n, ST.FAIL + 1, 1, 2).setValues([[0, '']]);
       staffLog_(me, '잠금 해제', st.id, '실패 ' + (st.row[ST.FAIL] || 0) + '회', '0회', '관리자 화면');
-    } else if (act === 'resetPin') {
-      const pin = newPin_();
-      sh.getRange(n, ST.PIN + 1).setNumberFormat('@').setValue(pin);
-      sh.getRange(n, ST.FAIL + 1, 1, 2).setValues([[0, '']]);
-      staffLog_(me, '인증번호 재발급', st.id, '', '새 번호', '관리자 화면');
-      result = { pin: pin };
     } else {
       fail_('BAD_REQUEST');
     }
@@ -635,4 +639,52 @@ function staffUpsertOwner_(loginId, name, pw) {
     forget_(SHEETS.STAFF);
     return { created: false };
   });
+}
+
+// ───────────────────────────── 출석 기록 고치기 (지난 날짜 포함) ─────────────────────────────
+/** 지난 출석 넣기 (출석 보석은 기본 출석보석만, 순서는 그날 마지막) */
+function aAttendAdd_(req, s) {
+  const me = staffAuth_(req);
+  const date = dateKey_(req.date);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date || '') || date > todayKST_()) fail_('BAD_INPUT', { field: '날짜 (오늘 또는 지난 날)' });
+  return withLock_(function () {
+    const st = findStudent_(me, req.sid);
+    const rows = readRows_(sheet_(SHEETS.ATTEND), AT.N);
+    if (rows.some(function (a) { return String(a[AT.SID]).trim() === st.id && dateKey_(a[AT.DATE]) === date; })) fail_('BAD_INPUT', { field: '그날은 이미 출석 기록이 있음' });
+    const cls = String(st.row[ST.CLASS] || '').trim();
+    const order = rows.filter(function (a) { return dateKey_(a[AT.DATE]) === date && String(a[AT.CLASS] || '').trim() === cls; }).length + 1;
+    const first = rows.some(function (a) { return String(a[AT.SID]).trim() === st.id; }) ? 0 : setNum_(s, '첫출석보석', 10);
+    const points = setNum_(s, '출석보석', 10) + first;
+    sheet_(SHEETS.ATTEND).appendRow([new Date(date + 'T12:00:00+09:00'), kstDate_(date), st.id, String(st.row[ST.NAME]), cls, order, points, me.info.id + '(직접)']);
+    forget_(SHEETS.ATTEND); delete MEMO.__gems;
+    staffLog_(me, '지난 출석 추가', st.id, '', date + ' +' + points, '관리자 화면');
+    return { date: date, order: order, points: points };
+  });
+}
+
+/** 출석 기록 지우기 (그날 받은 출석 보석도 같이 빠짐) */
+function aAttendDel_(req) {
+  const me = staffAuth_(req);
+  const date = dateKey_(req.date);
+  return withLock_(function () {
+    const st = findStudent_(me, req.sid);
+    const sh = sheet_(SHEETS.ATTEND);
+    const rows = readRows_(sh, AT.N);
+    for (let i = rows.length - 1; i >= 0; i--) {
+      if (String(rows[i][AT.SID]).trim() === st.id && dateKey_(rows[i][AT.DATE]) === date) {
+        sh.deleteRow(i + 2);
+        forget_(SHEETS.ATTEND); delete MEMO.__gems;
+        staffLog_(me, '출석 기록 삭제', st.id, date + ' +' + (rows[i][AT.POINTS] || 0), '(삭제)', '관리자 화면');
+        return { date: date };
+      }
+    }
+    fail_('NOT_FOUND');
+  });
+}
+
+/** 총괄: 시트 정리·업데이트 (관리자 화면 버튼) */
+function aSetupSheets_(req) {
+  const me = staffAuth_(req);
+  if (!me.owner) fail_('FORBIDDEN');
+  return { report: setupSheets_() };
 }

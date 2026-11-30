@@ -89,7 +89,9 @@
   function poll() {
     if (!client.signedIn() || $('stage').hidden) return;
     var sent = Date.now();
-    client.call('sStage', { classId: S.classId }).then(function (d) {
+    client.call('sStage', { classId: S.classId, talkVer: S.talkVer || '' }).then(function (d) {
+      // 구글 시트 '대사' 탭이 바뀌었을 때만 대사 목록이 같이 옴
+      if ('talk' in d) { T.setRows(d.talk || window.PM_TALK_DEFAULT || [], !!d.talk); S.talkVer = d.talkVer; }
       S.fails = 0;
       $('offline').hidden = true;
       if (d.now) S.clockOff = d.now - (sent + Date.now()) / 2; // 서버 시계에 맞춤
@@ -192,7 +194,7 @@
     var p = slot(a.order - 1);
     if (S.scene === 'class') {
       if (how === 'quiet') { var seat = seatOf(m); place(m, seat.x, seat.y); sitDown(m); }
-      else { place(m, DOOR.x, DOOR.y); m.state = 'busy'; goSeat(m, 0); say(m, T.pick(['늦어서 죄송해요!', '안녕하세요!', '저 왔어요~']), 2200); }
+      else { place(m, DOOR.x, DOOR.y); m.state = 'busy'; goSeat(m, 0); say(m, T.late(), 2200); }
     } else {
       place(m, p.x, p.y);
       if (how === 'drop') {
@@ -221,7 +223,7 @@
     if (changed && !S.transitioning) {
       if (m.state !== 'seated') { pz(m, 'happy', 1800); act(m, 'hop', 800); }
       burst(m);
-      say(m, T.pick(['새로 꾸몄어! ✨', '짠! 어때?', '보석으로 샀어!', '새 모습 공개!']), 2400);
+      say(m, T.dressed(), 2400);
     }
   }
   /** 자세 바꾸기. ms가 있으면 그 시간 뒤 원래 자세로 */
@@ -294,6 +296,7 @@
   /** 말풍선 */
   function say(m, text, ms) {
     ms = ms || 2600;
+    if (!text) return Promise.resolve();   // 시트에 그 상황 대사가 없으면 조용히
     m.say.textContent = text;
     m.el.classList.add('talking');
     clearTimeout(m.sayT);
@@ -326,7 +329,7 @@
     var a = S.queue.shift();
     if (!S.mates[a.id]) addMate(a, 'drop');
     hello(a);
-    if (S.scene === 'class' && S.teacher) setTimeout(function () { pose(S.teacher, 'wave', 2400); say(S.teacher, T.welcome(a.name), 2400); }, 900);
+    if (S.scene === 'class' && S.teacher) setTimeout(function () { pose(S.teacher, 'wave', 2400); say(S.teacher, T.welcome(a), 2400); }, 900);
     setTimeout(function () { S.busy = false; runQueue(); }, S.queue.length ? 2600 : 4200);
   }
 
@@ -338,7 +341,8 @@
     if (a.order <= 3) sub += ' · ' + ['🥇 금왕관', '🥈 은왕관', '🥉 동왕관'][a.order - 1];
     if (a.today) sub += ' · 💎 +' + a.today;
     $('hello-sub').textContent = sub;
-    $('hello-line').textContent = '“' + A.line(a) + '”';
+    var hl = A.line(a);
+    $('hello-line').textContent = hl ? '“' + hl + '”' : '';
     box.hidden = false;
     box.classList.remove('show');
     void box.offsetWidth;
@@ -410,7 +414,7 @@
       if (S.scene !== 'lobby' || S.transitioning) return;
       m.dir = 1; render(m);
       emote(m, z.emo, 2000); act(m, 'hop', 700);
-      return say(m, any(z.lines), 2600);
+      return say(m, T.zone(z.name, m.a), 2600);
     }).then(function () { if (m.state === 'busy') { m.state = 'idle'; m.idleUntil = Date.now() + 2500; } });
   }
 
@@ -430,6 +434,7 @@
     var b = others[Math.floor(Math.random() * Math.min(3, others.length))];
     if (!b) return;
     var talk = T.pair(a.a, b.a, ctx());
+    if (!talk) return;
     a.state = b.state = 'busy';
     S.pairs++;
     var side = a.x < b.x ? -1 : 1;
@@ -469,6 +474,7 @@
     var team = free.slice().sort(function () { return Math.random() - 0.5; }).slice(0, n);
     var c = { x: 18 + Math.random() * 58, y: 72 + Math.random() * 16 };
     var g = T.group();
+    if (!g) return;
     S.groupOn = true;
     team.forEach(function (m) { m.state = 'busy'; });
     var leader = team[0];
@@ -497,7 +503,7 @@
     if (!pool.length) return;
     var m = any(pool);
     if (S.scene === 'class') return classAct(m);
-    say(m, S.phase === 'soon' ? T.soon() : A.line(m.a), 2600);
+    say(m, S.phase === 'soon' ? T.soon() : T.line(m.a, ctx()), 2600);
   }
 
   // ───────────────────────────── 시계 · 수업 시간 ─────────────────────────────
@@ -618,7 +624,7 @@
       });
       return wait(900);
     }).then(function () {
-      say(S.teacher, '어서 와요! 자리에 앉아요 😊', 2600);
+      say(S.teacher, T.start(), 2600);
       S.staff.forEach(function (t) { pose(t, 'wave', 2600); });
       return Promise.all(list().map(function (m, i) { return wait(i * 180).then(function () { m.el.classList.remove('hidden-in'); return goSeat(m, 0); }); }));
     }).then(function () {
@@ -638,7 +644,7 @@
     }
     S.transitioning = true;
     banner('수업 끝!', '오늘도 수고했어요 👏');
-    if (S.teacher) { say(S.teacher, '오늘도 정말 잘했어요! 👏', 2400); S.staff.forEach(function (t, i) { pose(t, i ? 'clap' : 'cheer', 2600); }); }
+    if (S.teacher) { say(S.teacher, T.end(), 2400); S.staff.forEach(function (t, i) { pose(t, i ? 'clap' : 'cheer', 2600); }); }
     S.scene = 'class'; // 나가는 동안은 교실 대사
     wait(1600).then(function () { return Promise.race([rushOut(true), wait(9000)]); }).then(function () {
       S.scene = 'lobby';
@@ -775,7 +781,7 @@
     // 전도사님들: 가끔 박수·맞장구
     if (Math.random() < 0.35 && S.staff[1]) {
       var e = S.staff[1 + Math.floor(Math.random() * 2)];
-      setTimeout(function () { pose(e, any(['clap', 'cheer', 'wave']), 2200); say(e, any(['맞아요!', '아멘!', '좋아요 👏', '잘하고 있어요!', '같이 해 봐요!']), 2000); }, 1800);
+      setTimeout(function () { pose(e, any(['clap', 'cheer', 'wave']), 2200); say(e, T.amen(), 2000); }, 1800);
     }
   }
 
@@ -784,7 +790,7 @@
     var r = Math.random();
     if (r < 0.18) {
       act(m, 'hand', 2400); say(m, T.hand(), 2200);
-      if (S.teacher) setTimeout(function () { pose(S.teacher, 'point', 2400); say(S.teacher, T.reply(m.a.name), 2400); }, 1300);
+      if (S.teacher) setTimeout(function () { pose(S.teacher, 'point', 2400); say(S.teacher, T.reply(m.a), 2400); }, 1300);
     } else if (r < 0.32) { emote(m, '💡'); say(m, '아하!', 1500); act(m, 'hop', 600); }
     else if (r < 0.48) { emote(m, '✏️', 2200); act(m, 'write', 2200); }
     else if (r < 0.62) { act(m, 'nod', 1400); act(m, 'nod2', 1400); }

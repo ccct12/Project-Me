@@ -171,7 +171,7 @@
   function start() {
     if (MOCK && !S.token) S.token = 'mock';
     api('aMe').then(function (r) {
-      S.me = r.me; S.classes = r.classes; S.themes = r.themes; S.prices = r.prices || {}; S.gemRule = r.gemRule || {}; S.schedule = r.schedule || [];
+      S.me = r.me; S.classes = r.classes; S.themes = r.themes; S.shop = r.shop || {}; S.gemRule = r.gemRule || {}; S.talk = r.talk || null; S.sheet = r.sheet || null; S.sheetReady = r.sheetReady !== false; S.schedule = r.schedule || [];
       $('login').hidden = true;
       $('shell').hidden = false;
       $('who').textContent = r.me.name + ' · ' + r.me.role;
@@ -241,7 +241,7 @@
           })));
         }
         if (k.missing.length) {
-          card.appendChild(h('div', { class: 'small muted', style: 'margin:12px 0 6px' }, '아직 안 온 사람 ' + k.missing.length + '명 — 인증번호를 잊었으면 이름을 눌러 직접 출석'));
+          card.appendChild(h('div', { class: 'small muted', style: 'margin:12px 0 6px' }, '아직 안 온 사람 ' + k.missing.length + '명 — 비밀번호(생년월일)를 잊었으면 이름을 눌러 직접 출석'));
           card.appendChild(h('div', { class: 'seg' }, k.missing.map(function (m) {
             return h('button', { type: 'button', onclick: function () {
               confirmBox('직접 출석', m.name + ' 님을 지금 출석으로 처리할까요? (도착 순서는 지금 기준)', '출석 처리', function () {
@@ -331,19 +331,15 @@
         h('p', { class: 'small', style: 'margin:6px 0 0' }, '“' + A.line(s) + '”'))),
       h('dl', { class: 'kv' },
         h('dt', null, '반'), h('dd', null, className(s.classId)),
-        h('dt', null, '생년월일'), h('dd', null, s.birth),
+        h('dt', null, '아이디 / 비밀번호'), h('dd', null, s.name + ' / ' + s.birth + ' (생년월일)'),
         h('dt', null, 'MBTI (참고)'), h('dd', null, s.realMbti || '미입력'),
         h('dt', null, '애니어그램 (참고)'), h('dd', null, s.realEnn ? s.realEnn + ' ' + (ENN_NAME[s.realEnn.charAt(0)] || '') : '미입력'),
         h('dt', null, '상태'), h('dd', null, s.status + (s.locked ? ' · 잠김' : '')),
         h('dt', null, '최근 출석'), h('dd', null, kTime(s.last))),
       h('div', { class: 'actions' },
         h('button', { class: 'btn primary', onclick: function () { studentForm(s); } }, '정보 수정'),
-        h('button', { class: 'btn', onclick: function () {
-          confirmBox('인증번호 재발급', s.name + ' 님의 인증번호를 새로 만들어요. 지금 번호는 더 이상 안 돼요.', '재발급', function () {
-            return api('aStudentAct', { sid: s.id, act: 'resetPin' }).then(function (r) { showPin(s.name, r.pin); return 'keep'; });
-          });
-        } }, '인증번호 재발급'),
         h('button', { class: 'btn', onclick: function () { gemForm(s); } }, '💎 보석 지급·차감'),
+        h('button', { class: 'btn', onclick: function () { ownForm(s); } }, '🎒 물건·모습 관리'),
         h('button', { class: 'btn', onclick: function () {
           confirmBox('모습 초기화', s.name + ' 님의 지금 모습을 개강 스타터로 되돌려요. 산 물건과 보석은 그대로이고, 학생이 상점에서 다시 입을 수 있어요.', '초기화', function () {
             return api('aLookReset', { sid: s.id }).then(function () { toast('스타터로 되돌렸어요'); invalidate('students', 'dash'); refresh(); });
@@ -356,7 +352,8 @@
               return api('aStudentAct', { sid: s.id, act: 'suspend' }).then(function () { toast('중지했어요'); invalidate('students', 'dash'); refresh(); });
             });
           } }, '이용 중지')),
-      h('div', { class: 'h2' }, '출석 기록 (💎 받은 보석)'),
+      h('div', { class: 'toolbar', style: 'margin-top:18px' }, h('div', { class: 'h2', style: 'margin:0;flex:1' }, '출석 기록 (💎 받은 보석)'),
+        h('button', { class: 'btn sm', onclick: function () { attendAddForm(s); } }, '+ 지난 출석 넣기')),
       listBox,
       h('div', { class: 'h2' }, '보석 사용·지급 기록'),
       gemBox));
@@ -369,7 +366,12 @@
       })) : h('div', { class: 'small muted' }, '아직 없어요. (상점에서 사면 여기에 남아요)'));
       if (!r.attendance.length) { listBox.appendChild(h('div', { class: 'small muted' }, '아직 출석 기록이 없어요.')); return; }
       listBox.appendChild(h('div', { class: 'seg' }, r.attendance.map(function (x) {
-        return h('span', { class: 'chip' + (x.order <= 3 ? ' warn' : ' gray'), style: 'height:30px' }, kDate(x.date) + ' · ' + x.order + '번째 💎+' + x.points);
+        return h('span', { class: 'chip' + (x.order <= 3 ? ' warn' : ' gray'), style: 'height:30px;gap:6px' }, kDate(x.date) + ' · ' + x.order + '번째 💎+' + x.points,
+          h('button', { class: 'chip-x', title: '이 출석 지우기', onclick: function () {
+            confirmBox('출석 기록 지우기', s.name + ' 님의 ' + kDate(x.date) + ' 출석을 지워요. 그날 받은 보석 ' + x.points + '개도 같이 빠져요.', '지우기', function () {
+              return api('aAttendDel', { sid: s.id, date: x.date }).then(function () { toast('지웠어요'); invalidate('students', 'dash'); refresh(); });
+            });
+          } }, '×'));
       })));
     }).catch(function (e) { clear(listBox); listBox.appendChild(h('div', { class: 'small muted' }, errText(e))); });
   }
@@ -395,8 +397,75 @@
       h('label', { class: 'field' }, h('span', null, '사유'), why), errBox), h('div', { class: 'modal-foot' }, ok)]);
   }
 
-  function showPin(name, pin) {
-    openModal('인증번호', h('div', null, h('p', null, name + ' 님께 알려 주세요. 입구 태블릿에서 이름을 누르고 이 번호를 넣으면 출석돼요.'), h('div', { class: 'big-code' }, pin), h('p', { class: 'small muted' }, '시트 "수강생" 탭에서도 볼 수 있어요.'), h('div', { class: 'modal-foot' }, h('button', { class: 'btn primary', onclick: function () { closeModal(); refresh(); } }, '확인'))));
+  /** 지난 날짜 출석 넣기 (출석 보석은 기본만) */
+  function attendAddForm(s) {
+    var d = h('input', { type: 'date', value: todayKey(), max: todayKey() });
+    var errBox = h('p', { class: 'err' });
+    var ok = h('button', { class: 'btn primary', type: 'button', onclick: function () {
+      ok.disabled = true; errBox.textContent = '';
+      api('aAttendAdd', { sid: s.id, date: d.value }).then(function (r) {
+        toast(kDate(r.date) + ' 출석 넣음 · 💎+' + r.points); invalidate('students', 'dash'); closeModal(); refresh();
+      }).catch(function (e) { errBox.textContent = errText(e); ok.disabled = false; });
+    } }, '넣기');
+    openModal('지난 출석 넣기 · ' + s.name, [h('div', null,
+      h('p', { class: 'small muted' }, '입구에서 깜빡하고 못 찍은 날을 넣어요. 출석 보석(일찍 온 보너스 없이)이 같이 들어가요. 시트 "출석" 탭에 기록돼요.'),
+      h('label', { class: 'field' }, h('span', null, '날짜'), d), errBox), h('div', { class: 'modal-foot' }, ok)]);
+  }
+
+  /** 가진 물건·입은 모습 고치기 (보석은 그대로) */
+  function ownForm(s) {
+    var C5 = A.C5;
+    var own = JSON.parse(JSON.stringify(s.own || { c: [], f: [], p: [], s: [] }));
+    own.s = own.s.filter(function (x) { return x !== 'lv0'; });
+    var look = Object.assign({}, A.lookOf(s));
+    var preview = h('div', { class: 'ava-svg', style: 'width:130px;margin:0 auto' });
+    var GROUPS = [
+      { k: 'c', kind: 'color', t: '모자 색', ids: Object.keys(C5.colors).filter(function (x) { return x !== '00_plain'; }), name: A.colorName },
+      { k: 'f', kind: 'face', t: '표정', ids: C5.faces.filter(function (x) { return x !== 'BASIC'; }), name: function (x) { return x; } },
+      { k: 'p', kind: 'prop', t: '손 소품', ids: Object.keys(C5.props), name: A.propName },
+      { k: 's', kind: 'stage', t: '단계', ids: ['lv1', 'lv2', 'lv3'], name: A.stageName }
+    ];
+    var box = h('div');
+    function fix() {
+      if (own.s.indexOf('lv3') >= 0 && own.s.indexOf('lv2') < 0) own.s.push('lv2');
+      if (own.s.indexOf('lv2') >= 0 && own.s.indexOf('lv1') < 0) own.s.push('lv1');
+      if (own.p.length && own.s.indexOf('lv1') < 0) own.s.push('lv1');
+      if (look.color !== '00_plain' && own.c.indexOf(look.color) < 0) look.color = '00_plain';
+      if (look.face !== 'BASIC' && own.f.indexOf(look.face) < 0) look.face = 'BASIC';
+      if (look.prop && own.p.indexOf(look.prop) < 0) look.prop = own.p[0] || '';
+      if (look.stage !== 'lv0' && own.s.indexOf(look.stage) < 0) look.stage = 'lv0';
+      if (look.stage === 'lv0') look.prop = '';
+    }
+    function draw() {
+      fix();
+      preview.innerHTML = A.svg({ look: look }, { res: 260 });
+      clear(box);
+      GROUPS.forEach(function (g) {
+        box.appendChild(h('div', { class: 'small', style: 'font-weight:800;margin:12px 0 6px' }, g.t + ' (' + own[g.k].length + '/' + g.ids.length + ')'));
+        box.appendChild(h('div', { class: 'seg' }, g.ids.map(function (id) {
+          var on = own[g.k].indexOf(id) >= 0;
+          var wear = look[g.kind] === id;
+          return h('button', { type: 'button', class: 'chip' + (wear ? ' warn' : on ? ' ok' : ' gray'), style: 'height:32px;cursor:pointer', title: on ? '한 번 더 누르면 입기 / 입은 것을 누르면 빼기' : '누르면 가진 것으로',
+            onclick: function () {
+              if (!on) own[g.k].push(id);
+              else if (!wear) look[g.kind] = id;
+              else { own[g.k] = own[g.k].filter(function (x) { return x !== id; }); }
+              draw();
+            } }, (wear ? '👕 ' : on ? '✓ ' : '') + g.name(id));
+        })));
+      });
+    }
+    var errBox = h('p', { class: 'err' });
+    var ok = h('button', { class: 'btn primary', type: 'button', onclick: function () {
+      ok.disabled = true;
+      api('aOwnSave', { sid: s.id, own: own, look: look }).then(function () { toast('저장했어요 (모니터에 곧 반영)'); invalidate('students'); closeModal(); refresh(); })
+        .catch(function (e) { errBox.textContent = errText(e); ok.disabled = false; });
+    } }, '저장');
+    draw();
+    openModal('🎒 물건·모습 관리 · ' + s.name, [h('div', null,
+      preview,
+      h('p', { class: 'small muted', style: 'text-align:center' }, '회색 = 없음 → 누르면 가진 것(✓) → 한 번 더 누르면 입기(👕) → 입은 것을 누르면 뺏기. 보석은 안 움직여요.'),
+      box, errBox), h('div', { class: 'modal-foot' }, ok)]);
   }
 
   /** 수강생 추가·수정 (캐릭터 모습은 학생이 입구 태블릿 상점에서 꾸밈) */
@@ -437,21 +506,21 @@
       save.disabled = true;
       api('aStudentSave', { student: v }).then(function (r) {
         invalidate('students', 'dash');
-        if (r.pin) showPin(v.name, r.pin); else { toast('저장했어요'); closeModal(); refresh(); }
+        toast(isNew ? v.name + ' 님 추가 · 아이디 ' + v.name + ' / 비밀번호 ' + v.birth : '저장했어요'); closeModal(); refresh();
       }).catch(function (e) { errBox.textContent = errText(e); save.disabled = false; });
     } }, isNew ? '추가하기' : '저장');
     openModal(isNew ? '수강생 추가' : s.name + ' 수정', [h('div', null,
       preview, desc,
       h('div', { class: 'grid2' },
         h('label', { class: 'field' }, h('span', null, '이름'), h('input', { value: v.name, maxlength: 10, oninput: function (e) { v.name = e.target.value.replace(/\s/g, ''); paint(); } })),
-        h('label', { class: 'field' }, h('span', null, '생년월일 6자리'), h('input', { value: v.birth, inputmode: 'numeric', maxlength: 6, placeholder: '990126', oninput: function (e) { e.target.value = e.target.value.replace(/\D/g, '').slice(0, 6); v.birth = e.target.value; paint(); } }))),
+        h('label', { class: 'field' }, h('span', null, '생년월일 6자리 (비밀번호)'), h('input', { value: v.birth, inputmode: 'numeric', maxlength: 6, placeholder: '990126', oninput: function (e) { e.target.value = e.target.value.replace(/\D/g, '').slice(0, 6); v.birth = e.target.value; paint(); } }))),
       h('label', { class: 'field' }, h('span', null, '반'), h('select', { onchange: function (e) { v.classId = e.target.value; } }, S.classes.map(function (k) { return h('option', { value: k.id, selected: k.id === v.classId }, k.name + ' (' + k.daysText + ')'); }))),
       h('p', { class: 'small muted', style: 'margin:14px 0 4px' }, 'MBTI·애니어그램은 상담·참고용 기록이에요. 캐릭터 모습과는 관계없어요.'),
       h('div', { class: 'field' }, h('span', null, 'MBTI (참고)'), mbBox, h('button', { type: 'button', class: 'btn sm', style: 'margin-top:6px', onclick: function () { mb = '____'.split(''); v.mbti = ''; Array.prototype.forEach.call(mbBox.querySelectorAll('button'), function (b) { b.classList.remove('on'); }); paint(); } }, 'MBTI 지우기')),
       h('div', { class: 'field' }, h('span', null, '애니어그램 (참고)'), segOf([['', '모름']].concat([1, 2, 3, 4, 5, 6, 7, 8, 9].map(function (n) { return [String(n), n + ' ' + ENN_NAME[n]]; })), ennMain, function (x) { ennMain = x; ennWing = ''; drawWing(); syncEnn(); })),
       wingBox,
       !isNew ? h('div', { class: 'field' }, h('span', null, '상태'), segOf([['활성', '활성'], ['중지', '중지']], v.status, function (x) { v.status = x; })) : null,
-      isNew ? h('p', { class: 'small muted' }, '추가하면 인증번호 4자리가 자동으로 만들어져요.') : null,
+      h('p', { class: 'small muted' }, '입구 태블릿 아이디 = 이름, 비밀번호 = 생년월일 6자리'),
       errBox), h('div', { class: 'modal-foot' }, save)]);
     drawWing();
     paint();
@@ -581,13 +650,44 @@
       })));
     }, classBox);
 
-    var P = S.prices || {}, G = S.gemRule || {};
+    var G = S.gemRule || {}, SH = S.shop || {}, L = S.sheet || {};
+    function pr(kind) {
+      var list = Object.keys(SH).filter(function (k) { return SH[k].kind === kind; });
+      var ps = list.map(function (k) { return SH[k].price; }).filter(function (x, i, a) { return a.indexOf(x) === i; });
+      var off = list.filter(function (k) { return !SH[k].sale; }).length;
+      return (ps.length === 1 ? ps[0] : ps.length ? Math.min.apply(null, ps) + '~' + Math.max.apply(null, ps) : '-') + (off ? ' (' + off + '개 판매 중지)' : '');
+    }
+    function sheetLink(name, label) { return L[name] ? h('a', { class: 'btn sm', href: L[name], target: '_blank', rel: 'noopener' }, label || ('시트 ' + name + ' 탭')) : null; }
+    c.appendChild(h('div', { class: 'h2' }, '구글 시트 (모든 데이터의 원본)'));
+    c.appendChild(h('div', { class: 'card small' },
+      !S.sheetReady && owner ? h('div', { style: 'margin-bottom:10px' },
+        h('p', { style: 'margin:0 0 8px;font-weight:700;color:var(--danger)' }, '시트가 아직 옛 형식이에요. 한 번 정리하면 수강생·상점·대사 탭이 읽기 쉽게 바뀌어요. (옛 수강생 탭은 백업으로 남음)'),
+        h('button', { class: 'btn primary', onclick: function (e) {
+          var b = e.currentTarget;
+          confirmBox('시트 정리·업데이트', '수강생 탭을 새 형식으로 옮기고(옛 탭은 백업), 상점·대사·사용법 탭을 만들고, 설정 탭의 가격 줄을 상점 탭으로 옮겨요. 데이터는 지우지 않아요.', '정리하기', function () {
+            b.disabled = true;
+            return api('aSetupSheets', {}).then(function (r) { openModal('시트 정리 완료', h('pre', { class: 'small', style: 'white-space:pre-wrap' }, r.report.join('\n'))); invalidate('students'); return 'keep'; });
+          });
+        } }, '시트 정리·업데이트')) : null,
+      h('div', { class: 'seg', style: 'gap:6px' }, [sheetLink('사용법', '📘 사용법'), sheetLink('수강생', '👤 수강생'), sheetLink('출석', '✅ 출석'), sheetLink('보석기록', '💎 보석기록'), sheetLink('상점', '🛍 상점'), sheetLink('대사', '💬 대사'), sheetLink('설정', '⚙️ 설정')]),
+      h('p', { class: 'muted', style: 'margin:8px 0 0' }, '관리자 화면에서 바꾼 것은 시트에 바로 기록되고, 시트에서 고친 것은 1분 안에 화면에 반영돼요.' + (L.url ? '' : ' (시트 바로가기는 총괄 계정에서만 보여요)'))));
+
     c.appendChild(h('div', { class: 'h2' }, '보석 · 상점'));
     c.appendChild(h('div', { class: 'card small' },
       h('div', { class: 'seg', style: 'margin-bottom:8px' }, [
         chip('출석 💎' + (G.attend != null ? G.attend : 10), 'ok'), chip('1·2·3등 +' + String(G.early || '3,2,1').replace(/,/g, '·'), 'ok'), chip('첫 출석 +' + (G.first != null ? G.first : 10), 'ok'),
-        chip('모자 색 ' + P.color, 'gray'), chip('표정 ' + P.face, 'gray'), chip('손 소품 ' + P.prop + ' (첫 소품 = Lv1)', 'gray'), chip('Lv2 ' + P.lv2, 'gray'), chip('Lv3 ' + P.lv3, 'gray')]),
-      h('p', { class: 'muted', style: 'margin:0' }, '모두 개강 스타터로 시작해 출석 보석으로 입구 태블릿 상점에서 꾸며요. 숫자는 시트 "설정" 탭(출석보석 · 일찍보너스 · 첫출석보석 · 가격_컬러 · 가격_표정 · 가격_소품 · 가격_Lv2 · 가격_Lv3)에서 바꿔요. 미션 보석은 수강생 → 💎 보석 지급.')));
+        chip('모자 색 ' + pr('color'), 'gray'), chip('표정 ' + pr('face'), 'gray'), chip('손 소품 ' + pr('prop') + ' (첫 소품 = Lv1)', 'gray'),
+        chip('Lv2 ' + ((SH.lv2 || {}).price != null ? SH.lv2.price : '-'), 'gray'), chip('Lv3 ' + ((SH.lv3 || {}).price != null ? SH.lv3.price : '-'), 'gray')]),
+      h('p', { class: 'muted', style: 'margin:0' }, '출석 보석 숫자는 시트 "설정" 탭, 물건별 가격·판매는 시트 "상점" 탭에서 바꿔요. 미션 보석은 수강생 → 💎 보석 지급.')));
+
+    var T = S.talk;
+    c.appendChild(h('div', { class: 'h2' }, '대사 (수강생 · 강사님 · 전도사님)'));
+    c.appendChild(h('div', { class: 'card small' },
+      T && T.usingSheet ? h('div', { class: 'seg', style: 'margin-bottom:8px' }, Object.keys(T.by).map(function (k) { return chip(k + ' ' + T.by[k], 'gray'); })) : null,
+      h('p', { class: 'muted', style: 'margin:0 0 8px' }, T && T.usingSheet
+        ? '켜진 대사 ' + T.total + '줄. 시트 "대사" 탭에서 켜기 체크·추가·삭제하면 1분 안에 모니터에 반영돼요.'
+        : '아직 시트 "대사" 탭이 없어서 기본 대사를 쓰는 중이에요. 위 "시트 정리·업데이트"를 하면 대사 탭이 생겨요.'),
+      sheetLink('대사', '💬 대사 탭 열기')));
 
     if (owner) {
       var staffBox = h('div');
@@ -789,13 +889,21 @@
     };
     return M;
   }
+  function mockShop() {
+    var o = {};
+    Object.keys(A.C5.colors).forEach(function (k) { if (k !== '00_plain') o[k] = { kind: 'color', price: 10, sale: true }; });
+    A.C5.faces.forEach(function (k) { if (k !== 'BASIC') o[k] = { kind: 'face', price: 10, sale: true }; });
+    Object.keys(A.C5.props).forEach(function (k) { o[k] = { kind: 'prop', price: 20, sale: true }; });
+    o.lv1 = { kind: 'stage', price: 0, sale: true }; o.lv2 = { kind: 'stage', price: 60, sale: true }; o.lv3 = { kind: 'stage', price: 120, sale: true };
+    return o;
+  }
   function mockApi(b) {
     var D = mockDb();
     var r = { ok: true };
     var a = b.action;
     var t = todayKey();
     if (a === 'aLogin') { r.token = 'mock'; r.me = D.me; }
-    else if (a === 'aMe') Object.assign(r, { me: D.me, classes: D.classes, themes: ['보석 공방', '원석 광산', '연마실', '빛의 전시실'], prices: D.prices, gemRule: D.gemRule, schedule: D.schedule });
+    else if (a === 'aMe') Object.assign(r, { me: D.me, classes: D.classes, themes: ['보석 공방', '원석 광산', '연마실', '빛의 전시실'], shop: mockShop(), gemRule: D.gemRule, schedule: D.schedule, talk: { total: 306, usingSheet: true, by: { '수강생 · 혼잣말': 163, '수강생 · 두명대화': 53, '강사님 · 강의': 15 } }, sheet: { url: '#', '수강생': '#', '대사': '#', '상점': '#', '출석': '#', '보석기록': '#', '사용법': '#', '설정': '#' }, sheetReady: true });
     else if (a === 'aScheduleSave') {
       var sp = function (x) { return x.split('~'); };
       D.schedule = [{ slot: '아침', name: '아침 수업', start: sp(b.schedule.morning)[0], end: sp(b.schedule.morning)[1] }, { slot: '저녁', name: '저녁 수업', start: sp(b.schedule.evening)[0], end: sp(b.schedule.evening)[1] }];
@@ -812,14 +920,17 @@
     } else if (a === 'aStudents') r.students = D.students;
     else if (a === 'aStudentDetail') { r.attendance = [{ date: t, order: 2, points: 12 }, { date: t, order: 5, points: 10 }]; r.gemLog = [{ time: Date.now() - 3600e3, delta: -10, why: '상점: 모자 색 01_garnet', by: 'kiosk1' }, { time: Date.now() - 86400e3, delta: 5, why: '미션 완료', by: 'nowon' }]; }
     else if (a === 'aGemGive') { var sg = D.students.find(function (s) { return s.id === b.sid; }); sg.gems += b.amount; r.gems = sg.gems; }
+    else if (a === 'aOwnSave') { var so = D.students.find(function (s) { return s.id === b.sid; }); so.own = b.own; so.look = b.look; }
+    else if (a === 'aAttendAdd') { r.date = b.date; r.points = 10; }
+    else if (a === 'aAttendDel') { r.date = b.date; }
+    else if (a === 'aSetupSheets') { r.report = ['· 미리보기라 실제로는 바꾸지 않아요']; }
     else if (a === 'aLookReset') { D.students.find(function (s) { return s.id === b.sid; }).look = { stage: 'lv0', color: '00_plain', face: 'BASIC', prop: '' }; }
     else if (a === 'aStudentSave') {
       var v = b.student;
       if (v.id) Object.assign(D.students.find(function (s) { return s.id === v.id; }), v, { realMbti: v.mbti, realEnn: v.enn });
-      else { D.students.push(Object.assign({ id: 'S' + (D.students.length + 1), look: { stage: 'lv0', color: '00_plain', face: 'BASIC', prop: '' }, own: { c: [], f: [], p: [], s: ['lv0'] }, gems: 0, earned: 0, spent: 0, days: 0, locked: false, last: 0, realMbti: v.mbti, realEnn: v.enn }, v)); r.pin = '4827'; }
+      else { D.students.push(Object.assign({ id: 'S' + (D.students.length + 1), look: { stage: 'lv0', color: '00_plain', face: 'BASIC', prop: '' }, own: { c: [], f: [], p: [], s: ['lv0'] }, gems: 0, earned: 0, spent: 0, days: 0, locked: false, last: 0, realMbti: v.mbti, realEnn: v.enn }, v)); }
     } else if (a === 'aStudentAct') {
       var s2 = D.students.find(function (s) { return s.id === b.sid; });
-      if (b.act === 'resetPin') r.pin = '5831';
       if (b.act === 'unlock') s2.locked = false;
       if (b.act === 'suspend') s2.status = '중지';
       if (b.act === 'activate') s2.status = '활성';

@@ -10,7 +10,7 @@ function onOpen() {
     .addItem('총괄 관리자 계정 만들기 / 비밀번호 초기화', 'adminCreateOwner')
     .addSeparator()
     .addItem('잠금 해제 (선택한 수강생)', 'adminUnlock')
-    .addItem('인증번호 만들기 (빈 칸만)', 'adminMakePins')
+    .addItem('시트 정리·업데이트 (제목·드롭다운·수식)', 'setupSheets')
     .addSeparator()
     .addItem('자동 실행 설치 (처음 한 번)', 'adminInstallTriggers')
     .addToUi();
@@ -61,24 +61,6 @@ function adminUnlock() {
     logChange_('잠금 해제', r.values[ST.ID], '실패 ' + (r.values[ST.FAIL] || 0) + '회', '0회', '시트 메뉴');
   });
   SpreadsheetApp.getUi().alert('완료: ' + rows.length + '명의 잠금을 풀었습니다.');
-}
-
-function adminMakePins() {
-  const ui = SpreadsheetApp.getUi();
-  const sh = sheet_(SHEETS.STUDENT);
-  const data = readRows_(sh, ST.N);
-  const targets = [];
-  data.forEach(function (r, i) {
-    if (String(r[ST.ID]).trim() && !pinText_(r[ST.PIN])) targets.push({ rowNum: i + 2, id: String(r[ST.ID]).trim() });
-  });
-  if (!targets.length) { ui.alert('인증번호가 비어 있는 수강생이 없습니다.'); return; }
-  const ok = ui.alert('인증번호 만들기', targets.length + '명에게 4자리 인증번호를 넣을까요? 이미 있는 번호는 바꾸지 않습니다.', ui.ButtonSet.YES_NO);
-  if (ok !== ui.Button.YES) return;
-  targets.forEach(function (t) {
-    sh.getRange(t.rowNum, ST.PIN + 1).setNumberFormat('@').setValue(newPin_());
-    logChange_('인증번호 생성', t.id, '(빈칸)', '생성됨', '시트 메뉴');
-  });
-  ui.alert('완료: ' + targets.length + '명의 인증번호를 만들었습니다.');
 }
 
 function adminInstallTriggers() {

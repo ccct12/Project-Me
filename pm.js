@@ -6,7 +6,7 @@
   var MOCK = /[?&]mock\b/.test(location.search);
 
   var MSG = {
-    AUTH_FAIL: '인증번호가 맞지 않아요.',
+    AUTH_FAIL: '생년월일(비밀번호)이 맞지 않아요.',
     LOCKED: '여러 번 틀려서 잠겼어요. {m}분 뒤에 다시 하거나 선생님께 말해 주세요.',
     INACTIVE: '지금은 출석할 수 없는 상태예요. 선생님께 말해 주세요.',
     INVALID_TOKEN: '기기 로그인이 끝났어요. 다시 로그인해 주세요.',
@@ -19,11 +19,12 @@
     CONFIG: 'config.js의 API_URL을 먼저 설정해 주세요.',
     SERVER: '서버 오류가 났어요. 잠시 후 다시 해 주세요.',
     BAD_REQUEST: '서버 버전이 맞지 않아요. Apps Script를 새 버전으로 배포했는지 확인하세요.',
-    SHOP_CLOSED: '상점 시간이 끝났어요. 이름을 눌러 인증번호를 다시 넣어 주세요.',
+    SHOP_CLOSED: '상점 시간이 끝났어요. 이름을 눌러 생년월일을 다시 넣어 주세요.',
     SHOP_GEMS: '보석이 {n}개 모자라요. 출석하면 보석이 모여요!',
     SHOP_OWNED: '이미 가지고 있어요.',
     SHOP_NEED: '먼저 아래 단계를 열어야 해요.',
-    SHOP_NOT_OWNED: '아직 사지 않은 물건이에요.'
+    SHOP_NOT_OWNED: '아직 사지 않은 물건이에요.',
+    SHOP_OFF: '지금은 안 파는 물건이에요.'
   };
   function errText(e) {
     var m = MSG[e.code] || MSG.SERVER;
@@ -109,7 +110,7 @@
   function todayKey() { return new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10); }
 
   // ───────────────────────────── 미리보기 (가짜 서버) ─────────────────────────────
-  // ?mock 으로 열면 입구 화면과 모니터 화면이 같은 브라우저 안에서 서로 연결됩니다. (인증번호 1234)
+  // ?mock 으로 열면 입구 화면과 모니터 화면이 같은 브라우저 안에서 서로 연결됩니다. (미리보기 비밀번호: 123456)
   var NAMES = ['김하나', '이서준', '박지우', '최민서', '정하윤', '강도윤', '조서연', '윤지호', '장예준', '임수아', '한유진', '오시우', '서은우', '신지아', '권하준', '황채원', '송민재', '유나린', '홍다온', '배시온', '문가온', '남이안', '안예린', '고하람', '양서진', '류지안', '전하율', '노시현', '하은호', '구태오', '석다인', '변지율'];
   var COLORS = ['00_rough', '01_garnet', '02_amethyst', '03_aquamarine', '04_diamond', '05_emerald', '06_pearl', '07_ruby', '08_peridot', '09_sapphire', '10_opal', '11_topaz', '12_turquoise'];
   var FACES = ['ENFJ', 'ENFP', 'ENTJ', 'ENTP', 'ESFJ', 'ESFP', 'ESTJ', 'ESTP', 'INFJ', 'INFP', 'INTJ', 'INTP', 'ISFJ', 'ISFP', 'ISTJ', 'ISTP'];
@@ -185,7 +186,7 @@
         db.arrivals.forEach(function (a) { done[a.id] = a.order; });
         Object.assign(r, { date: db.date, cls: cls, theme: theme, students: db.students.map(function (s) { return { id: s.id, name: s.name, tag: '', order: done[s.id] || 0, locked: false }; }).sort(function (a, c) { return a.name.localeCompare(c.name, 'ko'); }) });
       } else if (b.action === 'kCheckin') {
-        if (b.pin !== '1234') return delay(Promise.reject(err('AUTH_FAIL', { left: 3 })));
+        if (b.pin !== '123456') return delay(Promise.reject(err('AUTH_FAIL', { left: 3 })));
         var st = byId(b.sid);
         var had = db.arrivals.find(function (a) { return a.id === b.sid; });
         if (had) Object.assign(r, { already: true, order: had.order, points: had.today, avatar: mockAv(st) });

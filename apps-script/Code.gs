@@ -6,7 +6,7 @@
  *   - body: {"action": "...", "token": "...", ...}
  *
  * 구조 (휴대폰 앱 없음)
- *   · 입구 태블릿(kiosk.html): 이름 누르기 + 인증번호 4자리 → 출석
+ *   · 입구 태블릿(kiosk.html): 이름 누르기(아이디) + 생년월일 6자리(비밀번호) → 출석 → 보석 상점
  *   · 교육장 모니터(stage.html): 출석한 사람의 캐릭터가 방에 하나씩 등장
  *   · 관리자 화면(admin.html): 수강생·반·주간 테마·강사 관리
  * 세 화면 모두 강사 계정(또는 '기기' 계정)으로 로그인한 기기에서만 동작합니다.
@@ -28,19 +28,24 @@ const SHEETS = {
   GROWTH: '성장단계',
   THEME: '주간테마',
   GEM: '보석기록',
+  SHOP: '상점',
+  TALK: '대사',
+  GUIDE: '사용법',
 };
 
-// 수강생: 개인ID | 이름 | 생년월일 | 인증번호 | 상태 | (미사용) | (미사용) | 최근출석 | 실패횟수 | 잠금해제시각 | 반ID | MBTI | 애니어그램 | 꾸미기 | 보유
-//   꾸미기 = 지금 입은 모습 {"stage":"lv0","color":"00_plain","face":"BASIC","prop":""}
-//   보유   = 산 물건 {"c":[색],"f":[표정],"p":[소품],"s":[단계]}  (MBTI·애니어그램은 참고 정보, 캐릭터와 무관)
-const ST = { ID: 0, NAME: 1, BIRTH: 2, PIN: 3, STATUS: 4, LAST: 7, FAIL: 8, LOCK: 9, CLASS: 10, MBTI: 11, ENN: 12, LOOK: 13, OWN: 14, N: 15 };
-const ST_HEADERS = ['개인ID', '이름', '생년월일', '인증번호', '상태', '(미사용)', '(미사용)', '최근출석', '실패횟수', '잠금해제', '반ID', 'MBTI', '애니어그램', '꾸미기', '보유'];
+// 수강생 (사람이 읽고 고칠 수 있게 한글 이름으로 저장)
+//   A 개인ID | B 이름(=아이디) | C 생년월일(=비밀번호 6자리) | D 반ID | E 상태 | F 보유 보석(수식) | G 출석 일수(수식) | H 최근 출석
+//   I 단계 | J 모자 색 | K 표정 | L 손 소품                     ← 지금 입은 모습
+//   M 가진 모자 색 | N 가진 표정 | O 가진 손 소품 | P 가진 단계   ← 산 물건 (쉼표로 구분)
+//   Q MBTI(참고) | R 애니어그램(참고) | S 메모 | T (옛)인증번호 | U 실패 횟수 | V 잠금 해제 시각
+const ST = { ID: 0, NAME: 1, BIRTH: 2, CLASS: 3, STATUS: 4, GEMS: 5, DAYS: 6, LAST: 7, STAGE: 8, COLOR: 9, FACE: 10, PROP: 11, OWN_C: 12, OWN_F: 13, OWN_P: 14, OWN_S: 15, MBTI: 16, ENN: 17, MEMO: 18, PIN: 19, FAIL: 20, LOCK: 21, N: 22 };
+const ST_HEADERS = ['개인ID', '이름 (아이디)', '생년월일 (비밀번호)', '반ID', '상태', '보유 보석', '출석 일수', '최근 출석', '단계', '모자 색', '표정', '손 소품', '가진 모자 색', '가진 표정', '가진 손 소품', '가진 단계', 'MBTI (참고)', '애니어그램 (참고)', '메모', '(옛) 인증번호', '실패 횟수', '잠금 해제 시각'];
 // 반: 반ID | 반이름 | 가입코드(미사용) | 시작일 | 종료일 | 수업요일 | 정원 | 가입허용(미사용) | 승인필요(미사용) | 메모 | 수업시간(아침/저녁/둘 다)
 const CL = { ID: 0, NAME: 1, CODE: 2, START: 3, END: 4, DAYS: 5, CAP: 6, OPEN: 7, APPROVE: 8, MEMO: 9, SLOT: 10, N: 11 };
 const SLOTS = ['아침', '저녁', '둘 다'];
 // 수업 시간은 '설정' 탭의 '아침수업' · '저녁수업' 줄 (예: 10:00~12:00)
 const DEFAULT_SCHEDULE = { '아침수업': '10:00~12:00', '저녁수업': '19:30~21:30' };
-// 출석: 일시 | 날짜 | 개인ID | 이름 | 반ID | 순서 | 보석(그날 받은 출석 보석) | 기기
+// 출석: 일시 | 날짜 | 개인ID | 이름 | 반ID | 순서 | 보석(그날 받은 출석 보석) | 기록한 기기·강사
 const AT = { TIME: 0, DATE: 1, SID: 2, NAME: 3, CLASS: 4, ORDER: 5, POINTS: 6, BY: 7, N: 8 };
 // 보석기록 (출석 보석 말고 나머지): 일시 | 날짜 | 개인ID | 이름 | 변동(+/-) | 사유 | 기록자
 const GL = { TIME: 0, DATE: 1, SID: 2, NAME: 3, DELTA: 4, WHY: 5, BY: 6, N: 7 };
@@ -118,19 +123,19 @@ function kRoster_(req) {
   };
 }
 
-/** 출석: 이름(개인ID) + 인증번호 4자리. 하루 한 번. */
+/** 출석: 이름(아이디) + 생년월일 6자리(비밀번호). 하루 한 번. */
 function kCheckin_(req, s) {
   const me = staffAuth_(req, true);
   const sid = String(req.sid || '').trim();
   const pin = String(req.pin || '').trim();
-  if (!/^\d{4}$/.test(pin)) fail_('AUTH_FAIL');
+  if (!/^\d{6}$/.test(pin)) fail_('AUTH_FAIL');
   return withLock_(function () {
     const st = findStudent_(me, sid);
     const r = st.row;
     const now = new Date();
     if (String(r[ST.STATUS]).trim() !== '활성') fail_('INACTIVE');
     if (r[ST.LOCK] instanceof Date && r[ST.LOCK] > now) fail_('LOCKED', { minutes: Math.ceil((r[ST.LOCK] - now) / 60000) });
-    if (pinText_(r[ST.PIN]) !== pin) {
+    if (birthOf_(r[ST.BIRTH]) !== pin) {
       const max = Number(s['인증최대실패']) || 5;
       const n = (Number(r[ST.FAIL]) || 0) + 1;
       const lock = n >= max ? new Date(now.getTime() + (Number(s['잠금분']) || 10) * 60000) : '';
@@ -140,7 +145,7 @@ function kCheckin_(req, s) {
     }
     if (Number(r[ST.FAIL]) > 0) st.sh.getRange(st.rowNum, ST.FAIL + 1, 1, 2).setValues([[0, '']]);
     const res = recordAttendance_(st, me, s, now);
-    // 인증번호를 맞힌 사람만 10분 동안 상점 이용 (태블릿에서만, 본인 것만)
+    // 비밀번호(생년월일)를 맞힌 사람만 10분 동안 상점 이용 (태블릿에서만, 본인 것만)
     res.shop = openShop_(st.id);
     res.state = shopState_(st.row, s);
     return res;
@@ -187,7 +192,7 @@ function sStage_(req) {
   const date = todayKST_();
   const arrived = todayArrivals_(cls.id, date);
   const total = classStudents_(cls.id).filter(function (r) { return String(r[ST.STATUS]).trim() === '활성'; }).length;
-  return {
+  const out = {
     date: date,
     now: Date.now(),
     cls: { id: cls.id, name: cls.name, daysText: cls.daysText, isClassDay: isClassDay_(cls, date) },
@@ -196,6 +201,11 @@ function sStage_(req) {
     arrivals: arrived,
     schedule: classSchedule_(cls),
   };
+  // 구글 시트 '대사' 탭: 모니터가 가진 것과 다를 때만 같이 보냄
+  const talk = talkBook_();
+  out.talkVer = talk.ver;
+  if (req.talkVer !== talk.ver) out.talk = talk.rows;
+  return out;
 }
 
 /** 이 반의 오늘 수업 시간: [{ name: '아침 수업', start: '10:00', end: '12:00' }, …] */
