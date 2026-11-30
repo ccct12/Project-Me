@@ -110,6 +110,10 @@ function setupStudents_() {
     sh.getRange(2, ST.GEMS + 1, n, 2).setFormulas(f);
     sh.getRange(2, ST.GEMS + 1, n, 2).setBackground('#F6F4F0');
   }
+  if (sh.getMaxRows() > 1) {
+    sh.getRange(2, ST.GEMS + 1, sh.getMaxRows() - 1, 2).setNumberFormat('0');
+    sh.getRange(2, ST.FAIL + 1, sh.getMaxRows() - 1, 1).setNumberFormat('0');
+  }
   // 드롭다운
   const rows = Math.max(sh.getMaxRows() - 1, 1);
   const list = function (col, values) {
@@ -275,7 +279,7 @@ function setupSettings_() {
   now.forEach(function (r, i) {
     const k = String(r[0]).trim();
     have[k] = true;
-    if (DESC[k] && !String(r[2]).trim()) sh.getRange(i + 2, 3).setValue(DESC[k]);
+    if (DESC[k] && String(r[2]).trim() !== DESC[k]) sh.getRange(i + 2, 3).setValue(DESC[k]);
   });
   [['출석보석', 10], ['첫출석보석', 10], ['아침수업', DEFAULT_SCHEDULE['아침수업']], ['저녁수업', DEFAULT_SCHEDULE['저녁수업']]].forEach(function (x) {
     if (!have[x[0]]) sh.appendRow([x[0], x[1], DESC[x[0]]]);
