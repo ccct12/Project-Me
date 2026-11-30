@@ -9,8 +9,9 @@
  *   · stage → lv0 천 베레모 · lv1 보석 베레모 · lv2 스카프·가방 · lv3 망토·고글·나침반
  * 자세(pose): idle · happy · sit · wave · walk
  *
- * 그림은 캔버스에서 한 번 만들어 blob 주소로 기억해 둡니다 (같은 모습·자세는 다시 안 그림).
- * svg(av, opts)는 <img> HTML을 바로 돌려주고, 그림이 다 되면 같은 키의 <img>를 모두 채웁니다.
+ * 그림은 캔버스에서 한 번 만들어 기억해 둡니다 (같은 모습·자세는 다시 안 그림).
+ * svg(av, opts)는 <canvas> HTML을 바로 돌려주고, 화면에 붙으면 기억한 그림을 복사해 칠합니다.
+ * (PNG로 바꾸는 과정은 컴퓨터에 따라 1장에 2~3초 걸려서 쓰지 않음)
  */
 (function (global) {
   'use strict';
@@ -155,7 +156,7 @@
         cx.globalCompositeOperation = 'multiply';
         cx.drawImage(pair[1], an[0] * k - fw / 2, an[1] * k - fh / 2, fw, fh);
       }
-      return new Promise(function (res2) { cv.toBlob(function (b) { res2(b ? URL.createObjectURL(b) : cv.toDataURL()); }, 'image/png'); });
+      return cv;
     });
   }
 
@@ -172,26 +173,42 @@
     if (working || !jobs.length) return;
     working = true;
     var j = jobs.shift();
-    draw(j.lk, j.pose, j.res).then(function (u) {
-      urls[j.key] = u;
-      var list = document.querySelectorAll('img[data-avk="' + j.key + '"]');
-      for (var i = 0; i < list.length; i++) { list[i].src = u; list[i].classList.add('on'); }
+    draw(j.lk, j.pose, j.res).then(function (cv) {
+      urls[j.key] = cv;
+      paint();
     }).catch(function (e) { if (global.console) console.warn(e); }).then(function () {
       working = false;
       setTimeout(pump, 0);
     });
   }
-  /** 한 사람의 다섯 자세를 미리 그려 두기 */
-  function warm(av, res) { var lk = lookOf(av); POSES.forEach(function (p) { want(lk, p, res); }); }
+  /** 아직 안 칠한 캔버스에 기억한 그림 칠하기 (없으면 같은 모습의 다른 자세로 임시로) */
+  var paintQ = false;
+  function paint() {
+    paintQ = false;
+    var list = document.querySelectorAll('canvas.pmc-img[data-avk]:not(.on)');
+    for (var i = 0; i < list.length; i++) {
+      var el = list[i], key = el.getAttribute('data-avk'), cv = urls[key];
+      var tmp = !cv && el.getAttribute('data-tmp') !== key ? fallback(key) : null;
+      if (!cv && !tmp) continue;
+      var src = cv || tmp;
+      el.width = src.width; el.height = src.height;
+      el.getContext('2d').drawImage(src, 0, 0);
+      if (cv) el.classList.add('on'); else { el.classList.add('tmp'); el.setAttribute('data-tmp', key); }
+    }
+  }
+  function later() { if (!paintQ) { paintQ = true; Promise.resolve().then(paint); } }
+  // 새 캔버스가 화면에 붙자마자(그려지기 전에) 칠하기 → 자세 바꿀 때 깜빡임 없음
+  if (global.MutationObserver) new MutationObserver(function () { if (document.querySelector('canvas.pmc-img:not(.on)')) paint(); })
+    .observe(document.documentElement, { childList: true, subtree: true });
+  function fallback(key) {
+    var k = key.split('.');
+    for (var i = 0; i < POSES.length; i++) { k[4] = POSES[i]; if (urls[k.join('.')]) return urls[k.join('.')]; }
+    return null;
+  }
+  /** 자주 쓰는 자세(서 있기·걷기)만 미리 그려 두기. 나머지는 쓸 때 그림 */
+  function warm(av, res) { var lk = lookOf(av); ['idle', 'walk'].forEach(function (p) { want(lk, p, res); }); }
   function setRes(n) { RES = n; }
 
-  /** 이미 그려진 그림 주소 (없으면 같은 모습의 다른 자세라도) */
-  function ready(lk, pose, res) {
-    var u = urls[keyOf(lk, pose, res)];
-    if (u) return u;
-    for (var i = 0; i < POSES.length; i++) { u = urls[keyOf(lk, POSES[i], res)]; if (u) return u; }
-    return '';
-  }
 
   /**
    * 캐릭터 HTML. opts: { pose, rank(1~3), teacher('main'|'lee'|'ahn'), res }
@@ -208,12 +225,12 @@
     var pose = POSES.indexOf(opts.mood === 'joy' ? 'happy' : opts.pose) >= 0 ? (opts.mood === 'joy' ? 'happy' : opts.pose) : 'idle';
     var res = opts.res || RES;
     var key = want(lk, pose, res, true);
-    var src = ready(lk, pose, res);
+    later();
     var an = C5.anchors[baseOf(lk, pose).split('/')[1]] || [256, 280, 200];
     var crown = opts.rank >= 1 && opts.rank <= 3
       ? '<img class="pmc-crown" alt="" src="' + IMG + 'char/crown_' + opts.rank + '.webp" style="left:' + (an[0] / C5.w * 100).toFixed(1) + '%">' : '';
     return '<div class="pmc pmc-' + lk.stage + ' pose-' + pose + '"><i class="pmc-shadow"></i>' +
-      '<img class="pmc-img' + (src ? ' on' : '') + '" alt="" data-avk="' + key + '"' + (src ? ' src="' + src + '"' : '') + '>' + crown + '</div>';
+      '<canvas class="pmc-img" data-avk="' + key + '"></canvas>' + crown + '</div>';
   }
 
   /** 사람이 읽는 설명: "가넷 모자 · ENFP 표정 · 루페 · Lv2" */
