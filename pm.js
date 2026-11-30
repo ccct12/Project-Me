@@ -207,6 +207,13 @@
         Object.assign(r, { date: db.date, now: Date.now(), cls: cls, theme: theme, total: db.students.length,
           arrivals: db.arrivals.map(function (a) { return Object.assign(mockAv(byId(a.id)), a); }),
           schedule: [{ slot: '아침', name: '아침 수업', start: '10:00', end: '12:00' }, { slot: '저녁', name: '저녁 수업', start: '19:30', end: '21:30' }] });
+        // 미리보기: stage.html?mock&crew=홍길동 목사님,이지희 간사님,  (가운데,왼쪽,오른쪽 · 빈칸 = 끄기)
+        var cq = /[?&]crew=([^&]*)/.exec(location.search);
+        if (cq && b.talkVer !== 'mock-crew') {
+          var nm = decodeURIComponent(cq[1]).split(','), sp = ['center', 'left', 'right'], pc = ['main', 'lee', 'ahn'];
+          r.crew = sp.map(function (s, i) { return { spot: s, pic: pc[i], name: (nm[i] || '').trim() }; }).filter(function (c) { return c.name; });
+          r.talkVer = 'mock-crew';
+        }
       }
     } catch (e) { return delay(Promise.reject(e)); }
     store('pm_mock_db', JSON.stringify(db));

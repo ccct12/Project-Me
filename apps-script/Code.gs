@@ -30,6 +30,7 @@ const SHEETS = {
   GEM: '보석기록',
   SHOP: '상점',
   TALK: '대사',
+  CREW: '강사진',
   GUIDE: '사용법',
 };
 
@@ -202,9 +203,10 @@ function sStage_(req) {
     schedule: classSchedule_(cls),
   };
   // 구글 시트 '대사' 탭: 모니터가 가진 것과 다를 때만 같이 보냄
-  const talk = talkBook_();
-  out.talkVer = talk.ver;
-  if (req.talkVer !== talk.ver) out.talk = talk.rows;
+  // '강사진' 탭(모니터 교실의 강사님·전도사님 이름·호칭)도 같은 방식으로
+  const talk = talkBook_(), crew = crewBook_();
+  out.talkVer = talk.ver + '.' + crew.ver;
+  if (req.talkVer !== out.talkVer) { out.talk = talk.rows; out.crew = crew.rows; }
   return out;
 }
 

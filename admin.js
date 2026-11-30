@@ -171,7 +171,7 @@
   function start() {
     if (MOCK && !S.token) S.token = 'mock';
     api('aMe').then(function (r) {
-      S.me = r.me; S.classes = r.classes; S.themes = r.themes; S.shop = r.shop || {}; S.gemRule = r.gemRule || {}; S.talk = r.talk || null; S.sheet = r.sheet || null; S.sheetReady = r.sheetReady !== false; S.schedule = r.schedule || [];
+      S.me = r.me; S.classes = r.classes; S.themes = r.themes; S.shop = r.shop || {}; S.gemRule = r.gemRule || {}; S.talk = r.talk || null; S.crew = r.crew || null; S.sheet = r.sheet || null; S.sheetReady = r.sheetReady !== false; S.schedule = r.schedule || [];
       $('login').hidden = true;
       $('shell').hidden = false;
       $('who').textContent = r.me.name + ' · ' + r.me.role;
@@ -688,6 +688,15 @@
         ? '켜진 대사 ' + T.total + '줄. 시트 "대사" 탭에서 켜기 체크·추가·삭제하면 1분 안에 모니터에 반영돼요.'
         : '아직 시트 "대사" 탭이 없어서 기본 대사를 쓰는 중이에요. 위 "시트 정리·업데이트"를 하면 대사 탭이 생겨요.'),
       sheetLink('대사', '💬 대사 탭 열기')));
+
+    var SPOT = { center: '가운데', left: '왼쪽', right: '오른쪽' };
+    c.appendChild(h('div', { class: 'h2' }, '모니터 교실 강사진 (이름 · 호칭)'));
+    c.appendChild(h('div', { class: 'card small' },
+      h('div', { class: 'seg', style: 'margin-bottom:8px' }, (S.crew || [{ spot: 'center', name: '강사님' }, { spot: 'left', name: '이지희 전도사님' }, { spot: 'right', name: '안소현 전도사님' }]).map(function (x) { return chip(SPOT[x.spot] + ' · ' + x.name, x.spot === 'center' ? 'ok' : 'gray'); })),
+      h('p', { class: 'muted', style: 'margin:0 0 8px' }, S.crew
+        ? '시트 "강사진" 탭에서 이름·호칭을 고치거나 켜기 체크로 빼면 1분 안에 모니터 이름표가 바뀌어요. 가운데 분은 강사님 대사, 양옆 분은 전도사님 대사를 말해요.'
+        : '아직 시트 "강사진" 탭이 없어서 기본 이름을 쓰는 중이에요. 시트 메뉴 "PROJECT ME 관리 → 시트 정리·업데이트"를 하면 탭이 생겨요.'),
+      sheetLink('강사진', '🧑‍🏫 강사진 탭 열기')));
 
     if (owner) {
       var staffBox = h('div');

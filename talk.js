@@ -7,7 +7,7 @@
  *   혼잣말: ENFP 같은 표정 · 기본표정 · 소품1~9 · 소품있음 · 소품없음 · 스타터 · Lv1~3 · E/I/S/N/T/F/J/P(표정 글자) · 1등 · 왕관(1~3등)
  *   두명대화: A:조건 · B:조건 (A = 먼저 말 거는 사람, B = 상대) · 같은모자 · 같은표정 · B:모자다름 · B:단계높음
  *   공통: 테마:보석 공방 · 아침(12시 전) · 오후 · 저녁(17시부터)
- * 대사 안 자리표시: {A} {B} {이름} {모자색} {B단계}
+ * 대사 안 자리표시: {A} {B} {이름} {모자색} {B단계} {강사}
  * 두명대화 대사 형식: "A: 안녕! / B: 반가워!"     단체구호 형식: "구호 → 대답1 / 대답2 / 대답3"
  * 끝동작: 하이파이브 · 하트 · 반짝 · 깔깔 · 춤 · 보석 · 꾸벅
  */
@@ -88,8 +88,11 @@
     for (var i = 0; i < list.length; i++) { x -= list[i].w; if (x <= 0) return list[i]; }
     return list[list.length - 1];
   }
+  // {강사} = 교실 가운데 선 분의 화면 이름 (시트 '강사진' 탭)
+  var CREW = { '강사': '강사님' };
+  function setCrew(main) { CREW['강사'] = main || '강사님'; }
   function fill(text, v) {
-    return String(text).replace(/\{([^}]+)\}/g, function (k, name) { return v[name] != null ? v[name] : k; });
+    return String(text).replace(/\{([^}]+)\}/g, function (k, name) { return v[name] != null ? v[name] : CREW[name] != null ? CREW[name] : k; });
   }
   function vars(a, b) {
     return {
@@ -129,7 +132,7 @@
   }
 
   global.PMTalk = {
-    setRows: setRows, pair: pair, group: group, say: say, short: short, pick: pick,
+    setRows: setRows, setCrew: setCrew, pair: pair, group: group, say: say, short: short, pick: pick,
     usingSheet: function () { return fromSheet; },
     count: function () { var n = 0; Object.keys(BOOK).forEach(function (k) { n += BOOK[k].length; }); return n; },
     line: function (av, ctx) { return say('수강생', '혼잣말', av, ctx); },

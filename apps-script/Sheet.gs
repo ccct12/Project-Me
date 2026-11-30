@@ -10,7 +10,7 @@
  */
 
 const OLD_ST = { ID: 0, NAME: 1, BIRTH: 2, PIN: 3, STATUS: 4, LAST: 7, FAIL: 8, LOCK: 9, CLASS: 10, MBTI: 11, ENN: 12, LOOK: 13, OWN: 14, N: 15 };
-const TAB_ORDER = ['사용법', '수강생', '출석', '보석기록', '상점', '대사', '반', '주간테마', '설정', '강사', '대시보드', '변경기록', '접속기록'];
+const TAB_ORDER = ['사용법', '수강생', '출석', '보석기록', '상점', '대사', '강사진', '반', '주간테마', '설정', '강사', '대시보드', '변경기록', '접속기록'];
 const OLD_TABS = ['보석함', '일별현황', '미션', '제출기록', '꾸미기', '성장단계'];
 const C_EDIT = '#FFE38A', C_AUTO = '#E3E0DA', C_HEAD_TEXT = '#2B2620';
 
@@ -30,12 +30,13 @@ function setupSheets_() {
     out.push(setupGems_());
     out.push(setupShop_());
     out.push(setupTalk_());
+    out.push(setupCrew_());
     out.push(setupSettings_());
     out.push(setupClasses_());
     out.push(setupDashboard_());
     out.push(setupGuide_());
     out.push(arrangeTabs_());
-    CacheService.getScriptCache().removeAll(['settings', 'talkbook']);
+    CacheService.getScriptCache().removeAll(['settings', 'talkbook', 'crew']);
     Object.keys(MEMO).forEach(function (k) { delete MEMO[k]; });
     logChange_('시트 정리', '전체', '', '', '시트 정리·업데이트 실행');
     return out.filter(Boolean);
@@ -331,10 +332,11 @@ function setupGuide_() {
     ['보석기록', '출석 말고 보석이 움직인 기록. 상점에서 사면 자동으로 - 줄. 미션·칭찬 보석은 관리자 화면 → 수강생 → 💎 보석 지급, 또는 여기에 직접 줄 추가(개인ID·변동·사유)'],
     ['상점', '태블릿 상점에서 파는 물건 41개. D열 가격, E열 판매 체크만 바꾸세요 (코드·이름은 그대로)'],
     ['대사', '모니터 캐릭터·강사님·전도사님 대사. A열 체크로 켜고 끄기, 줄 추가·삭제 자유. 1분 안에 모니터에 반영. 제목 칸에 마우스를 올리면 조건·형식 설명'],
+    ['강사진', '모니터 교실에 서는 강사님·전도사님. 이름(D)·호칭(E)을 바꾸면 이름표가 바뀜 (예: 홍길동 + 목사님). 자리: 가운데 = 강사님 대사, 양옆 = 전도사님 대사. 켜기 체크를 끄면 안 나옴. 1분 안에 반영'],
     ['반', '반 목록. 수업요일(월,수 / 매일), 수업시간(아침/저녁/둘 다)'],
     ['주간테마', '주마다 모니터 방 테마(보석 공방·원석 광산·연마실·빛의 전시실)와 제목·문구'],
     ['설정', '출석보석·일찍보너스·첫출석보석·잠금·수업 시간 등 숫자 설정'],
-    ['강사', '관리자·기기 계정 (비밀번호는 암호화돼 있어 여기서 못 봄). 추가·수정은 관리자 화면 → 설정'],
+    ['강사', '관리자·기기 로그인 계정 (비밀번호는 암호화돼 있어 여기서 못 봄). 추가·수정은 관리자 화면 → 설정. 모니터에 나오는 사람은 강사진 탭'],
     ['대시보드', '반별 오늘 출석·최근 14일 출석 (자동)'],
     ['변경기록 · 접속기록', '누가 무엇을 바꿨는지, 누가 로그인했는지 (자동)'],
     ['', ''],
@@ -343,13 +345,14 @@ function setupGuide_() {
     ['비밀번호를 잊은 수강생', '생년월일이 비밀번호입니다. 5번 틀려 잠기면 10분 뒤 자동으로 풀리거나, 수강생 탭 U·V열을 지우면 바로 풀림'],
     ['보석 주기·빼기', '관리자 화면 → 수강생 → 💎 보석 지급·차감 (또는 보석기록 탭에 줄 추가)'],
     ['물건 주기·뺏기', '관리자 화면 → 수강생 → 🎒 물건·모습 관리 (또는 수강생 탭 M~P열 직접 수정)'],
+    ['강사님 성함·호칭 바꾸기', '강사진 탭 D열(이름)·E열(호칭) 고치기. 전도사님 추가·빼기는 켜기 체크 또는 자리 바꾸기'],
     ['대사 바꾸기', '대사 탭에서 고치거나 줄 추가. 안 쓰는 대사는 A열 체크 해제'],
     ['시트가 흐트러졌을 때', "메뉴 'PROJECT ME 관리 → 시트 정리·업데이트' (데이터는 그대로, 제목·드롭다운·수식만 다시 정리)"],
   ];
   sh.getRange(1, 1, L.length, 2).setValues(L);
   sh.getRange(1, 1).setFontSize(16).setFontWeight('bold');
   sh.getRange(4, 1, 1, 2).setBackground(C_EDIT).setFontWeight('bold');
-  sh.getRange(17, 1, 1, 2).setBackground(C_EDIT).setFontWeight('bold');
+  sh.getRange(L.findIndex(function (r) { return r[0] === '자주 하는 일'; }) + 1, 1, 1, 2).setBackground(C_EDIT).setFontWeight('bold');
   sh.getRange(5, 1, L.length - 4, 1).setFontWeight('bold');
   sh.setColumnWidth(1, 170); sh.setColumnWidth(2, 820);
   sh.getRange(1, 2, L.length, 1).setWrap(true);
@@ -398,7 +401,7 @@ function sheetLinks_() {
   const ss = ss_();
   const url = ss.getUrl();
   const o = { url: url };
-  [SHEETS.STUDENT, SHEETS.ATTEND, SHEETS.GEM, SHEETS.SHOP, SHEETS.TALK, SHEETS.GUIDE, SHEETS.SETTING].forEach(function (n) {
+  [SHEETS.STUDENT, SHEETS.ATTEND, SHEETS.GEM, SHEETS.SHOP, SHEETS.TALK, SHEETS.CREW, SHEETS.GUIDE, SHEETS.SETTING].forEach(function (n) {
     const sh = ss.getSheetByName(n);
     if (sh) o[n] = url + '#gid=' + sh.getSheetId();
   });

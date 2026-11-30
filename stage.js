@@ -91,7 +91,9 @@
     var sent = Date.now();
     client.call('sStage', { classId: S.classId, talkVer: S.talkVer || '' }).then(function (d) {
       // 구글 시트 '대사' 탭이 바뀌었을 때만 대사 목록이 같이 옴
-      if ('talk' in d) { T.setRows(d.talk || window.PM_TALK_DEFAULT || [], !!d.talk); S.talkVer = d.talkVer; }
+      if ('talk' in d) T.setRows(d.talk || window.PM_TALK_DEFAULT || [], !!d.talk);
+      if ('crew' in d) setCrew(d.crew);   // 시트 '강사진' 탭 (이름·호칭)
+      if ('talk' in d || 'crew' in d) S.talkVer = d.talkVer;
       S.fails = 0;
       $('offline').hidden = true;
       if (d.now) S.clockOff = d.now - (sent + Date.now()) / 2; // 서버 시계에 맞춤
@@ -296,7 +298,7 @@
   /** 말풍선 */
   function say(m, text, ms) {
     ms = ms || 2600;
-    if (!text) return Promise.resolve();   // 시트에 그 상황 대사가 없으면 조용히
+    if (!text || !m) return Promise.resolve();   // 시트에 그 상황 대사가 없거나 그 자리 사람이 꺼져 있으면 조용히
     m.say.textContent = text;
     m.el.classList.add('talking');
     clearTimeout(m.sayT);
@@ -644,7 +646,8 @@
     }
     S.transitioning = true;
     banner('수업 끝!', '오늘도 수고했어요 👏');
-    if (S.teacher) { say(S.teacher, T.end(), 2400); S.staff.forEach(function (t, i) { pose(t, i ? 'clap' : 'cheer', 2600); }); }
+    if (S.teacher) say(S.teacher, T.end(), 2400);
+    S.staff.forEach(function (t) { pose(t, t === S.teacher ? 'cheer' : 'clap', 2600); });
     S.scene = 'class'; // 나가는 동안은 교실 대사
     wait(1600).then(function () { return Promise.race([rushOut(true), wait(9000)]); }).then(function () {
       S.scene = 'lobby';
@@ -670,7 +673,21 @@
   // 일찍 온 순서대로 앞줄 가운데부터 → 가운데줄 → 뒷줄. 의자 → 사람 → 책상 순서로 겹침.
   // (가이드 기준 y70/81/92 · 교단 y55~56을 이 교실 그림의 바닥선에 맞춰 조금 내림)
   var CROWS = [{ y: 93, x0: 10, x1: 90 }, { y: 82.5, x0: 10, x1: 90, half: true }, { y: 72, x0: 10, x1: 90 }];
-  var STAFF_SPOTS = [{ who: 'main', x: 50, y: 61.5, s: 0.98 }, { who: 'lee', x: 34, y: 62.5, s: 0.9 }, { who: 'ahn', x: 66, y: 62.5, s: 0.9 }];
+  // 강사진 자리 · 기본값 (시트 '강사진' 탭이 있으면 그 이름·호칭·그림으로 바뀜)
+  var SPOT_POS = { center: { x: 50, y: 61.5, s: 0.98 }, left: { x: 34, y: 62.5, s: 0.9 }, right: { x: 66, y: 62.5, s: 0.9 } };
+  var DEFAULT_CREW = [
+    { spot: 'center', pic: 'main', name: '강사님' },
+    { spot: 'left', pic: 'lee', name: '이지희 전도사님' },
+    { spot: 'right', pic: 'ahn', name: '안소현 전도사님' }
+  ];
+  S.crew = DEFAULT_CREW;
+  function setCrew(list) {
+    var ok = (list || []).filter(function (c) { return SPOT_POS[c.spot] && A.TEACHERS[c.pic]; });
+    S.crew = list ? ok : DEFAULT_CREW;
+    var main = S.crew.filter(function (c) { return c.spot === 'center'; })[0];
+    T.setCrew(main ? main.name : '강사님');
+    if (S.staff && S.staff.length) { removeTeacher(); addTeacher(); }   // 교실에 서 있으면 바로 바꿔 세움
+  }
   var SIT_K = 0.68;  // 앉은 사람은 책상 크기에 맞게 작게 (앞줄 머리가 뒷줄을 가리지 않게)
   function perRow(n) { var k = 5; while (k < 12 && 3 * k + 1 < n) k++; return k; }
   function seats(n) {
@@ -737,21 +754,21 @@
   }
   function clearDesks() { S.desks.concat(S.chairs).forEach(function (d) { d.remove(); }); S.desks = []; S.chairs = []; }
 
-  // 강사진: 가운데 강사님 + 양옆 이지희 · 안소현 전도사님 (교단, 학생 뒷줄과 통로로 떨어짐)
+  // 강사진: 가운데(강사님 대사) + 양옆(전도사님 대사) — 교단, 학생 뒷줄과 통로로 떨어짐. 이름·호칭은 시트 '강사진' 탭
   function addTeacher() {
-    if (S.teacher) return;
-    S.staff = STAFF_SPOTS.map(function (sp, i) {
-      var t = A.TEACHERS[sp.who];
+    if (S.staff && S.staff.length) return;
+    S.staff = S.crew.map(function (c) {
+      var sp = SPOT_POS[c.spot];
       var el = document.createElement('div');
-      el.className = 'mate teacher' + (i ? ' assist' : '');
-      el.innerHTML = '<div class="mate-flip"><div class="mate-bob">' + A.svg({}, { teacher: sp.who }) + '</div></div>' +
-        '<div class="mate-name r1">' + A.esc(t.name) + '</div><div class="mate-say"></div><div class="mate-emo"></div>';
+      el.className = 'mate teacher' + (c.spot === 'center' ? '' : ' assist');
+      el.innerHTML = '<div class="mate-flip"><div class="mate-bob">' + A.svg({}, { teacher: c.pic }) + '</div></div>' +
+        '<div class="mate-name r1">' + A.esc(c.name) + '</div><div class="mate-say"></div><div class="mate-emo"></div>';
       $('crowd').appendChild(el);
-      var m = { a: { id: 'staff-' + sp.who, name: t.name }, who: sp.who, el: el, bob: el.querySelector('.mate-bob'), say: el.querySelector('.mate-say'), emo: el.querySelector('.mate-emo'), x: sp.x, y: sp.y, s: sp.s, ts: sp.s, tx: null, ty: null, speed: 5, state: 'teacher', dir: 1, teacher: true, tpose: 'idle' };
+      var m = { a: { id: 'staff-' + c.spot, name: c.name }, who: c.pic, spot: c.spot, el: el, bob: el.querySelector('.mate-bob'), say: el.querySelector('.mate-say'), emo: el.querySelector('.mate-emo'), x: sp.x, y: sp.y, s: sp.s, ts: sp.s, tx: null, ty: null, speed: 5, state: 'teacher', dir: 1, teacher: true, tpose: 'idle' };
       render(m);
       return m;
     });
-    S.teacher = S.staff[0];
+    S.teacher = S.staff.filter(function (m) { return m.spot === 'center'; })[0] || null;
     clearInterval(S.lectureT);
     S.lectureT = setInterval(lecture, 6500);
   }
@@ -772,15 +789,20 @@
   }
   function lecture() {
     var t = S.teacher;
-    if (!t || S.transitioning || document.hidden) return;
+    if (S.transitioning || document.hidden) return;
+    var side = S.staff.filter(function (m) { return m !== t; });
+    if (!t) {   // 가운데가 꺼져 있으면 양옆 분들만 가끔 맞장구
+      if (side.length && Math.random() < 0.3) { var e0 = any(side); pose(e0, any(['clap', 'cheer', 'wave']), 2200); say(e0, T.amen(), 2000); }
+      return;
+    }
     var r = Math.random();
     if (r < 0.45) { pose(t, 'point', 3200); act(t, 'point', 1200); }
     else if (r < 0.6) { pose(t, 'clap', 2000); emote(t, '👏'); }
     else if (r < 0.7) { pose(t, 'cheer', 1800); emote(t, any(['💡', '✨'])); }
     say(t, T.lecture(), 3200);
     // 전도사님들: 가끔 박수·맞장구
-    if (Math.random() < 0.35 && S.staff[1]) {
-      var e = S.staff[1 + Math.floor(Math.random() * 2)];
+    if (Math.random() < 0.35 && side.length) {
+      var e = any(side);
       setTimeout(function () { pose(e, any(['clap', 'cheer', 'wave']), 2200); say(e, T.amen(), 2000); }, 1800);
     }
   }

@@ -94,6 +94,7 @@ function aMe_(req, s) {
     shop: shopItems_(),
     gemRule: { attend: setNum_(s, '출석보석', 10), first: setNum_(s, '첫출석보석', 10), early: String(s['일찍보너스'] == null ? '3,2,1' : s['일찍보너스']) },
     talk: talkStats_(),
+    crew: crewBook_().rows,
     sheet: me.owner ? sheetLinks_() : null,
     sheetReady: String(sheet_(SHEETS.STUDENT).getRange(1, 4).getValue()).trim() === '반ID',
     site: String(s['사이트주소'] || ''),
