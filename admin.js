@@ -383,12 +383,15 @@
         if (!(m >= 1 && m <= 30)) { toast('1~30분 사이로 적어 주세요', true); return; }
         act({ op: 'break', min: m, extend: ext.checked }, '☕ ' + m + '분 쉬는 시간 시작');
       };
+      // 두 줄: ① 5·10·15분 + 직접 입력 + 시작 ② 수업 끝 시각 미루기 + 안내
       row2.appendChild(h('span', { class: 'sp' }));
       [5, 10, 15].forEach(function (m) { row2.appendChild(h('button', { class: 'btn sm', onclick: function () { go(m); } }, m + '분')); });
+      row2.appendChild(minIn);
+      row2.appendChild(h('span', { class: 'small' }, '분'));
+      row2.appendChild(h('button', { class: 'btn sm dark', onclick: function () { go(minIn.value); } }, '▶ 시작'));
       dBrk.appendChild(row2);
-      dBrk.appendChild(h('div', { class: 'live-row' }, minIn, h('span', { class: 'small' }, '분'), h('button', { class: 'btn sm dark', onclick: function () { go(minIn.value); } }, '▶ 시작'),
-        h('label', { class: 'small live-chk' }, ext, ' 쉬는 시간만큼 수업 끝 시각 미루기')));
-      dBrk.appendChild(h('p', { class: 'small muted', style: 'margin:2px 0 0' }, '수업 중일 때만 모니터가 쉬는 시간으로 바뀌어요. 모니터·입구 태블릿에는 5초 안에 보여요.'));
+      dBrk.appendChild(h('div', { class: 'live-row' }, h('label', { class: 'small live-chk' }, ext, ' 쉬는 시간만큼 수업 끝 시각 미루기'),
+        h('span', { class: 'small muted' }, '· 수업 중일 때만 모니터가 바뀌어요 (5초 안에 반영)')));
     }
     // 평소엔 버튼 4개만 한 줄 · 누른 것 하나만 아래로 펼침 (진행 중인 것이 있으면 그걸 펼쳐 둠)
     var open = S.liveOpen[k.id];
