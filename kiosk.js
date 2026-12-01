@@ -178,8 +178,10 @@
       var sub = ['💎 +' + r.points + ' 보석'];
       if (rank) sub.push(['🥇 금왕관', '🥈 은왕관', '🥉 동왕관'][rank - 1]);
       if (r.first) sub.push('🎁 첫 출석 선물 포함');
+      if (r.streak && r.streak.bonus) sub.push('🔥 개근 +' + r.streak.bonus);
       $('done-sub').textContent = sub.join(' · ');
     }
+    if (!r.already && r.streak && r.streak.weeks >= 3) $('done-title').textContent = '🔥 ' + r.streak.weeks + '주 연속 개근! ' + s.name + '님, ' + r.order + '번째 도착!';
     if (a.bday) $('done-title').textContent = '🎂 ' + s.name + '님, 생일 축하해요!' + (r.already ? '' : ' · ' + r.order + '번째 도착');
     $('done-line').textContent = r.state ? '지금 보석 ' + r.state.gems + '개 · 상점에서 꾸며 볼까요?' : '“' + A.line(a) + '”';
     $('done-shop').hidden = !r.shop;

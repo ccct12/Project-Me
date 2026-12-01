@@ -39,7 +39,7 @@ const SHOP_STAGES = ['lv0', 'lv1', 'lv2', 'lv3'];
 const STAGE_NAMES = ['스타터', 'Lv1', 'Lv2', 'Lv3'];
 const STARTER_LOOK = { stage: 'lv0', color: '00_plain', face: 'BASIC', prop: '', pose: '' };
 const SHOP_MINUTES = 10;
-const GEM_DEFAULTS = { '출석보석': 10, '첫출석보석': 10, '생일보석': 20 };
+const GEM_DEFAULTS = { '출석보석': 10, '첫출석보석': 10, '생일보석': 20, '개근보석': 5 };
 
 // 상점 탭: 종류 | 코드 | 이름 | 가격 | 판매 | 설명
 const SP = { KIND: 0, CODE: 1, NAME: 2, PRICE: 3, SALE: 4, NOTE: 5, N: 6 };

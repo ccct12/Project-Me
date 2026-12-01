@@ -266,6 +266,7 @@
     var act = function (body, msg) {
       return api('sLive', Object.assign({ classId: k.id }, body)).then(function (r) {
         var g = (r.gems || []).filter(function (x) { return x > 0; });
+        if (body.op === 'bonus') msg = '🌟 ' + (r.n || 0) + '명에게 💎 +' + body.amount + ' 지급';
         toast(msg + (body.op === 'spot' ? (g.length ? ' · 🎁 보석 +' + g[0] + ' 지급' : ' · 보석은 이미 받았거나 생일 기간이 아니라 안 줬어요') : ''));
         invalidate('dash'); refresh();
       });
@@ -296,6 +297,29 @@
         confirmBox('생일 주인공으로 축하하기', name + ' 님을 주인공으로 모니터에서 생일 축하를 할까요? 생일 보석은 생일 앞뒤 7일 안이고 올해 처음일 때만 줘요.', '축하 시작', function () { return act({ op: 'spot', ids: [id] }, '🎂 ' + name + ' 님 축하를 시작했어요'); });
       } }, '🎂 주인공으로 축하하기')));
     }
+    // 📢 한 줄 공지
+    var nt = live.notice && now < live.notice.until ? live.notice : null;
+    if (nt) {
+      box.appendChild(h('div', { class: 'live-row' }, h('b', null, '📢 공지'), h('span', { class: 'small' }, '“' + nt.text + '”' + (nt.until - now < 12 * 3600e3 ? ' · ' + hhmm(nt.until) + '까지' : '')), h('span', { class: 'sp' }),
+        h('button', { class: 'btn sm', onclick: function () { act({ op: 'noticeEnd' }, '공지를 내렸어요'); } }, '✕ 내리기')));
+    } else {
+      var ntIn = h('input', { type: 'text', maxlength: '60', placeholder: '예: 다음 주 화요일은 휴강이에요', class: 'live-text' });
+      var ntMin = h('select', { class: 'live-min2' }, [['0', '내릴 때까지'], ['5', '5분'], ['10', '10분'], ['30', '30분'], ['60', '1시간']].map(function (o) { return h('option', { value: o[0] }, o[1]); }));
+      ntMin.value = '10';
+      box.appendChild(h('div', { class: 'live-row' }, h('b', null, '📢 공지'), ntIn, ntMin, h('button', { class: 'btn sm dark', onclick: function () {
+        var t = ntIn.value.trim();
+        if (!t) { toast('공지 내용을 적어 주세요', true); return; }
+        act({ op: 'notice', text: t, min: Number(ntMin.value) }, '📢 모니터에 공지를 띄웠어요');
+      } }, '띄우기')));
+    }
+    // 💎 반 전체 보너스
+    var amt = h('select', { class: 'live-min2' }, [5, 10, 20].map(function (n) { return h('option', { value: String(n) }, '+' + n); }));
+    box.appendChild(h('div', { class: 'live-row' }, h('b', null, '💎 반 전체'), h('span', { class: 'small muted' }, '오늘 온 ' + k.arrived.length + '명 모두에게'), h('span', { class: 'sp' }), amt,
+      h('button', { class: 'btn sm', onclick: function () {
+        if (!k.arrived.length) { toast('아직 도착한 사람이 없어요', true); return; }
+        var n = Number(amt.value);
+        confirmBox('반 전체 보너스', '오늘 도착한 ' + k.arrived.length + '명 모두에게 보석 +' + n + '개를 줄까요? 모니터에 꽃가루와 축하 배너가 나와요.', '+' + n + ' 주기', function () { return act({ op: 'bonus', amount: n }, ''); });
+      } }, '🌟 보너스 주기')));
     // ☕
     var row2 = h('div', { class: 'live-row' }, h('b', null, '☕ 쉬는 시간'));
     if (brk) {
@@ -1050,6 +1074,13 @@
       r.gems = b.ids.map(function (id) { if (o.bdayGot[id]) return 0; o.bdayGot[id] = 1; return 20; });
       o.spot = { at: now, until: now + 18000, ids: b.ids, names: names, gems: r.gems };
     } else if (b.op === 'spotEnd') { if (o.spot) o.spot.until = Math.min(o.spot.until, now); }
+    else if (b.op === 'notice') o.notice = { text: String(b.text).slice(0, 60), at: now, until: b.min ? now + b.min * 60000 : now + 12 * 3600e3 };
+    else if (b.op === 'noticeEnd') { if (o.notice) o.notice.until = now; }
+    else if (b.op === 'bonus') {
+      var who = D.arrived.filter(function (id) { var st2 = D.students.find(function (s) { return s.id === id; }); return st2 && st2.classId === b.classId; });
+      who.forEach(function (id) { D.students.find(function (s) { return s.id === id; }).gems += b.amount; });
+      o.cheer = { at: now, amount: b.amount, n: who.length }; r.n = who.length;
+    }
     o.ver++;
     try { localStorage.setItem('pm_mock_live', JSON.stringify(o)); } catch (e) { /* 무시 */ }
     r.live = o;

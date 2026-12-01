@@ -135,6 +135,8 @@
         <button class="pb" data-act="end">🔔 수업 끝내기<small>2초 뒤 끝</small></button>
         <button class="pb" data-act="brk">☕ 쉬는 시간 1분 테스트<small>수업 중으로 바꾼 뒤 1분 쉼</small></button>
         <button class="pb" data-act="bday">🎂 생일 축하 테스트<small>스포트라이트 18초 · 한 번 더 = 끝</small></button>
+        <button class="pb" data-act="notice">📢 공지 테스트<small>모니터 위에 한 줄 공지</small></button>
+        <button class="pb" data-act="bonus">🌟 반 전체 보너스<small>도착한 사람 모두 💎 +5</small></button>
       </div>
 
       <h3>방 · 인원 · 강사진</h3>
@@ -149,7 +151,7 @@
         <button class="pb wide danger" data-act="reset">↺ 테스트 데이터 처음으로</button>
       </div>
 
-      <div class="hint">입구 비밀번호: <b>아무 6자리</b> (예: 123456)<br><b>000000</b> = 틀린 비밀번호 확인용<br>모니터 단축키: <kbd>N</kbd> 도착 <kbd>S</kbd> 꾸미기 <kbd>K</kbd> 12초 뒤 <kbd>J</kbd> 70초 뒤 <kbd>E</kbd> 끝 <kbd>X</kbd> 1분 쉬는 시간 · 실제 사이트에도 있는 키: <kbd>B</kbd> 쉬는 시간 <kbd>H</kbd> 생일 축하 <kbd>M</kbd> 소리<br>모니터 오른쪽 아래 <b>퀵 독(▶ 수업 시작 / ■ 수업 끝 · 전체 화면 · 설정)</b>은 실제 사이트에도 있는 기능이에요. 설정 메뉴는 <kbd>Esc</kbd>.</div>
+      <div class="hint">입구 비밀번호: <b>아무 6자리</b> (예: 123456)<br><b>000000</b> = 틀린 비밀번호 확인용<br>모니터 단축키: <kbd>N</kbd> 도착 <kbd>S</kbd> 꾸미기 <kbd>K</kbd> 12초 뒤 <kbd>J</kbd> 70초 뒤 <kbd>E</kbd> 끝 <kbd>X</kbd> 1분 쉬는 시간 <kbd>U</kbd> 공지 <kbd>G</kbd> 반 전체 보너스 · 실제 사이트에도 있는 키: <kbd>B</kbd> 쉬는 시간 <kbd>H</kbd> 생일 축하 <kbd>N</kbd> 공지 <kbd>M</kbd> 소리<br>모니터 오른쪽 아래 <b>퀵 독(▶ 수업 시작 / ■ 수업 끝 · 전체 화면 · 설정)</b>은 실제 사이트에도 있는 기능이에요. 설정 메뉴는 <kbd>Esc</kbd>.</div>
       <p class="log" id="log"></p>
     </aside>
 
@@ -248,7 +250,7 @@
     document.addEventListener('keydown', function (e) {
       if (/^(INPUT|SELECT|TEXTAREA)$/.test((e.target && e.target.tagName) || '')) return;
       var k = (e.key || '').toLowerCase();
-      if (['n', 's', 'k', 'j', 'e', 'h', 'x'].indexOf(k) >= 0) stageKey(k);
+      if (['n', 's', 'k', 'j', 'e', 'h', 'x', 'g'].indexOf(k) >= 0) stageKey(k);
     });
     function editDb(fn) {
       try {
@@ -270,6 +272,14 @@
       soon: function () { if (stageKey('k')) log('12초 뒤 수업이 시작돼요 (2분짜리).'); },
       brk: function () { if (stageKey('x')) log('수업 중으로 바꾼 뒤 1분 쉬는 시간을 시작해요. 끝나기 1분 전부터 주황색, 10초 전 카운트다운 → 교실로 돌아가요.'); },
       bday: function () { if (stageKey('h')) log('생일 축하 스포트라이트! 소리는 모니터 화면을 한 번 클릭해야 나요. (생일인 출석자가 없으면 마지막 도착자로)'); },
+      notice: function () {
+        try {
+          var w = $('f-stage').contentWindow;
+          w.PM.mockLiveAct({ op: 'notice', text: '간식은 뒤쪽 테이블에 있어요 🍪', min: 1 }, function () { return null; });
+          log('모니터에 1분짜리 공지를 띄워요 (4초 안). 공지 오른쪽 ✕ 또는 퀵 독에서 내릴 수 있어요.');
+        } catch (e) { log('모니터 화면이 아직 열리지 않았어요.'); }
+      },
+      bonus: function () { if (stageKey('g')) log('도착한 사람 모두 💎 +5 · 모니터에 꽃가루와 축하 배너. (실제 사이트에서는 관리자 화면에서만 줄 수 있어요)'); },
       soon70: function () { if (stageKey('j')) log('70초 뒤 수업이 시작돼요.'); },
       end: function () {
         if (stageReady && stagePhase() !== 'class') { log('지금은 수업 중이 아니에요. "지금 수업 중"이나 "12초 뒤 시작"을 먼저 눌러 주세요.'); return; }

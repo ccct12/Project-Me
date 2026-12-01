@@ -67,6 +67,7 @@
       <button type="button" id="dock-end" hidden>■ 수업 끝</button>
       <button type="button" id="dock-break" hidden title="쉬는 시간 (B)">☕ 쉬는 시간</button>
       <button type="button" id="dock-bday" title="생일 축하 (H)">🎂 생일 축하<i class="dot" id="dock-bday-dot" hidden></i></button>
+      <button type="button" id="dock-notice" title="한 줄 공지 (N)">📢 공지</button>
       <button type="button" id="dock-sound" title="소리 (M)">🔊 소리</button>
       <button type="button" id="dock-full" title="전체 화면 (F)">⛶ 전체 화면</button>
       <button type="button" id="dock-menu" title="설정 (Esc)">⚙ 설정</button>
@@ -98,6 +99,16 @@
       <label class="brk-pop-chk"><input type="checkbox" id="brk-extend" checked> 쉬는 시간만큼 수업 끝 시각 미루기</label>
       <button type="button" class="brk-pop-close" id="brk-close">닫기</button>
     </div>
+    <div class="brk-pop ntc-pop" id="ntc-pop" hidden>
+      <p class="brk-pop-t">📢 한 줄 공지</p>
+      <input id="ntc-text" type="text" maxlength="60" placeholder="예: 간식은 뒤쪽 테이블에 있어요 🍪" aria-label="공지 내용">
+      <div class="brk-pop-row">
+        <select id="ntc-min" aria-label="공지 시간"><option value="0">내릴 때까지</option><option value="5">5분</option><option value="10" selected>10분</option><option value="30">30분</option><option value="60">1시간</option></select>
+        <button type="button" id="ntc-go">📢 띄우기</button>
+      </div>
+      <button type="button" class="brk-pop-close" id="ntc-close">닫기</button>
+    </div>
+    <div class="notice" id="notice" hidden><span>📢</span><b id="notice-t"></b><button type="button" id="notice-x" aria-label="공지 내리기">✕</button></div>
     <div class="brk" id="brk" hidden>
       <div class="brk-t"><span>☕ 쉬는 시간</span><b id="brk-left">--:--</b><small>남음</small></div>
       <div class="brk-bar"><i id="brk-bar"></i></div>

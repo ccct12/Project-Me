@@ -169,10 +169,22 @@ function recordAttendance_(st, me, s, now) {
   const bonus = earlyBonus_(s, order);
   const first = mine.length ? 0 : setNum_(s, '첫출석보석', 10);
   const points = setNum_(s, '출석보석', 10) + bonus + first;
-  sheet_(SHEETS.ATTEND).appendRow([now, kstDate_(date), st.id, String(st.row[ST.NAME]), classId, order, points, me.info.id]);
+  const newRow = [now, kstDate_(date), st.id, String(st.row[ST.NAME]), classId, order, points, me.info.id];
+  sheet_(SHEETS.ATTEND).appendRow(newRow);
   st.sh.getRange(st.rowNum, ST.LAST + 1).setValue(now);
   forget_(SHEETS.ATTEND);
-  return { already: false, order: order, bonus: bonus, first: first, points: points, avatar: avatarOf_(st.row) };
+  // 연속 출석: 3주 이상이면 특별 배너, 새로 한 주를 채운 날(3주째부터)엔 보너스 보석
+  const n = streakFn_(classId, rows.concat([newRow]))(st.id), per = perWeek_(classId), weeks = Math.floor(n / per);
+  const streak = { n: n, weeks: weeks, bonus: 0 };
+  if (weeks >= 3 && n % per === 0) {
+    const why = STREAK_WHY + ' ' + weeks + '주 (' + date + ')';
+    const amount = setNum_(s, '개근보석', 5);
+    const dup = readRows_(gemSheet_(), GL.N).some(function (r) { return String(r[GL.SID]).trim() === st.id && String(r[GL.WHY]) === why; });
+    if (amount && !dup) { addGems_(st.id, String(st.row[ST.NAME]), amount, why, me.info.id); streak.bonus = amount; }
+  }
+  const av = avatarOf_(st.row);
+  if (weeks >= 3) av.streakWeeks = weeks;
+  return { already: false, order: order, bonus: bonus, first: first, points: points, avatar: av, streak: streak };
 }
 
 /** 설정 숫자 (빈칸이면 기본값, 0은 0) */
@@ -243,6 +255,7 @@ function todayArrivals_(classId, date) {
   const rows = readRows_(sheet_(SHEETS.ATTEND), AT.N);
   const byId = {};
   readRows_(sheet_(SHEETS.STUDENT), ST.N).forEach(function (r) { byId[String(r[ST.ID]).trim()] = r; });
+  const streak = streakFn_(classId, rows), per = perWeek_(classId);
   return rows
     .filter(function (a) { return dateKey_(a[AT.DATE]) === date && String(a[AT.CLASS] || '').trim() === classId; })
     .sort(function (a, b) { return (Number(a[AT.ORDER]) || 0) - (Number(b[AT.ORDER]) || 0); })
@@ -253,6 +266,8 @@ function todayArrivals_(classId, date) {
       av.order = Number(a[AT.ORDER]) || 0;
       av.time = timeOf_(a[AT.TIME]);
       av.today = Number(a[AT.POINTS]) || 0;
+      const w = Math.floor(streak(id) / per);
+      if (w >= 3) av.streakWeeks = w;
       return av;
     });
 }
@@ -312,6 +327,24 @@ function sLive_(req, s) {
       o.spot.gems = res.gems;
     } else if (req.op === 'spotEnd') {
       if (o.spot) o.spot.until = Math.min(o.spot.until, now);
+    } else if (req.op === 'notice') {
+      // 한 줄 공지: min 0 = 오늘 끝까지(✕로 내림), 1~180분
+      const text = String(req.text || '').replace(/\s+/g, ' ').trim().slice(0, 60);
+      const min = Math.round(Number(req.min) || 0);
+      if (!text || min < 0 || min > 180) fail_('BAD_REQUEST');
+      o.notice = { text: text, at: now, until: min ? now + min * 60000 : kstDate_(addDays_(todayKST_(), 1)).getTime() };
+    } else if (req.op === 'noticeEnd') {
+      if (o.notice) o.notice.until = now;
+    } else if (req.op === 'bonus') {
+      // 반 전체 보너스: 오늘 도착한 사람 모두에게 (관리자·강사 계정만 · 모니터 기기 계정은 안 됨)
+      if (me.info.role === DEVICE) fail_('DEVICE_ONLY');
+      const amount = Math.round(Number(req.amount));
+      if (!(amount >= 1 && amount <= 50)) fail_('BAD_REQUEST');
+      const arrived = todayArrivals_(cls.id, todayKST_());
+      if (!arrived.length) fail_('NOT_FOUND');
+      addGemsMany_(arrived.map(function (a) { return [a.id, a.name]; }), amount, '🌟 반 전체 보너스', me.info.id);
+      o.cheer = { at: now, amount: amount, n: arrived.length };
+      res.n = arrived.length;
     } else fail_('BAD_REQUEST');
     res.live = liveSave_(cls.id, o);
     return res;
@@ -338,6 +371,40 @@ function bdayGems_(row, s, me) {
   if (got) return 0;
   addGems_(id, String(row[ST.NAME]).trim(), n, BDAY_WHY + ' (' + today.slice(0, 4) + ')', me.info.id);
   return n;
+}
+
+/** 여러 명에게 같은 보석 (보석기록 탭에 한 번에 여러 줄) */
+function addGemsMany_(people, delta, why, by) {
+  if (!people.length) return;
+  const sh = gemSheet_(), now = new Date(), d = kstDate_(todayKST_());
+  sh.getRange(sh.getLastRow() + 1, 1, people.length, GL.N).setValues(people.map(function (p) { return [now, d, p[0], p[1], delta, safeText_(String(why)), by]; }));
+  forget_(SHEETS.GEM);
+  delete MEMO.__gems;
+}
+
+// ───────────────────────────── 연속 출석 (개근) ─────────────────────────────
+// '수업한 날' = 그 반에서 한 명이라도 출석한 날 → 휴강한 날은 저절로 빠짐 (따로 적을 필요 없음)
+// 가장 최근 수업한 날부터 거꾸로 세어, 빠짐없이 온 횟수. 주 = 횟수 ÷ 그 반 주당 수업 횟수
+const STREAK_WHY = '🔥 연속 개근';
+function streakFn_(classId, rows) {
+  const days = {}, byId = {};
+  rows.forEach(function (a) {
+    if (String(a[AT.CLASS] || '').trim() !== classId) return;
+    const d = dateKey_(a[AT.DATE]), id = String(a[AT.SID]).trim();
+    days[d] = 1;
+    (byId[id] || (byId[id] = {}))[d] = 1;
+  });
+  const list = Object.keys(days).sort().reverse();
+  return function (id) {
+    const mine = byId[id] || {};
+    let n = 0;
+    for (let i = 0; i < list.length; i++) { if (mine[list[i]]) n++; else break; }
+    return n;
+  };
+}
+function perWeek_(classId) {
+  const c = classes_().find(function (x) { return x.id === classId; });
+  return Math.max(1, c && c.days ? c.days.length : 1);
 }
 
 /** 관리자 현황용: 이 반에서 오늘 생일인 사람 (도착 여부 포함) */

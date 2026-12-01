@@ -36,16 +36,18 @@
     $('menu-end').addEventListener('click', function () { manualEnd(); $('menu').hidden = true; });
     $('menu-sched').addEventListener('click', function () { S.testSched = null; S.manualDay = null; $('menu').hidden = true; });
     $('menu-logout').addEventListener('click', function () { client.logout().then(function () { location.reload(); }); });
-    // 단축키: F 전체 화면 · Esc 설정 메뉴 · B 쉬는 시간 · H 생일 축하 · M 소리 켜기/끄기 (입력칸에서는 무시)
+    // 단축키: F 전체 화면 · Esc 설정 메뉴 · B 쉬는 시간 · H 생일 축하 · M 소리 켜기/끄기 · N 공지(미리보기에선 U) (입력칸에서는 무시)
     document.addEventListener('keydown', function (e) {
       if (e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|SELECT|TEXTAREA)$/.test((e.target && e.target.tagName) || '') || (e.target && e.target.isContentEditable)) return;
       var k = (e.key || '').length === 1 ? e.key.toLowerCase() : e.key;
       if (k === 'f') toggleFull();
-      if (k === 'Escape') { if (!$('brk-pop').hidden) $('brk-pop').hidden = true; else if ($('menu').hidden) openMenu(); else $('menu').hidden = true; }
+      if (k === 'Escape') { if (!$('ntc-pop').hidden) $('ntc-pop').hidden = true; else if (!$('brk-pop').hidden) $('brk-pop').hidden = true; else if ($('menu').hidden) openMenu(); else $('menu').hidden = true; }
       if (k === 'b') breakKey();
       if (k === 'h') bdayKey();
       if (k === 'm') toggleSound();
-      if (!PM.MOCK) return;
+      if (!PM.MOCK) { if (k === 'n') noticeKey(); return; }
+      if (k === 'u') noticeKey();
+      if (k === 'g') live({ op: 'bonus', amount: 5 });
       if (k === 'x') testBreak();
       if (k === 'n') { PM.mockAddRandom(); poll(); }
       if (k === 's') { PM.mockShopRandom(); poll(); }
@@ -60,6 +62,11 @@
     $('dock-break').addEventListener('click', breakKey);
     $('dock-bday').addEventListener('click', bdayKey);
     $('dock-sound').addEventListener('click', toggleSound);
+    $('dock-notice').addEventListener('click', noticeKey);
+    $('ntc-go').addEventListener('click', sendNotice);
+    $('ntc-text').addEventListener('keydown', function (e) { if (e.key === 'Enter') sendNotice(); });
+    $('ntc-close').addEventListener('click', function () { $('ntc-pop').hidden = true; });
+    $('notice-x').addEventListener('click', function () { live({ op: 'noticeEnd' }); });
     document.querySelectorAll('#brk-pop [data-min]').forEach(function (b) { b.addEventListener('click', function () { startBreak(Number(b.getAttribute('data-min'))); }); });
     $('brk-go').addEventListener('click', function () { startBreak(Number($('brk-min').value)); });
     $('brk-min').addEventListener('keydown', function (e) { if (e.key === 'Enter') startBreak(Number($('brk-min').value)); });
@@ -427,11 +434,12 @@
   function hello(a) {
     var box = $('hello');
     $('hello-av').innerHTML = avatarSvg(a, 'happy');
-    $('hello-name').textContent = a.name + ' 도착!';
+    $('hello-name').textContent = a.streakWeeks >= 3 ? '🔥 ' + a.streakWeeks + '주 연속 개근! ' + a.name + ' 도착!' : a.name + ' 도착!';
     var sub = a.order + '번째';
     if (a.order <= 3) sub += ' · ' + ['🥇 금왕관', '🥈 은왕관', '🥉 동왕관'][a.order - 1];
     if (a.today) sub += ' · 💎 +' + a.today;
     if (a.bday) sub += ' · 🎂 생일 축하해요!';
+    $('hello').classList.toggle('streak', a.streakWeeks >= 3);
     $('hello-sub').textContent = sub;
     var hl = A.line(a);
     $('hello-line').textContent = hl ? '“' + hl + '”' : '';
@@ -682,6 +690,46 @@
     setTimeout(function () { live({ op: 'break', min: 1, extend: true }); }, S.scene === 'class' ? 0 : 2500);
   }
 
+  // ── 한 줄 공지 ──
+  function noticeKey() {
+    var nt = S.live && S.live.notice;
+    if (nt && nowMs() < nt.until) { live({ op: 'noticeEnd' }); return; }
+    var pop = $('ntc-pop');
+    pop.hidden = !pop.hidden;
+    if (!pop.hidden) { $('menu').hidden = true; $('brk-pop').hidden = true; setTimeout(function () { $('ntc-text').focus(); }, 30); }
+  }
+  function sendNotice() {
+    var t = $('ntc-text').value.trim();
+    if (!t) { toast('공지 내용을 적어 주세요'); return; }
+    $('ntc-pop').hidden = true;
+    live({ op: 'notice', text: t, min: Number($('ntc-min').value) }).then(function (r) { if (r) $('ntc-text').value = ''; });
+  }
+  function drawNotice(now) {
+    var nt = S.live && S.live.notice, on = !!(nt && now < nt.until);
+    $('notice').hidden = !on;
+    $('stage').classList.toggle('has-notice', on);
+    if (on && $('notice-t').textContent !== nt.text) $('notice-t').textContent = nt.text;
+    $('dock-notice').textContent = on ? '✕ 공지 내리기' : '📢 공지';
+    $('dock-notice').classList.toggle('on', on);
+  }
+
+  // ── 반 전체 보너스 (관리자 화면에서 누름) ──
+  function syncCheer(now) {
+    var c = S.live && S.live.cheer;
+    if (!c || c.at === S.cheerSeen || now - c.at > 30e3 || S.transitioning) return;
+    S.cheerSeen = c.at;
+    banner('🌟 반 전체 보너스!', '💎 +' + c.amount + ' 보석 · 오늘 온 ' + c.n + '명 모두');
+    confetti(90);
+    chime('cheer');
+    list().forEach(function (m, i) {
+      setTimeout(function () {
+        if (m.state === 'seated') act(m, 'hop', 700);
+        else if (m.tx == null && !m.spotStar) { pz(m, 'happy', 1800); act(m, 'hop', 700); }
+        if (i % 3 === 0) emote(m, '💎', 1800);
+      }, i * 60);
+    });
+  }
+
   // ── 생일 축하 스포트라이트 ──
   var CHEER_LINES = ['생일 축하해!! 🎂', '오늘의 주인공!! ✨', '태어나줘서 고마워 💛', '최고의 하루 보내! 🎉', '축하축하!! 🥳'];
   var CREW_CHEER = ['생일 진심으로 축복해요! 🎂', '오늘 주인공 너무 멋져요! ✨'];
@@ -853,7 +901,7 @@
     if (!canPlay()) return;
     var c = SND.ctx, t = c.currentTime + 0.05, out = c.createGain();
     out.gain.value = 0.5; out.connect(c.destination);
-    var seq = kind === 'start' ? [[784, 0], [988, 0.22], [1175, 0.44], [1568, 0.7]] : [[1319, 0], [1047, 0.6]];
+    var seq = kind === 'start' ? [[784, 0], [988, 0.22], [1175, 0.44], [1568, 0.7]] : kind === 'end' ? [[1568, 0], [1175, 0.25], [988, 0.5], [784, 0.8]] : kind === 'cheer' ? [[1047, 0], [1319, 0.12], [1568, 0.24], [2093, 0.4]] : [[1319, 0], [1047, 0.6]];
     seq.forEach(function (x) { note(c, out, x[0], t + x[1], 1.6, 0.35); });
     soundLabel();
   }
@@ -978,6 +1026,7 @@
     var big = $('big-count');
     var remain = next ? Math.ceil((next.start - now) / 1000) : 99;
     if (next && remain <= 10 && remain >= 1 && S.scene === 'lobby') {
+      if (remain === 10 && big.textContent !== '10') chime('soon');
       if (big.textContent !== String(remain)) { big.textContent = String(remain); big.hidden = false; big.classList.remove('pop'); void big.offsetWidth; big.classList.add('pop'); }
     } else if (!big.hidden && big.textContent !== '') { big.hidden = true; big.textContent = ''; }
 
@@ -987,6 +1036,8 @@
     $('dock-break').hidden = phase !== 'class';
     drawBreak(brk, now);
     syncSpot(now);
+    drawNotice(now);
+    syncCheer(now);
     S.inBreak = !!brk;
     var prev = S.phase;
     S.phase = phase;
@@ -1043,7 +1094,7 @@
     $('big-count').hidden = true;
     var back = sessions().some(function (x) { return x.resumed && nowMs() >= x.start && nowMs() < x.start + 120e3; });
     if (back) { chime('start'); banner('다시 수업 시작!', '자리로 돌아가요 🏃'); }
-    else banner('수업 시작!', '다 같이 교실로 출발 🏃');
+    else { chime('start'); banner('수업 시작!', '다 같이 교실로 출발 🏃'); }
     list().forEach(function (m) { stopWalk(m); });
     var timeout = wait(9000);
     Promise.race([rushOut(), timeout]).then(function () {
@@ -1079,6 +1130,7 @@
       if (S.teacher) say(S.teacher, any(BREAK_LINES), 2400);
       S.staff.forEach(function (t, i) { if (t !== S.teacher) setTimeout(function () { say(t, BREAK_LINES[(i + 1) % BREAK_LINES.length], 2200); }, 700 * i); });
     } else {
+      chime('end');
       banner('수업 끝!', '오늘도 수고했어요 👏');
       if (S.teacher) say(S.teacher, T.end(), 2400);
     }

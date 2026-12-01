@@ -149,8 +149,9 @@
   }
   function mockAv(st) {
     var n = Number(st.look.stage.charAt(2));
-    return { id: st.id, name: st.name, look: st.look, month: Number(st.look.color.slice(0, 2)) || 0, mbti: st.look.face === 'BASIC' ? '' : st.look.face, enn: st.look.prop ? st.look.prop.charAt(1) : '', stage: n, stageName: ['스타터', 'Lv1', 'Lv2', 'Lv3'][n], bday: !!st.bday };
+    return { id: st.id, name: st.name, look: st.look, month: Number(st.look.color.slice(0, 2)) || 0, mbti: st.look.face === 'BASIC' ? '' : st.look.face, enn: st.look.prop ? st.look.prop.charAt(1) : '', stage: n, stageName: ['스타터', 'Lv1', 'Lv2', 'Lv3'][n], bday: !!st.bday, streakWeeks: MOCK_STREAK[st.id] || 0 };
   }
+  var MOCK_STREAK = { S003: 4, S005: 3 };   // 미리보기: 3·5번 학생 = 4주·3주 연속 개근
   function mockArrive(db, st) {
     var order = db.arrivals.length + 1;
     var bonus = [3, 2, 1][order - 1] || 0;
@@ -204,7 +205,11 @@
         var st = byId(b.sid);
         var had = db.arrivals.find(function (a) { return a.id === b.sid; });
         if (had) Object.assign(r, { already: true, order: had.order, points: had.today, avatar: mockAv(st) });
-        else { var x = mockArrive(db, st); Object.assign(r, { already: false, order: x.order, bonus: x.bonus, first: 0, points: x.points, avatar: mockAv(st) }); }
+        else {
+          var x = mockArrive(db, st), sw = MOCK_STREAK[st.id] || 0;
+          if (sw) st.gems += 5;
+          Object.assign(r, { already: false, order: x.order, bonus: x.bonus, first: 0, points: x.points, avatar: mockAv(st), streak: { n: sw * 2, weeks: sw, bonus: sw ? 5 : 0 } });
+        }
         r.shop = { key: 'mockshop' + st.id, until: Date.now() + 600e3 };
         r.state = mockState(st);
       } else if (b.action === 'kShop' || b.action === 'kBuy' || b.action === 'kEquip') {
@@ -229,6 +234,7 @@
           r.talkVer = 'mock-crew';
         }
       } else if (b.action === 'sLive') {
+        if (b.op === 'bonus' && !b.arrived) b.arrived = db.arrivals.map(function (a) { return a.id; });
         r.live = mockLiveAct(b, function (id) { var st3 = byId(id); return st3 && { id: id, name: st3.name, gem: function (n) { st3.gems += n; } }; });
         if (b.op === 'spot') r.gems = r.live.spot.gems;
       }
@@ -269,6 +275,16 @@
       });
       o.spot = { at: now, until: now + 18000, ids: ids, names: names, gems: gems };
     } else if (b.op === 'spotEnd') { if (o.spot) o.spot.until = Math.min(o.spot.until, now); }
+    else if (b.op === 'notice') {
+      var text = String(b.text || '').replace(/\s+/g, ' ').trim().slice(0, 60), mn = Math.round(Number(b.min) || 0);
+      if (!text) throw err('BAD_REQUEST');
+      o.notice = { text: text, at: now, until: mn ? now + mn * 60000 : now + 12 * 3600e3 };
+    } else if (b.op === 'noticeEnd') { if (o.notice) o.notice.until = now; }
+    else if (b.op === 'bonus') {
+      var ids = (b.arrived || []);
+      ids.forEach(function (id) { var w2 = who(id); if (w2) w2.gem(Number(b.amount)); });
+      o.cheer = { at: now, amount: Number(b.amount), n: b.n || ids.length };
+    }
     else throw err('BAD_REQUEST');
     o.ver++;
     store(LIVE_KEY, JSON.stringify(o));
