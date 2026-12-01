@@ -39,6 +39,15 @@
     });
     setInterval(function () { if (!$('kiosk').hidden && $('pin').hidden && $('done').hidden && !S.shop) loadRoster(true); }, 30000);
     setInterval(drawBreak, 1000);
+    // 쉬는 시간 등은 5초마다 가볍게 확인 (명단은 30초마다)
+    setInterval(function () {
+      if ($('kiosk').hidden || !S.roster || document.hidden) return;
+      client.call('kLive', { classId: S.classId }).then(function (r) {
+        S.roster.live = r.live;
+        if (r.now) S.clockOff = r.now - Date.now();   // 태블릿 시계가 틀려도 서버 시각 기준으로
+        drawBreak();
+      }).catch(function () { /* 다음 확인 때 다시 */ });
+    }, 5000);
     document.addEventListener('visibilitychange', function () { if (!document.hidden && !$('kiosk').hidden) loadRoster(true); });
     if (!client.signedIn()) return showLogin('');
     start();

@@ -233,6 +233,8 @@
           r.crew = sp.map(function (s, i) { return { spot: s, pic: pc[i], name: (nm[i] || '').trim() }; }).filter(function (c) { return c.name; });
           r.talkVer = 'mock-crew';
         }
+      } else if (b.action === 'kLive') {
+        r.live = mockLive(); r.now = Date.now();
       } else if (b.action === 'sLive') {
         if (b.op === 'bonus' && !b.arrived) b.arrived = db.arrivals.map(function (a) { return a.id; });
         r.live = mockLiveAct(b, function (id) { var st3 = byId(id); return st3 && { id: id, name: st3.name, gem: function (n) { st3.gems += n; } }; });
@@ -260,6 +262,7 @@
       var min = Math.round(Number(b.min));
       if (!(min >= 1 && min <= 30) || cur) throw err('BAD_REQUEST');
       o.brks.push({ s: now, e: now + min * 60000, x: b.extend !== false });
+      if (o.spot && now < o.spot.until) o.spot.until = now;
     } else if (b.op === 'breakAdd') {
       if (!cur) throw err('BAD_REQUEST');
       cur.e = Math.min(cur.e + Math.round(Number(b.min)) * 60000, cur.s + 3600e3);

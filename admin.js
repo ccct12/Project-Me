@@ -209,6 +209,24 @@
       if (!hit && c.isConnected) { clear(c); c.appendChild(h('div', { class: 'empty-box' }, errText(e), h('br'), h('button', { class: 'btn sm', style: 'margin-top:10px', onclick: refresh }, '다시 시도'))); } else toast(errText(e), true);
     });
   }
+  /** 이름 찾기: 글자 그대로 또는 초성(예: ㅈㅎ → 정하윤·지호) */
+  var CHO = 'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ';
+  function choOf(t) { return Array.prototype.map.call(t, function (ch) { var c = ch.charCodeAt(0) - 0xAC00; return c >= 0 && c < 11172 ? CHO.charAt(Math.floor(c / 588)) : ch; }).join(''); }
+  function matchName(name, q) {
+    var n = String(name).replace(/\s/g, '');
+    if (n.indexOf(q) >= 0) return true;
+    return /^[ㄱ-ㅎ]+$/.test(q) && choOf(n).indexOf(q) >= 0;
+  }
+  /** 현황을 연 뒤 다른 탭 데이터를 미리 받아 두기 → 처음 눌러도 바로 보임 (이미 받은 건 건너뜀) */
+  function prefetch() {
+    if (prefetch.done) return;
+    prefetch.done = true;
+    setTimeout(function () {
+      [['students', 'aStudents'], ['themes', 'aThemes']].reduce(function (p, x) {
+        return p.then(function () { if (S.cache[x[0]]) return; return api(x[1], {}, true).then(function (r) { if (!S.cache[x[0]]) S.cache[x[0]] = r; }).catch(function () { /* 그 탭을 열 때 다시 */ }); });
+      }, Promise.resolve());
+    }, 1200);
+  }
   function invalidate() { Array.prototype.forEach.call(arguments, function (k) { delete S.cache[k]; }); }
 
   function screenLinks() {
@@ -224,9 +242,11 @@
     var box = h('div');
     c.appendChild(box);
     load('dash', 'aDash', {}, function (r) {
+      prefetch();
       box.appendChild(h('p', { class: 'small muted', style: 'margin:4px 2px 12px' }, kDate(r.date) + ' · 입구 태블릿에서 출석하면 여기와 교육장 모니터에 바로 보여요.'));
       if (!r.classes.length) { box.appendChild(h('div', { class: 'card empty-box' }, '담당 반이 없어요. 총괄 관리자에게 담당 반 지정을 요청하세요.')); return; }
-      r.classes.forEach(function (k) {
+      // 오늘 수업 있는 반 먼저 (같으면 도착한 사람이 많은 반 먼저) · 수업 없는 날 반의 '오늘 진행' 패널은 접어 둠
+      r.classes.slice().sort(function (a, b) { return (b.isClassDay - a.isClassDay) || (b.arrived.length - a.arrived.length); }).forEach(function (k) {
         var total = k.arrived.length + k.missing.length;
         var pct = total ? Math.round(k.arrived.length / total * 100) : 0;
         var card = h('div', { class: 'card cls-card' },
@@ -240,7 +260,10 @@
               h('div', { class: 'arrive-t' }, h('b', null, a.order + '. ' + a.name), h('span', null, hhmm(a.time) + ' · 💎 +' + (a.today || 0))));
           })));
         }
-        card.appendChild(livePanel(k));
+        var lp = livePanel(k);
+        var busy = (k.live && ((k.live.brks || []).some(function (b) { return Date.now() < b.e; }) || (k.live.notice && Date.now() < k.live.notice.until)));
+        if (k.isClassDay || busy) card.appendChild(lp);
+        else card.appendChild(h('details', { class: 'live-fold' }, h('summary', null, '오늘은 수업 없는 날 · 생일·공지·보너스·쉬는 시간 펼치기'), lp));
         if (k.missing.length) {
           card.appendChild(h('div', { class: 'small muted', style: 'margin:12px 0 6px' }, '아직 안 온 사람 ' + k.missing.length + '명 — 비밀번호(생년월일)를 잊었으면 이름을 눌러 직접 출석'));
           card.appendChild(h('div', { class: 'seg' }, k.missing.map(function (m) {
@@ -363,7 +386,7 @@
   // ───────────────────────────── 수강생 ─────────────────────────────
   function renderStudents(c) {
     var f = S.filters;
-    var search = h('input', { class: 'search', type: 'search', placeholder: '이름으로 찾기', value: f.q });
+    var search = h('input', { class: 'search', type: 'search', placeholder: '이름 또는 초성 (예: ㅈㅎ)', value: f.q });
     var stat = h('div', { class: 'filters' }, [['', '전체'], ['활성', '활성'], ['중지', '중지'], ['lock', '잠김'], ['starter', '아직 스타터']].map(function (o) {
       return h('button', { class: f.sStatus === o[0] ? 'on' : '', onclick: function () { f.sStatus = o[0]; refresh(); } }, o[1]);
     }));
@@ -380,7 +403,7 @@
         if (f.sStatus === 'lock') { if (!s.locked) return false; }
         else if (f.sStatus === 'starter') { if (ownCount(s.own)) return false; }
         else if (f.sStatus && s.status !== f.sStatus) return false;
-        return !q || s.name.replace(/\s/g, '').indexOf(q) >= 0;
+        return !q || matchName(s.name, q);
       }).sort(function (a, b) { return a.name.localeCompare(b.name, 'ko'); });
       box.appendChild(h('div', { class: 'small muted', style: 'margin:0 2px 8px' }, list.length + '명'));
       if (!list.length) { box.appendChild(h('div', { class: 'card empty-box' }, data.students.length ? '해당하는 수강생이 없어요.' : '아직 수강생이 없어요. "+ 수강생 추가"로 등록하세요.')); return; }
@@ -1066,7 +1089,7 @@
   function mockLiveAct(b, D) {
     var o = mockLive(), now = Date.now(), r = {};
     var cur = o.brks.filter(function (x) { return now < x.e; })[0];
-    if (b.op === 'break') { if (cur) throw err('BAD_REQUEST'); o.brks.push({ s: now, e: now + b.min * 60000, x: b.extend !== false }); }
+    if (b.op === 'break') { if (cur) throw err('BAD_REQUEST'); o.brks.push({ s: now, e: now + b.min * 60000, x: b.extend !== false }); if (o.spot && now < o.spot.until) o.spot.until = now; }
     else if (b.op === 'breakAdd') { if (cur) cur.e += b.min * 60000; }
     else if (b.op === 'breakEnd') { if (cur) cur.e = now; }
     else if (b.op === 'spot') {

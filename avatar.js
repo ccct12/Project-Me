@@ -170,9 +170,23 @@
   }
 
   /** 그리기 예약 (한 번에 하나씩, 화면이 버벅이지 않게) */
+  // 그려 둔 그림은 최대 MAX_KEEP장만 기억 (하루 종일 켜 둬도 메모리가 계속 늘지 않게) · 오래 안 쓴 것부터, 화면에 있는 건 남김
+  var MAX_KEEP = 240, used = [];
+  function touch(key) { var i = used.indexOf(key); if (i >= 0) used.splice(i, 1); used.push(key); }
+  function trim() {
+    if (used.length <= MAX_KEEP) return;
+    var onScreen = {};
+    document.querySelectorAll('canvas.pmc-img[data-avk]').forEach(function (c) { onScreen[c.getAttribute('data-avk')] = 1; });
+    for (var i = 0; i < used.length && used.length > MAX_KEEP; ) {
+      var k = used[i];
+      if (onScreen[k]) { i++; continue; }
+      delete urls[k]; used.splice(i, 1);
+    }
+  }
   function want(lk, pose, res, first) {
     var key = keyOf(lk, pose, res);
-    if (urls[key] || jobs.some(function (j) { return j.key === key; })) return key;
+    if (urls[key]) { touch(key); return key; }
+    if (jobs.some(function (j) { return j.key === key; })) return key;
     var job = { key: key, lk: lk, pose: pose, res: res || RES };
     if (first) jobs.unshift(job); else jobs.push(job);
     pump();
@@ -184,6 +198,7 @@
     var j = jobs.shift();
     draw(j.lk, j.pose, j.res).then(function (cv) {
       urls[j.key] = cv;
+      touch(j.key); trim();
       paint();
     }).catch(function (e) { if (global.console) console.warn(e); }).then(function () {
       working = false;
@@ -219,6 +234,7 @@
     var lk = lookOf(av);
     ['idle', 'walk'].forEach(function (p) { want(lk, p, res); });
     if (lk.pose) want(lk, lk.pose, res);   // 뽐내기 포즈도 미리
+    if (lk.bday) ['happy', 'dance'].forEach(function (p) { want(lk, p, res); });   // 생일 축하 때 바로 보이게
   }
   function setRes(n) { RES = n; }
 

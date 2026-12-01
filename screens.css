@@ -39,8 +39,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .room-board { position: absolute; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; color: #F4F8F2; font-family: "Pretendard Variable", sans-serif; padding: 1cqw 2cqw; gap: .3cqw; text-shadow: 0 0 .3cqw rgba(255, 255, 255, .25); }
 .rb-kicker { color: #FFE58A; font-weight: 700; font-size: 1.3cqw; }
 .rb-title { font-size: 2.9cqw; font-weight: 800; line-height: 1.15; word-break: keep-all; }
-.rb-phrase { font-size: 1.35cqw; opacity: .9; }
-.rb-motto { font-family: Georgia, serif; font-size: 1.1cqw; opacity: .65; margin-top: .4cqw; }
+.rb-phrase { font-size: 1.35cqw; line-height: 1.4; opacity: .9; }
+.rb-motto { font-family: Georgia, serif; font-size: 1.1cqw; opacity: .65; margin-top: 1cqw; }
 .stage-crowd { position: absolute; inset: 0; }
 .stage-fx { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
 .stage-fx i { position: absolute; bottom: -10px; width: 6px; height: 6px; border-radius: 50%; animation: rise linear infinite; opacity: 0; }
@@ -187,9 +187,9 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .stage-count b { font-size: 2.4cqw; font-variant-numeric: tabular-nums; }
 .stage-count span#total { font-size: 1.3cqw; color: var(--ink-2); margin-left: .3cqw; }
 /* 마지막 10초 · 수업 시작 배너 · 장면 전환 */
-.big-count { position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%); font-size: 18cqw; font-weight: 900; color: #fff; -webkit-text-stroke: .5cqw var(--ink); text-shadow: 0 1cqw 0 var(--ink), 0 2cqw 4cqw rgba(0,0,0,.4); z-index: 3000; pointer-events: none; font-variant-numeric: tabular-nums; }
-.big-count.pop { animation: bigpop .9s cubic-bezier(.2, 1.5, .4, 1); }
-@keyframes bigpop { 0% { transform: translate(-50%, -50%) scale(1.8); opacity: 0; } 30% { opacity: 1; } 100% { transform: translate(-50%, -50%) scale(1); opacity: .95; } }
+.big-count { position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%); font-size: 18cqw; font-weight: 900; line-height: 1; color: #fff; -webkit-text-stroke: .45cqw var(--ink); paint-order: stroke fill; text-shadow: 0 .6cqw 0 rgba(43,38,32,.85), 0 1.6cqw 3cqw rgba(0,0,0,.35); z-index: 3000; pointer-events: none; font-variant-numeric: tabular-nums; }
+.big-count.pop { animation: bigpop .45s cubic-bezier(.2, 1.2, .4, 1); }
+@keyframes bigpop { 0% { transform: translate(-50%, -50%) scale(1.2); opacity: 0; } 35% { opacity: 1; } 100% { transform: translate(-50%, -50%) scale(1); opacity: .95; } }   /* 1.8배에서 줄어들면 바뀐 직후 숫자가 크게 튀어 보여서 1.2배로 */
 .stage-banner { position: absolute; left: 50%; top: 38%; transform: translate(-50%, -50%) scale(.6); background: var(--yellow); color: var(--ink); border: .4cqw solid var(--ink); border-radius: 2cqw; padding: 1.4cqw 4cqw; text-align: center; z-index: 3001; opacity: 0; transition: .45s cubic-bezier(.2, 1.4, .4, 1); box-shadow: 0 1cqw 0 var(--ink), 0 2cqw 4cqw rgba(0,0,0,.35); }
 .stage-banner.show { opacity: 1; transform: translate(-50%, -50%) scale(1); }
 .stage-banner b { display: block; font-size: 6cqw; font-weight: 900; line-height: 1.1; }
@@ -545,9 +545,8 @@ canvas.pmc-img { aspect-ratio: 512 / 640; }
 .brk-bar { height: .6cqw; border-radius: .3cqw; background: #F1E9D8; overflow: hidden; margin: .5cqw 0 .6cqw; }
 .brk-bar i { display: block; height: 100%; width: 0; background: #FFC21A; transition: width .25s linear, background .4s; }
 .brk-msg { margin: 0; font-size: 1.35cqw; font-weight: 700; color: #4B443B; }
-.brk-ctl { display: flex; gap: .5cqw; justify-content: center; margin-top: .7cqw; opacity: .5; transition: opacity .3s; }
-.brk:hover .brk-ctl, .stage.dock-awake .brk-ctl { opacity: 1; }
-.brk-ctl button { border: 1px solid #E8DFCC; background: #FFFBF0; border-radius: .6cqw; padding: .3cqw .8cqw; font-weight: 800; font-size: max(.85cqw, 12px); }
+.brk-ctl { display: flex; gap: .6cqw; justify-content: center; margin-top: .8cqw; }
+.brk-ctl button { border: 1px solid #E8DFCC; background: #FFFBF0; border-radius: .7cqw; padding: .55cqw 1.3cqw; font-weight: 800; font-size: max(1.15cqw, 13px); min-height: 2.6cqw; }
 .brk-ctl button:hover { background: #FFC21A; }
 .brk.warn { border-color: #EA580C; }
 .brk.warn .brk-t b, .brk.warn .brk-msg { color: #EA580C; }
@@ -566,7 +565,7 @@ canvas.pmc-img { aspect-ratio: 512 / 640; }
 .spot-banner b { display: block; font-size: 2.8cqw; font-weight: 900; color: #831843; white-space: nowrap; }
 .spot-banner span { display: block; font-size: 1.3cqw; font-weight: 700; color: #9D174D; margin-top: .2cqw; }
 .spot-banner span:empty { display: none; }
-.spot-banner button { margin-top: .5cqw; border: 0; background: rgba(131,24,67,.12); color: #831843; border-radius: .6cqw; padding: .25cqw .8cqw; font-weight: 800; font-size: max(.8cqw, 12px); opacity: .55; }
+.spot-banner button { margin-top: .6cqw; border: 0; background: rgba(131,24,67,.14); color: #831843; border-radius: .7cqw; padding: .5cqw 1.3cqw; font-weight: 800; font-size: max(1.1cqw, 13px); min-height: 2.5cqw; opacity: .8; }
 .spot-banner button:hover { opacity: 1; }
 .spot-fx { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 2950; }
 .spot-fx i { position: absolute; top: -4%; width: .7cqw; height: 1.1cqw; border-radius: 2px; animation: confetti linear forwards; }
@@ -583,6 +582,9 @@ canvas.pmc-img { aspect-ratio: 512 / 640; }
 .notice button:hover { opacity: 1; }
 .stage.has-notice .stage-foot { visibility: hidden; }
 .stage.has-notice .brk, .stage.has-notice .spot-banner { top: 4.2cqw; }
+/* 생일 축하 배너가 떠 있으면 쉬는 시간 패널은 그 아래로 (겹침 방지) */
+.stage.spot-on .brk { top: 14cqw; }
+.stage.spot-on.has-notice .brk { top: 16cqw; }
 .ntc-pop input { height: 42px; border: 1px solid #E8DFCC; border-radius: 10px; padding: 0 10px; font-size: 1em; font-weight: 700; }
 .ntc-pop select { flex: 1; height: 40px; border: 1px solid #E8DFCC; border-radius: 10px; padding: 0 8px; font-size: 1em; font-weight: 700; background: #fff; }
 .ntc-pop #ntc-go { flex: 1.2; background: #2B2620; color: #fff; border-color: #2B2620; }

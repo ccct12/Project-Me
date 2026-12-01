@@ -296,7 +296,7 @@
   function walkTo(m, x, y, run) {
     if (m.done) m.done(false);
     m.tx = x; m.ty = y;
-    m.speed = run ? 22 + Math.random() * 6 : 6 + Math.random() * 3;
+    m.speed = run ? 22 + Math.random() * 6 : (6 + Math.random() * 3) * (crowded() ? CROWD.speed : 1);
     m.el.classList.add(run ? 'running' : 'walking');
     m.el.classList.remove(run ? 'walking' : 'running');
     if (!m.teacher) pz(m, 'walk');
@@ -339,24 +339,34 @@
 
   /** 말풍선. free=true(로비 혼잣말)면 자리가 날 때만: 동시에 최대 MAX_TALK개 · 옆 사람이 말하는 중이면 쉼 */
   var MAX_TALK = 3;
+  // 사람이 많을 때(15명 이상) 로비를 차분하게: 말풍선 2개·3.5초씩·사라진 뒤 1.8초 쉼, 걷는 사람 4명까지·속도 65%·행동 간격 2배
+  var CROWD = { n: 15, talk: 2, sayMs: 3500, rest: 1800, walkers: 4, speed: 0.65 };
+  function crowded() { return S.scene === 'lobby' && S.order.length >= CROWD.n; }
+  function maxTalk() { return crowded() ? CROWD.talk : MAX_TALK; }
   function say(m, text, ms, free) {
     ms = ms || 2600;
     if (!text || !m) return Promise.resolve();   // 시트에 그 상황 대사가 없거나 그 자리 사람이 꺼져 있으면 조용히
     if (free && (S.spot || !roomToTalk(m))) return Promise.resolve();   // 생일 축하 중에는 혼잣말 쉼
+    if (free && crowded()) ms = Math.max(ms, CROWD.sayMs);
     m.say.textContent = text;
     clampSay(m);
     m.el.classList.add('talking');
     clearTimeout(m.sayT);
     return new Promise(function (res) {
-      m.sayT = setTimeout(function () { m.el.classList.remove('talking'); res(); }, ms);
+      m.sayT = setTimeout(function () {
+        m.el.classList.remove('talking');
+        if (free && crowded()) S.quietUntil = Date.now() + CROWD.rest;
+        res();
+      }, ms);
     });
   }
   function talkers() { return list().filter(function (o) { return o.el.classList.contains('talking'); }); }
   function mateW(y) { return 7.5 * scaleAt(y) * S.crowdK; }   // 캐릭터 한 명 너비 (화면 가로 %)
   function roomToTalk(m, extra) {
     if (S.scene !== 'lobby') return true;
+    if (crowded() && Date.now() < (S.quietUntil || 0)) return false;
     var t = talkers().filter(function (o) { return o !== m; });
-    if (t.length + (extra || 0) >= MAX_TALK) return false;
+    if (t.length + (extra || 0) >= maxTalk()) return false;
     return !t.some(function (o) { return Math.abs(o.x - m.x) < mateW(m.y) * 1.6 && Math.abs(o.y - m.y) < 14; });
   }
   /** 말풍선이 화면 왼쪽·오른쪽 밖으로 나가지 않게 옆으로 밀기 (꼬리는 그대로 머리 위) */
@@ -484,6 +494,8 @@
     if (S.scene !== 'lobby' || S.transitioning || document.hidden || S.spot) return;
     var free = idle();
     if (!free.length) return;
+    S.brainN = (S.brainN || 0) + 1;
+    if (crowded() && S.brainN % 2) return;   // 사람이 많으면 2.6초에 한 번
     if (S.phase === 'soon') { // 수업 1분 전: 문 쪽으로 모이기
       var m0 = any(free);
       var near = m0.x > 54 && m0.y < 85;
@@ -495,6 +507,7 @@
     var stuck = free.filter(function (m) { return roominess(m.x, m.y, m) < 0.6; });
     if (stuck.length) return wander(any(stuck));
     var r = Math.random();
+    if (crowded() && list().filter(function (m) { return m.tx != null; }).length >= CROWD.walkers) { if (r > 0.6) soloAct(any(free)); return; }   // 이미 4명이 걷는 중이면 새로 걷지 않음
     var zones = R.info((S.theme || {}).theme).zones;
     if (zones && r < 0.14) return zoneAct(any(free), any(zones));
     var maxPairs = 1 + Math.floor(list().length / 7);
@@ -591,7 +604,7 @@
       if (S.transitioning || S.scene !== 'lobby') return;
       team.forEach(function (m) { m.dir = m.x < c.x ? 1 : -1; render(m); });
       return wait(400).then(function () {
-        team.forEach(function (m, i) { setTimeout(function () { act(m, 'hop', 700); if (i < MAX_TALK) say(m, g.chorus[i % g.chorus.length], 2000); else emote(m, '✨', 1800); }, i * 120); });   // 말풍선은 최대 3개, 나머지는 이모지
+        team.forEach(function (m, i) { setTimeout(function () { act(m, 'hop', 700); if (i < maxTalk()) say(m, g.chorus[i % g.chorus.length], 2000); else emote(m, '✨', 1800); }, i * 120); });   // 말풍선은 최대 3개, 나머지는 이모지
         floatFx(c.x, c.y - 20, '✨');
         return wait(2400);
       });
@@ -763,6 +776,7 @@
     var inClass = S.scene === 'class';
     var stars = sp.ids.map(function (id) { return S.mates[id]; }).filter(Boolean);
     S.spot = { at: sp.at, stars: stars, timers: [] };
+    $('stage').classList.add('spot-on');
     var names = sp.names.join(', ');
     $('spot-t').textContent = '🎉 오늘은 ' + names + '님의 생일이에요! 🎂';
     var gotNames = sp.names.filter(function (nm, i) { return (sp.gems || [])[i] > 0; });
@@ -824,6 +838,7 @@
     var sp = S.spot;
     if (!sp) return;
     S.spot = null;
+    $('stage').classList.remove('spot-on');
     sp.timers.forEach(function (t) { clearTimeout(t); clearInterval(t); });
     if (sp.song) sp.song();
     $('spot-banner').hidden = true;

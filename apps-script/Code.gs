@@ -85,6 +85,7 @@ function doPost(e) {
 
 const HANDLERS = {
   kRoster: kRoster_,
+  kLive: kLive_,
   kCheckin: kCheckin_,
   sStage: sStage_,
   sLive: sLive_,
@@ -95,6 +96,13 @@ const HANDLERS = {
 
 // ───────────────────────────── 입구 태블릿 ─────────────────────────────
 /** 반 명단: 이름 버튼을 만들 때 씁니다. 동명이인은 생년 두 자리를 붙입니다. */
+/** 입구 태블릿이 5초마다 묻는 가벼운 확인: 진행 중 이벤트(쉬는 시간 등) + 서버 시각 (시트는 안 읽음) */
+function kLive_(req) {
+  const me = staffAuth_(req, true);
+  const cls = pickClass_(me, req.classId);
+  return { live: liveOf_(cls.id), now: Date.now() };
+}
+
 function kRoster_(req) {
   const me = staffAuth_(req, true);
   const cls = pickClass_(me, req.classId);
@@ -310,6 +318,7 @@ function sLive_(req, s) {
       if (!(min >= 1 && min <= 30)) fail_('BAD_REQUEST');
       if (cur) fail_('BAD_REQUEST');
       o.brks.push({ s: now, e: now + min * 60000, x: req.extend !== false });
+      if (o.spot && now < o.spot.until) o.spot.until = now;   // 생일 축하 중이었으면 끝내고 쉬는 시간으로 (배너 겹침 방지)
     } else if (req.op === 'breakAdd') {
       const add = Math.round(Number(req.min));
       if (!cur || !(add >= 1 && add <= 10)) fail_('BAD_REQUEST');
