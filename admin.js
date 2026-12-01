@@ -346,26 +346,29 @@
     // 📢 한 줄 공지
     var nt = live.notice && now < live.notice.until ? live.notice : null;
     if (nt) {
-      dNtc.appendChild(h('div', { class: 'live-row' }, h('b', null, '📢 공지'), h('span', { class: 'small' }, '“' + nt.text + '”' + (nt.until - now < 12 * 3600e3 ? ' · ' + hhmm(nt.until) + '까지' : '')), h('span', { class: 'sp' }),
+      dNtc.appendChild(h('div', { class: 'live-row' }, h('b', null, '📢 공지'), h('span', { class: 'small' }, '“' + nt.text + '”'), h('span', { class: 'sp' }),
         h('button', { class: 'btn sm', onclick: function () { act({ op: 'noticeEnd' }, '공지를 내렸어요'); } }, '✕ 내리기')));
+      dNtc.appendChild(h('div', { class: 'live-row' }, h('span', { class: 'small muted' }, '모니터 맨 위에 표시 중 · ' + (nt.until - now < 12 * 3600e3 ? hhmm(nt.until) + '에 저절로 내려가요' : '내릴 때까지 계속 보여요'))));
     } else {
       var ntIn = h('input', { type: 'text', maxlength: '60', placeholder: '예: 다음 주 화요일은 휴강이에요', class: 'live-text' });
       var ntMin = h('select', { class: 'live-min2' }, [['0', '내릴 때까지'], ['5', '5분'], ['10', '10분'], ['30', '30분'], ['60', '1시간']].map(function (o) { return h('option', { value: o[0] }, o[1]); }));
       ntMin.value = '10';
-      dNtc.appendChild(h('div', { class: 'live-row' }, h('b', null, '📢 공지'), ntIn, ntMin, h('button', { class: 'btn sm dark', onclick: function () {
+      dNtc.appendChild(h('div', { class: 'live-row' }, h('b', null, '📢 공지'), ntIn, h('button', { class: 'btn sm dark', onclick: function () {
         var t = ntIn.value.trim();
         if (!t) { toast('공지 내용을 적어 주세요', true); return; }
         act({ op: 'notice', text: t, min: Number(ntMin.value) }, '📢 모니터에 공지를 띄웠어요');
       } }, '띄우기')));
+      dNtc.appendChild(h('div', { class: 'live-row' }, h('span', { class: 'small' }, '보여 줄 시간'), ntMin, h('span', { class: 'small muted' }, '· 모니터 맨 위에 한 줄로 · 60자까지')));
     }
     // 💎 반 전체 보너스
     var amt = h('select', { class: 'live-min2' }, [5, 10, 20].map(function (n) { return h('option', { value: String(n) }, '+' + n); }));
-    dBonus.appendChild(h('div', { class: 'live-row' }, h('b', null, '🌟 반 보너스'), h('span', { class: 'small muted' }, '오늘 온 ' + k.arrived.length + '명 모두에게'), h('span', { class: 'sp' }), amt,
+    dBonus.appendChild(h('div', { class: 'live-row' }, h('span', { class: 'small muted' }, '누르면 확인창이 떠요 · 모니터에 꽃가루와 축하 배너 · 보석기록 탭에 기록돼요')));
+    dBonus.insertBefore(h('div', { class: 'live-row' }, h('b', null, '🌟 반 보너스'), h('span', { class: 'small' }, '오늘 온 ' + k.arrived.length + '명 모두에게 보석'), h('span', { class: 'sp' }), amt,
       h('button', { class: 'btn sm', onclick: function () {
         if (!k.arrived.length) { toast('아직 도착한 사람이 없어요', true); return; }
         var n = Number(amt.value);
         confirmBox('반 전체 보너스', '오늘 도착한 ' + k.arrived.length + '명 모두에게 보석 +' + n + '개를 줄까요? 모니터에 꽃가루와 축하 배너가 나와요.', '+' + n + ' 주기', function () { return act({ op: 'bonus', amount: n }, ''); });
-      } }, '🌟 보너스 주기')));
+      } }, '🌟 보너스 주기')), dBonus.firstChild);
     // ☕
     var row2 = h('div', { class: 'live-row' }, h('b', null, '☕ 쉬는 시간'));
     if (brk) {
