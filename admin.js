@@ -407,7 +407,8 @@
       } }, it[1]));
     });
     box.appendChild(bar);
-    items.forEach(function (it) { if (open === it[0]) box.appendChild(it[2]); });
+    // 펼침 영역 4개를 같은 자리에 겹쳐 두고 고른 것만 보이게 → 어느 탭을 눌러도 높이가 같음 (가장 높은 것에 맞춤)
+    if (open) box.appendChild(h('div', { class: 'live-drawers' }, items.map(function (it) { it[2].classList.toggle('off', open !== it[0]); return it[2]; })));
     return box;
   }
 

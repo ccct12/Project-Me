@@ -285,3 +285,6 @@ img.ico { display: inline-block; height: 1.15em; width: auto; vertical-align: -.
 @media (max-width: 640px) { .live-bar { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .room-row { display: flex; align-items: center; gap: 6px; margin-top: 2px; }
 .room-sel { height: 30px; border: 1px solid var(--line); border-radius: 8px; padding: 0 6px; background: #fff; font-weight: 700; font-size: 13px; color: var(--ink); }
+.live-drawers { display: grid; border-top: 1px dashed var(--line); }
+.live-drawers > .live-drawer { grid-area: 1 / 1; border-top: 0; align-content: start; }
+.live-drawers > .live-drawer.off { visibility: hidden; }
