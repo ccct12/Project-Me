@@ -65,6 +65,9 @@
     <nav class="stage-dock" id="dock" aria-label="강사용 버튼">
       <button type="button" id="dock-start">▶ 수업 시작</button>
       <button type="button" id="dock-end" hidden>■ 수업 끝</button>
+      <button type="button" id="dock-break" hidden title="쉬는 시간 (B)">☕ 쉬는 시간</button>
+      <button type="button" id="dock-bday" title="생일 축하 (H)">🎂 생일 축하<i class="dot" id="dock-bday-dot" hidden></i></button>
+      <button type="button" id="dock-sound" title="소리 (M)">🔊 소리</button>
       <button type="button" id="dock-full" title="전체 화면 (F)">⛶ 전체 화면</button>
       <button type="button" id="dock-menu" title="설정 (Esc)">⚙ 설정</button>
     </nav>
@@ -81,6 +84,33 @@
       <button type="button" id="menu-logout">이 기기 로그아웃</button>
       <button type="button" id="menu-close">닫기</button>
     </div>
+    <div class="brk-pop" id="brk-pop" hidden>
+      <p class="brk-pop-t">☕ 쉬는 시간</p>
+      <div class="brk-pop-row">
+        <button type="button" data-min="5">5분</button>
+        <button type="button" data-min="10">10분</button>
+        <button type="button" data-min="15">15분</button>
+      </div>
+      <div class="brk-pop-row">
+        <input id="brk-min" type="number" min="1" max="30" step="1" value="10" aria-label="쉬는 시간(분)"><span>분</span>
+        <button type="button" id="brk-go">▶ 시작</button>
+      </div>
+      <label class="brk-pop-chk"><input type="checkbox" id="brk-extend" checked> 쉬는 시간만큼 수업 끝 시각 미루기</label>
+      <button type="button" class="brk-pop-close" id="brk-close">닫기</button>
+    </div>
+    <div class="brk" id="brk" hidden>
+      <div class="brk-t"><span>☕ 쉬는 시간</span><b id="brk-left">--:--</b><small>남음</small></div>
+      <div class="brk-bar"><i id="brk-bar"></i></div>
+      <p class="brk-msg" id="brk-msg">잠깐 쉬고 다시 만나요! 물 한 잔 마시고 오세요 💧</p>
+      <div class="brk-ctl">
+        <button type="button" data-add="1">+1분</button>
+        <button type="button" data-add="5">+5분</button>
+        <button type="button" id="brk-now">▶ 지금 바로 수업 재개</button>
+      </div>
+    </div>
+    <div class="spot-banner" id="spot-banner" hidden><b id="spot-t"></b><span id="spot-s"></span><button type="button" id="spot-stop">■ 축하 끝내기</button></div>
+    <div class="spot-fx" id="spot-fx"></div>
+    <div class="stage-toast" id="toast" hidden></div>
     <div class="stage-offline" id="offline" hidden>연결이 끊겼어요 · 다시 연결하는 중…</div>
   </div>
 

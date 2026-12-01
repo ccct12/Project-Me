@@ -240,6 +240,7 @@
               h('div', { class: 'arrive-t' }, h('b', null, a.order + '. ' + a.name), h('span', null, hhmm(a.time) + ' · 💎 +' + (a.today || 0))));
           })));
         }
+        card.appendChild(livePanel(k));
         if (k.missing.length) {
           card.appendChild(h('div', { class: 'small muted', style: 'margin:12px 0 6px' }, '아직 안 온 사람 ' + k.missing.length + '명 — 비밀번호(생년월일)를 잊었으면 이름을 눌러 직접 출석'));
           card.appendChild(h('div', { class: 'seg' }, k.missing.map(function (m) {
@@ -253,6 +254,73 @@
         box.appendChild(card);
       });
     }, box);
+  }
+
+  /** 오늘 진행: 🎂 생일 축하 스포트라이트 · ☕ 쉬는 시간 (모니터에는 4초 안에 보여요) */
+  function livePanel(k) {
+    var live = k.live || { brks: [], spot: null };
+    var off = (k.now || Date.now()) - Date.now();   // 서버 시계 기준
+    var now = Date.now() + off;
+    var brk = (live.brks || []).filter(function (b) { return now >= b.s && now < b.e; })[0];
+    var spotOn = live.spot && now < live.spot.until;
+    var act = function (body, msg) {
+      return api('sLive', Object.assign({ classId: k.id }, body)).then(function (r) {
+        var g = (r.gems || []).filter(function (x) { return x > 0; });
+        toast(msg + (body.op === 'spot' ? (g.length ? ' · 🎁 보석 +' + g[0] + ' 지급' : ' · 보석은 이미 받았거나 생일 기간이 아니라 안 줬어요') : ''));
+        invalidate('dash'); refresh();
+      });
+    };
+    var box = h('div', { class: 'live-box' });
+    // 🎂
+    var bd = k.bdays || [];
+    var row1 = h('div', { class: 'live-row' }, h('b', null, '🎂 생일'));
+    if (spotOn) row1.appendChild(h('span', { class: 'small' }, '축하 중: ' + live.spot.names.join(', ')));
+    else if (bd.length) row1.appendChild(h('span', { class: 'small' }, '오늘 생일: ' + bd.map(function (b) { return b.name + (b.arrived ? '' : ' (미도착)'); }).join(', ')));
+    else row1.appendChild(h('span', { class: 'small muted' }, '오늘 생일인 사람 없음'));
+    row1.appendChild(h('span', { class: 'sp' }));
+    if (spotOn) row1.appendChild(h('button', { class: 'btn sm', onclick: function () { act({ op: 'spotEnd' }, '축하를 끝냈어요'); } }, '■ 축하 끝내기'));
+    else if (bd.length) row1.appendChild(h('button', { class: 'btn sm dark', onclick: function () {
+      var ids = bd.map(function (b) { return b.id; });
+      var late = bd.filter(function (b) { return !b.arrived; });
+      if (!late.length) return act({ op: 'spot', ids: ids }, '🎂 축하 이벤트를 시작했어요');
+      confirmBox('생일 축하', late.map(function (b) { return b.name; }).join(', ') + ' 님은 아직 도착 전이에요. 그래도 축하할까요? (모니터에 캐릭터 없이 축하 배너만 나와요)', '축하 시작', function () { return act({ op: 'spot', ids: ids }, '🎂 축하 이벤트를 시작했어요'); });
+    } }, '🎉 축하 이벤트 시작'));
+    box.appendChild(row1);
+    if (!spotOn) {
+      var people = k.arrived.map(function (a) { return { id: a.id, name: a.name }; }).concat(k.missing);
+      var sel = h('select', { class: 'live-sel' }, [h('option', { value: '' }, '주인공 직접 고르기 (주말 생일 등)')].concat(people.map(function (p) { return h('option', { value: p.id }, p.name); })));
+      box.appendChild(h('div', { class: 'live-row' }, sel, h('button', { class: 'btn sm', onclick: function () {
+        var id = sel.value;
+        if (!id) { toast('주인공을 골라 주세요', true); return; }
+        var name = sel.options[sel.selectedIndex].text;
+        confirmBox('생일 주인공으로 축하하기', name + ' 님을 주인공으로 모니터에서 생일 축하를 할까요? 생일 보석은 생일 앞뒤 7일 안이고 올해 처음일 때만 줘요.', '축하 시작', function () { return act({ op: 'spot', ids: [id] }, '🎂 ' + name + ' 님 축하를 시작했어요'); });
+      } }, '🎂 주인공으로 축하하기')));
+    }
+    // ☕
+    var row2 = h('div', { class: 'live-row' }, h('b', null, '☕ 쉬는 시간'));
+    if (brk) {
+      row2.appendChild(h('span', { class: 'small' }, hhmm(brk.e) + '까지 (약 ' + Math.max(1, Math.ceil((brk.e - now) / 60000)) + '분 남음)'));
+      row2.appendChild(h('span', { class: 'sp' }));
+      row2.appendChild(h('button', { class: 'btn sm', onclick: function () { act({ op: 'breakAdd', min: 1 }, '1분 늘렸어요'); } }, '+1분'));
+      row2.appendChild(h('button', { class: 'btn sm', onclick: function () { act({ op: 'breakAdd', min: 5 }, '5분 늘렸어요'); } }, '+5분'));
+      row2.appendChild(h('button', { class: 'btn sm dark', onclick: function () { act({ op: 'breakEnd' }, '수업을 다시 시작해요'); } }, '▶ 지금 재개'));
+      box.appendChild(row2);
+    } else {
+      var minIn = h('input', { type: 'number', min: '1', max: '30', value: '10', class: 'live-min' });
+      var ext = h('input', { type: 'checkbox', checked: 'checked' });
+      var go = function (m) {
+        m = Math.round(Number(m));
+        if (!(m >= 1 && m <= 30)) { toast('1~30분 사이로 적어 주세요', true); return; }
+        act({ op: 'break', min: m, extend: ext.checked }, '☕ ' + m + '분 쉬는 시간 시작');
+      };
+      row2.appendChild(h('span', { class: 'sp' }));
+      [5, 10, 15].forEach(function (m) { row2.appendChild(h('button', { class: 'btn sm', onclick: function () { go(m); } }, m + '분')); });
+      box.appendChild(row2);
+      box.appendChild(h('div', { class: 'live-row' }, minIn, h('span', { class: 'small' }, '분'), h('button', { class: 'btn sm dark', onclick: function () { go(minIn.value); } }, '▶ 시작'),
+        h('label', { class: 'small live-chk' }, ext, ' 쉬는 시간만큼 수업 끝 시각 미루기')));
+      box.appendChild(h('p', { class: 'small muted', style: 'margin:2px 0 0' }, '수업 중일 때만 모니터가 쉬는 시간으로 바뀌어요. 입구 태블릿에는 30초 안에 배너가 떠요.'));
+    }
+    return box;
   }
 
   function arrivedSheet(a) {
@@ -923,13 +991,15 @@
       D.schedule = [{ slot: '아침', name: '아침 수업', start: sp(b.schedule.morning)[0], end: sp(b.schedule.morning)[1] }, { slot: '저녁', name: '저녁 수업', start: sp(b.schedule.evening)[0], end: sp(b.schedule.evening)[1] }];
       r.schedule = D.schedule;
     }
+    else if (a === 'sLive') r = Object.assign(r, mockLiveAct(b, D));
     else if (a === 'aDash') {
       r.date = t;
       r.classes = D.classes.map(function (k) {
         var mine = D.students.filter(function (s) { return s.classId === k.id && s.status === '활성'; });
         var arrived = D.arrived.map(function (id, i) { return D.students.find(function (s) { return s.id === id; }); }).filter(function (s) { return s && s.classId === k.id; })
           .map(function (s, i) { return Object.assign({}, s, { order: i + 1, time: Date.now() - (3 - i) * 600e3, today: 10 + ([3, 2, 1][i] || 0) }); });
-        return { id: k.id, name: k.name, daysText: k.daysText, isClassDay: k.days.indexOf(new Date(Date.now() + 9 * 3600e3).getUTCDay()) >= 0, theme: D.themes[0], arrived: arrived, missing: mine.filter(function (s) { return D.arrived.indexOf(s.id) < 0; }).map(function (s) { return { id: s.id, name: s.name }; }) };
+        var bd = mine.filter(function (s, i) { return i === 2; }).map(function (s) { return { id: s.id, name: s.name, arrived: D.arrived.indexOf(s.id) >= 0 }; });   // 미리보기: 각 반 세 번째 사람 = 오늘 생일
+        return { id: k.id, name: k.name, daysText: k.daysText, isClassDay: k.days.indexOf(new Date(Date.now() + 9 * 3600e3).getUTCDay()) >= 0, theme: D.themes[0], arrived: arrived, missing: mine.filter(function (s) { return D.arrived.indexOf(s.id) < 0; }).map(function (s) { return { id: s.id, name: s.name }; }), bdays: bd, live: mockLive(), now: Date.now() };
       });
     } else if (a === 'aStudents') r.students = D.students;
     else if (a === 'aStudentDetail') { r.attendance = [{ date: t, order: 2, points: 12 }, { date: t, order: 5, points: 10 }]; r.gemLog = [{ time: Date.now() - 3600e3, delta: -10, why: '상점: 모자 색 01_garnet', by: 'kiosk1' }, { time: Date.now() - 86400e3, delta: 5, why: '미션 완료', by: 'nowon' }]; }
@@ -961,6 +1031,29 @@
     else if (a === 'aStaffSave') { var f = b.staff; var ex = D.staff.find(function (x) { return x.id === f.id; }); if (ex) Object.assign(ex, f); else D.staff.push(Object.assign({}, f)); r.tempPw = !ex || f.resetPw ? 'kqmpx-4826' : ''; }
     else if (a === 'aChangePw') { if (b.old.length < 4) return delay(Promise.reject(err('AUTH_FAIL'))); }
     return delay(Promise.resolve(JSON.parse(JSON.stringify(r))));
+  }
+  // 미리보기: 쉬는 시간·생일 축하 (입구·모니터 미리보기와 같은 브라우저 저장소 'pm_mock_live'를 함께 씀)
+  function mockLive() {
+    var o = null, d = todayKey();
+    try { o = JSON.parse(localStorage.getItem('pm_mock_live') || 'null'); } catch (e) { o = null; }
+    if (!o || o.date !== d) o = { date: d, brks: [], spot: null, ver: 0, bdayGot: {} };
+    return o;
+  }
+  function mockLiveAct(b, D) {
+    var o = mockLive(), now = Date.now(), r = {};
+    var cur = o.brks.filter(function (x) { return now < x.e; })[0];
+    if (b.op === 'break') { if (cur) throw err('BAD_REQUEST'); o.brks.push({ s: now, e: now + b.min * 60000, x: b.extend !== false }); }
+    else if (b.op === 'breakAdd') { if (cur) cur.e += b.min * 60000; }
+    else if (b.op === 'breakEnd') { if (cur) cur.e = now; }
+    else if (b.op === 'spot') {
+      var names = b.ids.map(function (id) { var st = D.students.find(function (s) { return s.id === id; }); return st ? st.name : id; });
+      r.gems = b.ids.map(function (id) { if (o.bdayGot[id]) return 0; o.bdayGot[id] = 1; return 20; });
+      o.spot = { at: now, until: now + 18000, ids: b.ids, names: names, gems: r.gems };
+    } else if (b.op === 'spotEnd') { if (o.spot) o.spot.until = Math.min(o.spot.until, now); }
+    o.ver++;
+    try { localStorage.setItem('pm_mock_live', JSON.stringify(o)); } catch (e) { /* 무시 */ }
+    r.live = o;
+    return r;
   }
   function delay(p) {
     var ms = Number((location.search.match(/delay=(\d+)/) || [])[1] || 200);

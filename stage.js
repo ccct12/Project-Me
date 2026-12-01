@@ -36,13 +36,17 @@
     $('menu-end').addEventListener('click', function () { manualEnd(); $('menu').hidden = true; });
     $('menu-sched').addEventListener('click', function () { S.testSched = null; S.manualDay = null; $('menu').hidden = true; });
     $('menu-logout').addEventListener('click', function () { client.logout().then(function () { location.reload(); }); });
-    // 단축키: F 전체 화면 · Esc 설정 메뉴 (M·B·H는 음소거·쉬는 시간·생일 축하용으로 비워 둠)
+    // 단축키: F 전체 화면 · Esc 설정 메뉴 · B 쉬는 시간 · H 생일 축하 · M 소리 켜기/끄기 (입력칸에서는 무시)
     document.addEventListener('keydown', function (e) {
       if (e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|SELECT|TEXTAREA)$/.test((e.target && e.target.tagName) || '') || (e.target && e.target.isContentEditable)) return;
       var k = (e.key || '').length === 1 ? e.key.toLowerCase() : e.key;
       if (k === 'f') toggleFull();
-      if (k === 'Escape') { if ($('menu').hidden) openMenu(); else $('menu').hidden = true; }
+      if (k === 'Escape') { if (!$('brk-pop').hidden) $('brk-pop').hidden = true; else if ($('menu').hidden) openMenu(); else $('menu').hidden = true; }
+      if (k === 'b') breakKey();
+      if (k === 'h') bdayKey();
+      if (k === 'm') toggleSound();
       if (!PM.MOCK) return;
+      if (k === 'x') testBreak();
       if (k === 'n') { PM.mockAddRandom(); poll(); }
       if (k === 's') { PM.mockShopRandom(); poll(); }
       if (k === 'k') testClass(12, 120);
@@ -53,12 +57,25 @@
     $('dock-start').addEventListener('click', function () { manualStart(); tick(); });
     $('dock-end').addEventListener('click', function () { manualEnd(); tick(); });
     $('dock-full').addEventListener('click', toggleFull);
+    $('dock-break').addEventListener('click', breakKey);
+    $('dock-bday').addEventListener('click', bdayKey);
+    $('dock-sound').addEventListener('click', toggleSound);
+    document.querySelectorAll('#brk-pop [data-min]').forEach(function (b) { b.addEventListener('click', function () { startBreak(Number(b.getAttribute('data-min'))); }); });
+    $('brk-go').addEventListener('click', function () { startBreak(Number($('brk-min').value)); });
+    $('brk-min').addEventListener('keydown', function (e) { if (e.key === 'Enter') startBreak(Number($('brk-min').value)); });
+    $('brk-close').addEventListener('click', function () { $('brk-pop').hidden = true; });
+    document.querySelectorAll('#brk [data-add]').forEach(function (b) { b.addEventListener('click', function () { live({ op: 'breakAdd', min: Number(b.getAttribute('data-add')) }); }); });
+    $('brk-now').addEventListener('click', function () { live({ op: 'breakEnd' }); });
+    $('spot-stop').addEventListener('click', function () { live({ op: 'spotEnd' }); });
+    // 브라우저는 화면을 한 번 누르기 전에는 소리를 막음 → 처음 누를 때 소리 장치를 깨움
+    ['pointerdown', 'keydown'].forEach(function (ev) { document.addEventListener(ev, unlockSound, true); });
+    soundLabel();
     $('dock-menu').addEventListener('click', function () { if ($('menu').hidden) openMenu(); else $('menu').hidden = true; });
     var hideDock;
     function wakeDock() {
-      $('dock').classList.add('show');
+      $('dock').classList.add('show'); $('stage').classList.add('dock-awake');
       clearTimeout(hideDock);
-      hideDock = setTimeout(function () { $('dock').classList.remove('show'); }, 4000);
+      hideDock = setTimeout(function () { $('dock').classList.remove('show'); $('stage').classList.remove('dock-awake'); }, 4000);
     }
     document.addEventListener('mousemove', wakeDock);
     document.addEventListener('pointerdown', wakeDock);
@@ -116,6 +133,7 @@
       if (!S.classId) { S.classId = d.cls.id; PM.store(CLASS_KEY, d.cls.id); }
       if (S.data && (S.data.date !== d.date || S.data.cls.id !== d.cls.id)) resetAll(); // 자정·반 변경
       S.data = d;
+      if (d.live) S.live = d.live;
       drawHeader(d);
       if (!S.theme || S.theme.theme !== d.theme.theme || S.theme.title !== d.theme.title || S.theme.phrase !== d.theme.phrase) { S.theme = d.theme; drawRoom(); }
       S.crowdK = d.arrivals.length > 26 ? 0.82 : d.arrivals.length > 16 ? 0.9 : 1;
@@ -148,7 +166,7 @@
     var inClass = S.scene === 'class';
     $('theme-title').textContent = d.theme.title || d.theme.theme;
     $('theme-phrase').textContent = PM.phraseOf(d.theme);
-    $('kicker').textContent = d.cls.name + (inClass ? ' · 수업 중' : ' · 이번 주 방');
+    $('kicker').textContent = d.cls.name + (inClass ? ' · 수업 중' : S.inBreak ? ' · ☕ 쉬는 시간' : ' · 이번 주 방');
     $('date').textContent = PM.kDate(d.date);
     $('count').textContent = d.arrivals.length;
     $('total').textContent = '/ ' + d.total + '명';
@@ -246,7 +264,7 @@
     }
   }
   /** 자세 바꾸기. ms가 있으면 그 시간 뒤 원래 자세로 */
-  function basePose(m) { return m.state === 'seated' ? 'sit' : m.tx != null ? 'walk' : m.talkPose ? 'wave' : 'idle'; }
+  function basePose(m) { return m.state === 'seated' ? 'sit' : m.tx != null ? 'walk' : m.spotStar ? 'dance' : m.talkPose ? 'wave' : 'idle'; }
   function pz(m, p, ms) {
     if (m.teacher) return pose(m, p, ms);
     clearTimeout(m.poseT);
@@ -317,7 +335,7 @@
   function say(m, text, ms, free) {
     ms = ms || 2600;
     if (!text || !m) return Promise.resolve();   // 시트에 그 상황 대사가 없거나 그 자리 사람이 꺼져 있으면 조용히
-    if (free && !roomToTalk(m)) return Promise.resolve();
+    if (free && (S.spot || !roomToTalk(m))) return Promise.resolve();   // 생일 축하 중에는 혼잣말 쉼
     m.say.textContent = text;
     clampSay(m);
     m.el.classList.add('talking');
@@ -455,7 +473,7 @@
   function ctx() { return { theme: (S.theme || {}).theme, hour: new Date(nowMs() + 9 * 3600e3).getUTCHours() }; }
 
   function brain() {
-    if (S.scene !== 'lobby' || S.transitioning || document.hidden) return;
+    if (S.scene !== 'lobby' || S.transitioning || document.hidden || S.spot) return;
     var free = idle();
     if (!free.length) return;
     if (S.phase === 'soon') { // 수업 1분 전: 문 쪽으로 모이기
@@ -527,7 +545,7 @@
       var who = [a, b];
       var seq = Promise.resolve();
       talk.lines.forEach(function (l) {
-        seq = seq.then(function () { if (S.transitioning) return; act(who[l[0]], 'nod', 500); return say(who[l[0]], l[1], Math.max(1700, 900 + l[1].length * 85)); });
+        seq = seq.then(function () { if (S.transitioning || S.spot) return; act(who[l[0]], 'nod', 500); return say(who[l[0]], l[1], Math.max(1700, 900 + l[1].length * 85)); });
       });
       return seq.then(function () { if (!S.transitioning) return pairFx(a, b, talk.fx); });
     }).then(function () {
@@ -578,7 +596,7 @@
   // ───────────────────────────── 뽐내기 포즈 (상점에서 산 대표 포즈) · 생일 ─────────────────────────────
   // 수업 전 로비·수업 끝 자유 시간에만. 걷던 사람은 잠깐 멈춰서 3~5초 포즈 + 이모트, 12~20초마다
   function showOff() {
-    if (S.scene !== 'lobby' || S.transitioning || document.hidden) return;
+    if (S.scene !== 'lobby' || S.transitioning || document.hidden || S.spot) return;
     var now = Date.now();
     list().forEach(function (m) {
       var lk = A.lookOf(m.a);
@@ -604,7 +622,7 @@
 
   // 혼잣말: 아무나 가끔 한마디 (대화 중이 아닌 사람)
   function chatter() {
-    if (document.hidden || S.transitioning) return;
+    if (document.hidden || S.transitioning || S.spot) return;
     var pool = list().filter(function (m) { return (m.state === 'idle' || m.state === 'walk' || m.state === 'seated') && !m.el.classList.contains('talking'); });
     if (!pool.length) return;
     var m = any(pool);
@@ -612,13 +630,284 @@
     say(m, S.phase === 'soon' ? T.soon() : T.line(m.a, ctx()), 2600, true);
   }
 
+  // ───────────────────────────── 서버 공유 상태: 쉬는 시간 · 생일 축하 ─────────────────────────────
+  // 버튼을 누르면 서버(반별)에 저장 → 이 모니터는 바로, 다른 기기(관리자·입구)는 다음 확인(4초·30초) 때 반영
+  function live(body) {
+    if (live.busy) return Promise.resolve();
+    live.busy = true;
+    return client.call('sLive', Object.assign({ classId: S.classId }, body)).then(function (r) {
+      S.live = r.live; tick();
+      return r;
+    }).catch(function (e) { toast('저장하지 못했어요 · ' + PM.errText(e)); }).then(function (r) { live.busy = false; return r; });
+  }
+
+  // ── 쉬는 시간 ──
+  var BREAK_LINES = ['잠깐 쉬었다 갈게요! ☕', '화장실 다녀오세요~', '물 한 잔 마시고 와요 💧', '스트레칭 한 번 해요!'];
+  function breakKey() {
+    if (curBreak()) { toast('쉬는 시간 중이에요 · 위 패널에서 +1분 / +5분 / 지금 재개'); return; }
+    if (S.phase !== 'class') { toast('☕ 쉬는 시간은 수업 중에만 시작할 수 있어요'); return; }
+    var pop = $('brk-pop');
+    pop.hidden = !pop.hidden;
+    if (!pop.hidden) { $('menu').hidden = true; setTimeout(function () { $('brk-min').focus(); $('brk-min').select(); }, 30); }
+  }
+  function startBreak(min) {
+    min = Math.round(Number(min));
+    if (!(min >= 1 && min <= 30)) { toast('1~30분 사이로 적어 주세요'); return; }
+    $('brk-pop').hidden = true;
+    live({ op: 'break', min: min, extend: $('brk-extend').checked });
+  }
+  /** 쉬는 시간 패널: 남은 시간 · 게이지 · 1분 전 주황 + 차임 */
+  function drawBreak(b, now) {
+    var box = $('brk');
+    if (!b) {
+      if (!box.hidden) box.hidden = true;
+      S.brkWarned = null;
+      return;
+    }
+    var rest = b.e - now;
+    box.hidden = false;
+    $('brk-left').textContent = left(rest);
+    $('brk-bar').style.width = Math.min(100, (now - b.s) / Math.max(1, b.e - b.s) * 100).toFixed(1) + '%';
+    var warn = rest <= 60e3;
+    box.classList.toggle('warn', warn);
+    $('brk-msg').textContent = warn ? '곧 수업이 다시 시작돼요! 자리에 앉아 주세요' : '잠깐 쉬고 다시 만나요! 물 한 잔 마시고 오세요 💧';
+    if (warn && S.brkWarned !== b.s && rest > 50e3) { S.brkWarned = b.s; chime('soon'); }
+    else if (warn) S.brkWarned = b.s;
+  }
+  /** 미리보기 전용(X): 수업 중이 아니면 수업을 시작해 두고 1분 쉬는 시간 */
+  function testBreak() {
+    if (curBreak()) return;
+    var now = nowMs();
+    if (S.phase !== 'class') { S.testSched = [{ name: '테스트 수업', start: now - 60e3, end: now + 30 * 60e3 }]; tick(); }
+    setTimeout(function () { live({ op: 'break', min: 1, extend: true }); }, S.scene === 'class' ? 0 : 2500);
+  }
+
+  // ── 생일 축하 스포트라이트 ──
+  var CHEER_LINES = ['생일 축하해!! 🎂', '오늘의 주인공!! ✨', '태어나줘서 고마워 💛', '최고의 하루 보내! 🎉', '축하축하!! 🥳'];
+  var CREW_CHEER = ['생일 진심으로 축복해요! 🎂', '오늘 주인공 너무 멋져요! ✨'];
+  function todayBdays() { return ((S.data && S.data.arrivals) || []).filter(function (a) { return a.bday; }); }
+  function bdayKey() {
+    if (S.spot) { live({ op: 'spotEnd' }); return; }
+    var list = todayBdays();
+    if (!list.length && PM.MOCK && S.order.length) list = [S.mates[S.order[S.order.length - 1]].a];   // 미리보기: 생일인 사람이 없으면 마지막 도착자로
+    if (!list.length) { toast('오늘 생일인 출석자가 없어요 · 다른 날 생일은 관리자 화면에서 주인공을 골라 주세요'); return; }
+    live({ op: 'spot', ids: list.map(function (a) { return a.id; }) });
+  }
+  /** 서버 상태와 화면 맞추기 (시작·연장·끝) */
+  function syncSpot(now) {
+    var sp = S.live && S.live.spot;
+    // 일찍 끝낸 축하(끝 시각이 18초보다 앞)만 서버 시각을 따르고, 나머지는 이 화면에서 시작한 때부터 18초
+    // (교실 이동 중이라 늦게 시작해도 1분 안이면 끝까지 보여 줌)
+    var early = sp && sp.until < sp.at + 17000;
+    var mine = S.spot && sp && S.spot.at === sp.at;
+    if (mine) {
+      if (early ? now >= sp.until : now >= S.spot.localUntil) endSpot();
+    } else if (sp && S.spotSeen !== sp.at && now - sp.at < 60e3 && !(early && now >= sp.until)) {
+      if (S.transitioning) return;
+      startSpot(sp); S.spot.localUntil = now + 18000; S.spotSeen = sp.at;   // 한 번 보여 준 축하는 다시 켜지 않음
+    } else if (S.spot) endSpot();
+    $('dock-bday').classList.toggle('on', !!S.spot);
+    $('dock-bday').firstChild.textContent = S.spot ? '■ 축하 끝내기' : '🎂 생일 축하';
+    $('dock-bday-dot').hidden = !!S.spot || !todayBdays().length;
+  }
+  function startSpot(sp) {
+    if (S.spot) endSpot(true);
+    var inClass = S.scene === 'class';
+    var stars = sp.ids.map(function (id) { return S.mates[id]; }).filter(Boolean);
+    S.spot = { at: sp.at, stars: stars, timers: [] };
+    var names = sp.names.join(', ');
+    $('spot-t').textContent = '🎉 오늘은 ' + names + '님의 생일이에요! 🎂';
+    var gotNames = sp.names.filter(function (nm, i) { return (sp.gems || [])[i] > 0; });
+    var gotN = (sp.gems || []).filter(function (g) { return g > 0; })[0];
+    $('spot-s').textContent = gotN ? '🎁 생일 축하 보석 +' + gotN + (sp.names.length > 1 ? ' · ' + gotNames.join(', ') : '') : '';
+    $('spot-banner').hidden = false;
+    $('dock').classList.add('show');
+    // 어두운 막 + 위에서 내려오는 빛 (캐릭터 층 안에 넣어서 주인공만 막 위로)
+    var dim = document.createElement('div'); dim.className = 'spot-dim'; $('crowd').appendChild(dim);
+    var n = Math.max(1, stars.length || sp.names.length);
+    var gap = 9, x0 = 50 - (n - 1) * gap / 2;
+    var y = inClass ? 77 : 84;
+    var beam = document.createElement('div'); beam.className = 'spot-beam';
+    beam.style.left = '50%'; beam.style.width = (16 + (n - 1) * gap) + '%';
+    $('crowd').appendChild(beam);
+    S.spot.els = [dim, beam];
+    requestAnimationFrame(function () { dim.classList.add('on'); beam.classList.add('on'); });
+    confetti(60);
+    S.spot.timers.push(setInterval(function () { confetti(14); }, 1600));
+    // 주인공: 무대 가운데로 나와서 춤
+    stars.forEach(function (m, i) {
+      stopWalk(m);
+      m.state = 'busy'; m.spotFrom = { x: m.x, y: m.y, seated: m.el.classList.contains('seated') };
+      m.el.classList.remove('seated'); m.el.classList.add('star');
+      pz(m, 'happy');
+      walkTo(m, x0 + i * gap, y, true).then(function () {
+        if (!S.spot || S.spot.at !== sp.at) return;
+        m.dir = 1; m.spotStar = true; render(m);
+        pz(m, 'dance'); act(m, 'dance', 1800);
+        S.spot.timers.push(setInterval(function () { act(m, 'hop', 700); emote(m, '🎂', 1400); }, 2600));
+      });
+    });
+    // 나머지 + 강사진: 주인공 쪽을 보고 0.4초 간격으로 한마디씩 (말풍선은 1초씩 → 동시에 3개 이하)
+    var cx = 50, span = (n - 1) * gap / 2 + 9;
+    var crowd = list().filter(function (m) { return stars.indexOf(m) < 0; });
+    talkers().forEach(function (m) { m.el.classList.remove('talking'); });
+    crowd.forEach(function (m, i) {
+      // 로비: 무대 가운데에 서 있던 사람은 옆으로 비켜 줌
+      if (!inClass && m.state !== 'seated' && Math.abs(m.x - cx) < span) {
+        if (m.tx != null) stopWalk(m);
+        m.state = 'busy'; m.spotAside = true;
+        walkTo(m, clamp(m.x < cx ? cx - span - Math.random() * 6 : cx + span + Math.random() * 6, FLOOR.x0, FLOOR.x1), m.y).then(function () { m.spotAside = false; });
+      } else if (!inClass && m.state !== 'seated') { if (m.tx != null) stopWalk(m); m.state = 'busy'; }
+      S.spot.timers.push(setTimeout(function () {
+        if (!S.spot) return;
+        m.dir = cx < m.x ? -1 : 1; render(m);
+        if (m.state !== 'seated') { if (m.tx == null) pz(m, i % 2 ? 'happy' : 'wave', 2200); }
+        else act(m, 'hop', 600);
+        say(m, CHEER_LINES[i % CHEER_LINES.length], 950);
+      }, 900 + i * 400));
+    });
+    (S.staff || []).forEach(function (t, i) {
+      t.el.classList.add('cheer-up');
+      S.spot.timers.push(setTimeout(function () { if (!S.spot) return; pose(t, i % 2 ? 'clap' : 'cheer', 3000); say(t, CREW_CHEER[i % 2], 2400); }, 600 + i * 1300));
+    });
+    S.spot.song = birthdaySong();
+  }
+  function endSpot(quick) {
+    var sp = S.spot;
+    if (!sp) return;
+    S.spot = null;
+    sp.timers.forEach(function (t) { clearTimeout(t); clearInterval(t); });
+    if (sp.song) sp.song();
+    $('spot-banner').hidden = true;
+    (sp.els || []).forEach(function (el) { el.classList.remove('on'); setTimeout(function () { el.remove(); }, quick ? 0 : 700); });
+    (S.staff || []).forEach(function (t) { t.el.classList.remove('cheer-up'); });
+    list().forEach(function (m) { if (sp.stars.indexOf(m) < 0 && m.state === 'busy' && S.scene !== 'class') { m.state = 'idle'; m.idleUntil = Date.now() + 1500; } });
+    sp.stars.forEach(function (m) {
+      m.el.classList.remove('star'); m.spotStar = false;
+      if (!S.mates[m.a.id]) return;
+      if (S.scene === 'class') { m.state = 'busy'; goSeat(m); }
+      else { m.state = 'idle'; m.idleUntil = Date.now() + 2000; pz(m, 'idle'); }
+    });
+  }
+  function confetti(n) {
+    var box = $('spot-fx'), colors = ['#F472B6', '#FFC21A', '#60A5FA', '#34D399', '#F87171', '#FFFFFF', '#C084FC'];
+    for (var i = 0; i < n; i++) {
+      var c = document.createElement('i');
+      c.style.left = (Math.random() * 100).toFixed(1) + '%';
+      c.style.background = colors[i % colors.length];
+      var d = 2.6 + Math.random() * 2.4;
+      c.style.animationDuration = d.toFixed(2) + 's';
+      c.style.animationDelay = (Math.random() * 0.8).toFixed(2) + 's';
+      box.appendChild(c);
+      setTimeout(function (el) { el.remove(); }.bind(null, c), (d + 1) * 1000);
+    }
+  }
+
+  // ───────────────────────────── 소리 (Web Audio로 직접 만든 소리 · 음원 파일 없음) ─────────────────────────────
+  var SND = { ctx: null, on: PM.store('pm_stage_sound') !== 'off' };
+  function actx() {
+    if (!SND.ctx) { var C = window.AudioContext || window.webkitAudioContext; if (!C) return null; SND.ctx = new C(); }
+    return SND.ctx;
+  }
+  function unlockSound() {
+    if (!SND.on) return;
+    var c = actx();
+    if (c && c.state !== 'running') c.resume().then(soundLabel, soundLabel);
+  }
+  function soundReady() { var c = SND.ctx; return SND.on && !!c && c.state === 'running'; }
+  function soundLabel() {
+    var b = $('dock-sound');
+    if (!SND.on) { b.textContent = '🔇 소리 꺼짐'; b.classList.remove('on'); }
+    else if (!soundReady()) { b.textContent = '🔈 소리 켜기'; b.classList.add('on'); }
+    else { b.textContent = '🔊 소리 켜짐'; b.classList.remove('on'); }
+  }
+  function toggleSound() {
+    if (SND.on && !soundReady()) { unlockSound(); return; }   // 아직 잠겨 있으면 이번 클릭으로 깨우기만
+    SND.on = !SND.on;
+    PM.store('pm_stage_sound', SND.on ? 'on' : 'off');
+    if (SND.on) unlockSound();
+    else if (S.spot && S.spot.song) { S.spot.song(); S.spot.song = null; }
+    soundLabel();
+    toast(SND.on ? '🔊 소리를 켰어요' : '🔇 소리를 껐어요');
+  }
+  function canPlay() {
+    if (!SND.on) return false;
+    if (soundReady()) return true;
+    toast('🔊 소리를 내려면 화면을 한 번 눌러 주세요 (오른쪽 아래 🔈 소리 켜기)');
+    return false;
+  }
+  /** 오르골 소리 한 음 */
+  function note(c, out, f, t, dur, vol) {
+    var o = c.createOscillator(), o2 = c.createOscillator(), g = c.createGain();
+    o.type = 'sine'; o.frequency.value = f;
+    o2.type = 'triangle'; o2.frequency.value = f * 2;
+    var g2 = c.createGain(); g2.gain.value = 0.18;
+    o.connect(g); o2.connect(g2); g2.connect(g); g.connect(out);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol, t + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.start(t); o2.start(t); o.stop(t + dur + 0.05); o2.stop(t + dur + 0.05);
+  }
+  /** 차임벨: soon(곧 시작) · start(다시 시작) */
+  function chime(kind) {
+    if (!canPlay()) return;
+    var c = SND.ctx, t = c.currentTime + 0.05, out = c.createGain();
+    out.gain.value = 0.5; out.connect(c.destination);
+    var seq = kind === 'start' ? [[784, 0], [988, 0.22], [1175, 0.44], [1568, 0.7]] : [[1319, 0], [1047, 0.6]];
+    seq.forEach(function (x) { note(c, out, x[0], t + x[1], 1.6, 0.35); });
+    soundLabel();
+  }
+  /** 생일 축하 노래 (1절 · 약 15초). 멈추는 함수를 돌려줌 */
+  function birthdaySong() {
+    if (!canPlay()) return null;
+    var c = SND.ctx, out = c.createGain();
+    out.gain.value = 0.55; out.connect(c.destination);
+    var G4 = 392, A4 = 440, B4 = 494, C5 = 523, D5 = 587, E5 = 659, F5 = 698, G5 = 784;
+    var b = 0.5, t = c.currentTime + 0.15;
+    // [음, 박자] — 3/4박자
+    var tune = [[G4, .75], [G4, .25], [A4, 1], [G4, 1], [C5, 1], [B4, 2],
+      [G4, .75], [G4, .25], [A4, 1], [G4, 1], [D5, 1], [C5, 2],
+      [G4, .75], [G4, .25], [G5, 1], [E5, 1], [C5, 1], [B4, 1], [A4, 2],
+      [F5, .75], [F5, .25], [E5, 1], [C5, 1], [D5, 1], [C5, 3]];
+    tune.forEach(function (x) { note(c, out, x[0], t, Math.max(0.5, x[1] * b * 1.6), 0.32); note(c, out, x[0] / 2, t, Math.max(0.4, x[1] * b), 0.08); t += x[1] * b; });
+    soundLabel();
+    return function () { try { out.gain.setTargetAtTime(0.0001, c.currentTime, 0.08); setTimeout(function () { out.disconnect(); }, 400); } catch (e) { /* 무시 */ } };
+  }
+
+  function toast(msg) {
+    var t = $('toast');
+    t.textContent = msg; t.hidden = false;
+    clearTimeout(toast.t);
+    toast.t = setTimeout(function () { t.hidden = true; }, 3200);
+  }
+
   // ───────────────────────────── 시계 · 수업 시간 ─────────────────────────────
   function nowMs() { return Date.now() + S.clockOff; }
   function todayStartMs() { var d = new Date(nowMs() + 9 * 3600e3); return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) - 9 * 3600e3; }
   function hm(t) { var p = String(t).split(':'); return (Number(p[0]) * 60 + Number(p[1])) * 60e3; }
   function sessions() {
-    if (S.testSched) return S.testSched;
-    return realSessions();
+    return withBreaks(S.testSched || realSessions());
+  }
+  /** 쉬는 시간이 있으면 그 수업을 [시작~쉬기 시작] + [쉬기 끝~끝(+쉰 만큼)] 두 토막으로 */
+  function withBreaks(list) {
+    var brks = (S.live && S.live.brks) || [];
+    if (!brks.length) return list;
+    var out = list.slice();
+    brks.forEach(function (b) {
+      for (var i = 0; i < out.length; i++) {
+        var x = out[i];
+        if (b.s < x.start || b.s >= x.end) continue;
+        var after = Object.assign({}, x, { start: b.e, end: x.end + (b.x ? b.e - b.s : 0), resumed: true, brk: b });
+        if (after.end <= after.start) after.end = after.start + 60e3;
+        out.splice(i, 1, Object.assign({}, x, { end: b.s }), after);
+        break;
+      }
+    });
+    return out;
+  }
+  function curBreak() {
+    var now = nowMs();
+    return ((S.live && S.live.brks) || []).filter(function (b) { return now >= b.s && now < b.e; })[0] || null;
   }
   function realSessions() {
     if (!S.data || !S.data.cls.isClassDay) return [];
@@ -668,6 +957,10 @@
       $('t-label').textContent = cur.name + ' 중 · ' + hhmm(cur.end) + ' 끝';
       $('t-value').textContent = left(cur.end - now);
       $('t-bar').style.width = ((now - cur.start) / (cur.end - cur.start) * 100).toFixed(1) + '%';
+    } else if (next && next.resumed && curBreak()) {
+      $('t-label').textContent = '☕ 쉬는 시간 · ' + hhmm(next.start) + ' 다시 시작';
+      $('t-value').textContent = left(next.start - now);
+      $('t-bar').style.width = Math.min(100, (now - next.brk.s) / Math.max(1, next.brk.e - next.brk.s) * 100).toFixed(1) + '%';
     } else if (next) {
       $('t-label').textContent = next.name + ' ' + hhmm(next.start) + ' 시작까지';
       $('t-value').textContent = left(next.start - now);
@@ -688,8 +981,13 @@
       if (big.textContent !== String(remain)) { big.textContent = String(remain); big.hidden = false; big.classList.remove('pop'); void big.offsetWidth; big.classList.add('pop'); }
     } else if (!big.hidden && big.textContent !== '') { big.hidden = true; big.textContent = ''; }
 
-    $('dock-start').hidden = phase === 'class';
+    var brk = curBreak();
+    $('dock-start').hidden = phase === 'class' || !!brk;
     $('dock-end').hidden = phase !== 'class';
+    $('dock-break').hidden = phase !== 'class';
+    drawBreak(brk, now);
+    syncSpot(now);
+    S.inBreak = !!brk;
     var prev = S.phase;
     S.phase = phase;
     if (S.transitioning) return;
@@ -743,7 +1041,9 @@
     }
     S.transitioning = true;
     $('big-count').hidden = true;
-    banner('수업 시작!', '다 같이 교실로 출발 🏃');
+    var back = sessions().some(function (x) { return x.resumed && nowMs() >= x.start && nowMs() < x.start + 120e3; });
+    if (back) { chime('start'); banner('다시 수업 시작!', '자리로 돌아가요 🏃'); }
+    else banner('수업 시작!', '다 같이 교실로 출발 🏃');
     list().forEach(function (m) { stopWalk(m); });
     var timeout = wait(9000);
     Promise.race([rushOut(), timeout]).then(function () {
@@ -773,8 +1073,15 @@
       return;
     }
     S.transitioning = true;
-    banner('수업 끝!', '오늘도 수고했어요 👏');
-    if (S.teacher) say(S.teacher, T.end(), 2400);
+    var brk = curBreak();
+    if (brk) {
+      banner('☕ 쉬는 시간!', Math.round((brk.e - brk.s) / 60000) + '분 쉬고 다시 만나요');
+      if (S.teacher) say(S.teacher, any(BREAK_LINES), 2400);
+      S.staff.forEach(function (t, i) { if (t !== S.teacher) setTimeout(function () { say(t, BREAK_LINES[(i + 1) % BREAK_LINES.length], 2200); }, 700 * i); });
+    } else {
+      banner('수업 끝!', '오늘도 수고했어요 👏');
+      if (S.teacher) say(S.teacher, T.end(), 2400);
+    }
     S.staff.forEach(function (t) { pose(t, t === S.teacher ? 'cheer' : 'clap', 2600); });
     S.scene = 'class'; // 나가는 동안은 교실 대사
     wait(1600).then(function () { return Promise.race([rushOut(true), wait(9000)]); }).then(function () {

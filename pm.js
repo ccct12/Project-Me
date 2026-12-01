@@ -197,7 +197,7 @@
       else if (b.action === 'kRoster') {
         var done = {};
         db.arrivals.forEach(function (a) { done[a.id] = a.order; });
-        Object.assign(r, { date: db.date, cls: cls, theme: theme, students: db.students.map(function (s) { return { id: s.id, name: s.name, tag: '', order: done[s.id] || 0, locked: false }; }).sort(function (a, c) { return a.name.localeCompare(c.name, 'ko'); }) });
+        Object.assign(r, { date: db.date, cls: cls, theme: theme, live: mockLive(), students: db.students.map(function (s) { return { id: s.id, name: s.name, tag: '', order: done[s.id] || 0, locked: false }; }).sort(function (a, c) { return a.name.localeCompare(c.name, 'ko'); }) });
       } else if (b.action === 'kCheckin') {
         // 미리보기: 아무 6자리나 통과, 000000만 '틀린 비밀번호' 확인용
         if (!/^\d{6}$/.test(String(b.pin)) || b.pin === '000000') return delay(Promise.reject(err('AUTH_FAIL', { left: 3 })));
@@ -220,7 +220,7 @@
       } else if (b.action === 'sStage') {
         Object.assign(r, { date: db.date, now: Date.now(), cls: cls, theme: theme, total: db.students.length,
           arrivals: db.arrivals.map(function (a) { return Object.assign(mockAv(byId(a.id)), a); }),
-          schedule: [{ slot: '아침', name: '아침 수업', start: '10:00', end: '12:00' }, { slot: '저녁', name: '저녁 수업', start: '19:30', end: '21:30' }] });
+          schedule: [{ slot: '아침', name: '아침 수업', start: '10:00', end: '12:00' }, { slot: '저녁', name: '저녁 수업', start: '19:30', end: '21:30' }], live: mockLive() });
         // 미리보기: stage.html?mock&crew=홍길동 목사님,이지희 간사님,  (가운데,왼쪽,오른쪽 · 빈칸 = 끄기)
         var cq = /[?&]crew=([^&]*)/.exec(location.search);
         if (cq && b.talkVer !== 'mock-crew') {
@@ -228,12 +228,52 @@
           r.crew = sp.map(function (s, i) { return { spot: s, pic: pc[i], name: (nm[i] || '').trim() }; }).filter(function (c) { return c.name; });
           r.talkVer = 'mock-crew';
         }
+      } else if (b.action === 'sLive') {
+        r.live = mockLiveAct(b, function (id) { var st3 = byId(id); return st3 && { id: id, name: st3.name, gem: function (n) { st3.gems += n; } }; });
+        if (b.op === 'spot') r.gems = r.live.spot.gems;
       }
     } catch (e) { return delay(Promise.reject(e)); }
     store('pm_mock_db', JSON.stringify(db));
     return delay(Promise.resolve(JSON.parse(JSON.stringify(r))));
   }
   function delay(p) { return new Promise(function (res) { setTimeout(res, 200); }).then(function () { return p; }); }
+  // 미리보기: 쉬는 시간·생일 축하 상태 (입구·모니터·관리자 미리보기가 같은 브라우저 저장소를 함께 씀)
+  var LIVE_KEY = 'pm_mock_live';
+  function todayKey() { var d = new Date(Date.now() + 9 * 3600e3); return d.toISOString().slice(0, 10); }
+  function mockLive() {
+    var o = null;
+    try { o = JSON.parse(store(LIVE_KEY) || 'null'); } catch (e) { o = null; }
+    if (!o || o.date !== todayKey()) o = { date: todayKey(), brks: [], spot: null, ver: 0, bdayGot: {} };
+    return o;
+  }
+  /** sLive 미리보기 (서버 sLive_와 같은 규칙). who(id) → { name, gem(n) } */
+  function mockLiveAct(b, who) {
+    var o = mockLive(), now = Date.now();
+    var cur = o.brks.filter(function (x) { return now < x.e; })[0];
+    if (b.op === 'break') {
+      var min = Math.round(Number(b.min));
+      if (!(min >= 1 && min <= 30) || cur) throw err('BAD_REQUEST');
+      o.brks.push({ s: now, e: now + min * 60000, x: b.extend !== false });
+    } else if (b.op === 'breakAdd') {
+      if (!cur) throw err('BAD_REQUEST');
+      cur.e = Math.min(cur.e + Math.round(Number(b.min)) * 60000, cur.s + 3600e3);
+    } else if (b.op === 'breakEnd') { if (cur) cur.e = now; }
+    else if (b.op === 'spot') {
+      var ids = (b.ids || []).slice(0, 4), names = [], gems = [];
+      ids.forEach(function (id) {
+        var w = who(id) || { name: b.names && b.names[ids.indexOf(id)] || id, gem: function () {} };
+        names.push(w.name);
+        var got = o.bdayGot[id];
+        gems.push(got ? 0 : 20);
+        if (!got) { o.bdayGot[id] = 1; w.gem(20); }
+      });
+      o.spot = { at: now, until: now + 18000, ids: ids, names: names, gems: gems };
+    } else if (b.op === 'spotEnd') { if (o.spot) o.spot.until = Math.min(o.spot.until, now); }
+    else throw err('BAD_REQUEST');
+    o.ver++;
+    store(LIVE_KEY, JSON.stringify(o));
+    return o;
+  }
   function mockAddRandom() {
     var db = mockDb();
     var left = db.students.filter(function (s) { return !db.arrivals.some(function (a) { return a.id === s.id; }); });
@@ -262,5 +302,5 @@
   /** 부제: 시트에 적은 부제 → 없으면 테마 기본 부제 */
   function phraseOf(th) { th = th || {}; return String(th.phrase || '').trim() || THEME_PHRASE[th.theme] || ''; }
 
-  global.PM = { phraseOf: phraseOf, THEME_PHRASE: THEME_PHRASE, Client: Client, loginView: loginView, errText: errText, store: store, kDate: kDate, kClock: kClock, MOCK: MOCK, mockAddRandom: mockAddRandom, mockShopRandom: mockShopRandom };
+  global.PM = { mockLive: mockLive, mockLiveAct: mockLiveAct, phraseOf: phraseOf, THEME_PHRASE: THEME_PHRASE, Client: Client, loginView: loginView, errText: errText, store: store, kDate: kDate, kClock: kClock, MOCK: MOCK, mockAddRandom: mockAddRandom, mockShopRandom: mockShopRandom };
 })(window);

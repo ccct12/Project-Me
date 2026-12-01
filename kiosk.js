@@ -38,6 +38,7 @@
       else if (e.key === 'Escape') closePin();
     });
     setInterval(function () { if (!$('kiosk').hidden && $('pin').hidden && $('done').hidden && !S.shop) loadRoster(true); }, 30000);
+    setInterval(drawBreak, 1000);
     document.addEventListener('visibilitychange', function () { if (!document.hidden && !$('kiosk').hidden) loadRoster(true); });
     if (!client.signedIn()) return showLogin('');
     start();
@@ -88,6 +89,7 @@
     $('k-class').textContent = r.cls.name + (r.cls.isClassDay ? '' : ' · 수업 없는 날');
     $('k-theme').textContent = r.theme.title || r.theme.theme;
     $('k-phrase').textContent = PM.phraseOf(r.theme);
+    drawBreak();
     $('k-date').textContent = PM.kDate(r.date);
     var came = r.students.filter(function (s) { return s.order; }).length;
     $('k-count').textContent = came;
@@ -192,6 +194,15 @@
     bar.style.transition = 'none'; bar.style.transform = 'scaleX(1)';
     void bar.offsetWidth;
     bar.style.transition = 'transform ' + DONE_MS + 'ms linear'; bar.style.transform = 'scaleX(0)';
+  }
+  /** 쉬는 시간 배너 (모니터·관리자에서 시작한 쉬는 시간 · 끝나는 시각 기준으로 1초마다) */
+  function drawBreak() {
+    var live = S.roster && S.roster.live, now = Date.now() + (S.clockOff || 0);
+    var b = live && (live.brks || []).filter(function (x) { return now >= x.s && now < x.e; })[0];
+    $('k-break').hidden = !b;
+    if (!b) return;
+    var sec = Math.ceil((b.e - now) / 1000);
+    $('k-break-left').textContent = ('0' + Math.floor(sec / 60)).slice(-2) + ':' + ('0' + sec % 60).slice(-2);
   }
   function closeDone() { clearTimeout(S.doneTimer); $('done').hidden = true; }
 

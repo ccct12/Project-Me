@@ -131,6 +131,7 @@ function aDash_(req) {
         id: c.id, name: c.name, daysText: c.daysText, start: c.start, end: c.end,
         isClassDay: isClassDay_(c, date), theme: themeFor_(c.id, date),
         arrived: arrived, missing: missing,
+        bdays: todayBirthdays_(c.id, came), live: liveOf_(c.id), schedule: classSchedule_(c), now: Date.now(),
       };
     }),
   };

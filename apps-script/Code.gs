@@ -87,6 +87,7 @@ const HANDLERS = {
   kRoster: kRoster_,
   kCheckin: kCheckin_,
   sStage: sStage_,
+  sLive: sLive_,
   kShop: kShop_,
   kBuy: kBuy_,
   kEquip: kEquip_,
@@ -109,6 +110,7 @@ function kRoster_(req) {
     date: date,
     cls: { id: cls.id, name: cls.name, daysText: cls.daysText, isClassDay: isClassDay_(cls, date) },
     theme: themeFor_(cls.id, date),
+    live: liveOf_(cls.id),
     students: list.map(function (r) {
       const id = String(r[ST.ID]).trim();
       const name = String(r[ST.NAME]).trim();
@@ -201,6 +203,7 @@ function sStage_(req) {
     total: total,
     arrivals: arrived,
     schedule: classSchedule_(cls),
+    live: liveOf_(cls.id),
   };
   // 구글 시트 '대사' 탭: 모니터가 가진 것과 다를 때만 같이 보냄
   // '강사진' 탭(모니터 교실의 강사님·전도사님 이름·호칭)도 같은 방식으로
@@ -252,6 +255,96 @@ function todayArrivals_(classId, date) {
       av.today = Number(a[AT.POINTS]) || 0;
       return av;
     });
+}
+
+// ───────────────────────────── 지금 진행 중인 이벤트 (쉬는 시간 · 생일 축하) ─────────────────────────────
+// 반마다 스크립트 속성 'live:반ID'에 JSON으로 (그날만 유효)
+//   brks: [{ s: 시작ms, e: 끝ms, x: 수업 끝 시각을 쉰 만큼 미룰지 }]   ← 모니터가 수업을 두 토막으로 나눠 그림
+//   spot: { at: 시작ms, until: 끝ms, ids: [개인ID], names: [이름] }     ← 생일 주인공 스포트라이트
+// 남은 초가 아니라 끝나는 시각(ms)을 저장 → 모니터를 새로고침해도, 다른 기기에서 눌러도 같은 시간
+const SPOT_MS = 18000;
+const BDAY_WHY = '🎂 생일 축하';
+
+function liveKey_(classId) { return 'live:' + classId; }
+function liveOf_(classId) {
+  let o = null;
+  try { o = JSON.parse(PropertiesService.getScriptProperties().getProperty(liveKey_(classId)) || 'null'); } catch (e) { o = null; }
+  if (!o || o.date !== todayKST_()) o = { date: todayKST_(), brks: [], spot: null, ver: 0 };
+  return o;
+}
+function liveSave_(classId, o) {
+  o.ver = (Number(o.ver) || 0) + 1;
+  PropertiesService.getScriptProperties().setProperty(liveKey_(classId), JSON.stringify(o));
+  return o;
+}
+
+/**
+ * 모니터 퀵 독 · 관리자 현황에서 누르는 버튼
+ *   op: 'break'(min 1~30, extend) · 'breakAdd'(min) · 'breakEnd' · 'spot'(ids) · 'spotEnd'
+ */
+function sLive_(req, s) {
+  const me = staffAuth_(req, true);
+  const cls = pickClass_(me, req.classId);
+  return withLock_(function () {
+    const o = liveOf_(cls.id);
+    const now = Date.now();
+    const cur = o.brks.find(function (b) { return now < b.e; });
+    const res = {};
+    if (req.op === 'break') {
+      const min = Math.round(Number(req.min));
+      if (!(min >= 1 && min <= 30)) fail_('BAD_REQUEST');
+      if (cur) fail_('BAD_REQUEST');
+      o.brks.push({ s: now, e: now + min * 60000, x: req.extend !== false });
+    } else if (req.op === 'breakAdd') {
+      const add = Math.round(Number(req.min));
+      if (!cur || !(add >= 1 && add <= 10)) fail_('BAD_REQUEST');
+      cur.e = Math.min(cur.e + add * 60000, cur.s + 60 * 60000);
+    } else if (req.op === 'breakEnd') {
+      if (cur) cur.e = now;
+    } else if (req.op === 'spot') {
+      const ids = (Array.isArray(req.ids) ? req.ids : []).map(String).slice(0, 4);
+      if (!ids.length) fail_('BAD_REQUEST');
+      const rows = {};
+      classStudents_(cls.id).forEach(function (r) { rows[String(r[ST.ID]).trim()] = r; });
+      if (!ids.every(function (id) { return rows[id]; })) fail_('NOT_FOUND');
+      o.spot = { at: now, until: now + SPOT_MS, ids: ids, names: ids.map(function (id) { return String(rows[id][ST.NAME]).trim(); }) };
+      res.gems = ids.map(function (id) { return bdayGems_(rows[id], s, me); });
+      o.spot.gems = res.gems;
+    } else if (req.op === 'spotEnd') {
+      if (o.spot) o.spot.until = Math.min(o.spot.until, now);
+    } else fail_('BAD_REQUEST');
+    res.live = liveSave_(cls.id, o);
+    return res;
+  });
+}
+
+/** 생일 축하 보석: 생일 앞뒤 7일 안일 때만, 한 해에 한 번 ('보석기록' 탭 사유로 확인). 준 보석 수(못 주면 0) */
+function bdayGems_(row, s, me) {
+  const n = setNum_(s, '생일보석', 20);
+  if (!n) return 0;
+  const b = birthOf_(row[ST.BIRTH]);
+  const today = todayKST_();
+  if (!b) return 0;
+  const y = Number(today.slice(0, 4));
+  const near = [y - 1, y, y + 1].some(function (yy) {
+    const d = Date.UTC(yy, Number(b.slice(2, 4)) - 1, Number(b.slice(4, 6)));
+    return Math.abs(d - Date.UTC(y, Number(today.slice(5, 7)) - 1, Number(today.slice(8, 10)))) <= 7 * 86400000;
+  });
+  if (!near) return 0;
+  const id = String(row[ST.ID]).trim();
+  const got = readRows_(gemSheet_(), GL.N).some(function (r) {
+    return String(r[GL.SID]).trim() === id && String(r[GL.WHY]).indexOf(BDAY_WHY) === 0 && dateKey_(r[GL.DATE]).slice(0, 4) === today.slice(0, 4);
+  });
+  if (got) return 0;
+  addGems_(id, String(row[ST.NAME]).trim(), n, BDAY_WHY + ' (' + today.slice(0, 4) + ')', me.info.id);
+  return n;
+}
+
+/** 관리자 현황용: 이 반에서 오늘 생일인 사람 (도착 여부 포함) */
+function todayBirthdays_(classId, arrivedIds) {
+  return classStudents_(classId)
+    .filter(function (r) { return String(r[ST.STATUS]).trim() === '활성' && isBirthday_(r); })
+    .map(function (r) { const id = String(r[ST.ID]).trim(); return { id: id, name: String(r[ST.NAME]).trim(), arrived: !!arrivedIds[id] }; });
 }
 
 // ───────────────────────────── 캐릭터 ─────────────────────────────
