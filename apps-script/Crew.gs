@@ -79,6 +79,6 @@ function setupCrew_() {
   protectWarn_(sh, CR.SHOW + 1, 1, '화면 이름은 자동이에요. 이름(D)·호칭(E)을 고치세요');
   [45, 70, 130, 100, 100, 170, 260].forEach(function (w, i) { sh.setColumnWidth(i + 1, w); });
   sh.setFrozenRows(1);
-  sh.setTabColor('#FF8F00');
+  sh.setTabColor('#8E5BD8');
   return msg;
 }

@@ -37,7 +37,7 @@ function dzTabs_() { return [
     w: [90, 80, 60, 100, 60, 120, 90, 140, 128, 64, 128, 128], center: [2, 4, 9], dates: { 8: 'm/d hh:mm', 10: 'm/d hh:mm', 11: 'm/d (ddd) hh:mm' }, hide: [[5, 3]] },
   { n: SHEETS.CHANGE, g: 'system', nc: 6, auto: [], w: [140, 120, 90, 170, 220, 340], center: [], dates: { 0: 'yyyy-mm-dd hh:mm' } },
   { n: SHEETS.ACCESS, g: 'system', nc: 5, auto: [], w: [140, 104, 80, 220, 90], center: [1, 2, 4], dates: { 0: 'yyyy-mm-dd hh:mm', 1: 'yyyy-mm-dd (ddd)' } },
-];
+]; }
 
 function designSheets_() {
   const ss = ss_();

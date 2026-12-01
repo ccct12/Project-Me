@@ -172,7 +172,7 @@ function setupAttend_() {
   sh.getRange(2, 1, Math.max(sh.getMaxRows() - 1, 1), 1).setNumberFormat('yyyy-mm-dd hh:mm');
   sh.getRange(2, 2, Math.max(sh.getMaxRows() - 1, 1), 1).setNumberFormat('yyyy-mm-dd');
   sh.setFrozenRows(1);
-  sh.setTabColor('#4CAF50');
+  sh.setTabColor('#FFC21A');
   return '· 출석: 제목·설명 정리 (성장점수 → 보석)';
 }
 
@@ -184,7 +184,7 @@ function setupGems_() {
   sh.getRange(2, 1, Math.max(sh.getMaxRows() - 1, 1), 1).setNumberFormat('yyyy-mm-dd hh:mm');
   sh.getRange(2, 2, Math.max(sh.getMaxRows() - 1, 1), 1).setNumberFormat('yyyy-mm-dd');
   sh.setFrozenRows(1);
-  sh.setTabColor('#4CAF50');
+  sh.setTabColor('#FFC21A');
   return '· 보석기록: 정리 (시트에서 직접 줄을 넣어 지급·차감해도 됨)';
 }
 
@@ -215,7 +215,7 @@ function setupShop_() {
   protectWarn_(sh, SP.KIND + 1, 3, '종류·코드·이름은 프로그램과 연결돼 있어요. 가격과 판매만 바꾸세요');
   [70, 110, 160, 90, 60, 320].forEach(function (w, i) { sh.setColumnWidth(i + 1, w); });
   sh.setFrozenRows(1);
-  sh.setTabColor('#AB47BC');
+  sh.setTabColor('#8E5BD8');
   return msg;
 }
 
@@ -251,7 +251,7 @@ function setupTalk_() {
   [45, 70, 110, 150, 520, 80, 60, 160].forEach(function (w, i) { sh.setColumnWidth(i + 1, w); });
   sh.getRange(2, TK.TEXT + 1, n, 1).setWrap(true);
   sh.setFrozenRows(1);
-  sh.setTabColor('#42A5F5');
+  sh.setTabColor('#8E5BD8');
   if (!sh.getFilter()) sh.getRange(1, 1, Math.max(sh.getLastRow(), 2), TK.N).createFilter();
   return msg;
 }
@@ -292,7 +292,7 @@ function setupSettings_() {
   styleHeader_(sh, 3, [0, 2]);
   sh.setColumnWidth(1, 110); sh.setColumnWidth(2, 260); sh.setColumnWidth(3, 420);
   sh.setFrozenRows(1);
-  sh.setTabColor('#9E9E9E');
+  sh.setTabColor('#2F80D1');
   return '· 설정: 설명 정리' + (removed.length ? ', 안 쓰는 줄 삭제(' + removed.join(', ') + ' — 가격은 상점 탭으로 옮김)' : '');
 }
 
@@ -304,7 +304,7 @@ function setupClasses_() {
   sh.getRange(2, CL.SLOT + 1, Math.max(sh.getMaxRows() - 1, 1), 1).setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(SLOTS, true).setAllowInvalid(false).build());
   styleHeader_(sh, CL.N, []);
   sh.setFrozenRows(1);
-  sh.setTabColor('#FF7043');
+  sh.setTabColor('#2F80D1');
   return '· 반: 수업시간 열(아침/저녁/둘 다) 드롭다운';
 }
 
@@ -314,7 +314,7 @@ function setupDashboard_() {
   // 반별 활성 수강생: 수강생 탭 반ID가 D열로 옮겨짐
   sh.getRange('C6').setFormula("=IFERROR(MAP(FILTER('반'!A2:A,'반'!A2:A<>\"\"),LAMBDA(c,COUNTIFS('수강생'!D2:D,c,'수강생'!E2:E,\"활성\"))),\"\")");
   sh.getRange('A2').setValue('반·수강생·출석·보석 탭을 자동으로 집계합니다. 수강생별 보석·출석 일수는 수강생 탭 F·G열.');
-  sh.setTabColor('#9E9E9E');
+  sh.setTabColor('#2B2620');
   return '· 대시보드: 수강생 탭 새 형식에 맞춰 수식 고침';
 }
 
