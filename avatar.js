@@ -208,8 +208,27 @@
   function stageName(id) { return STAGE_NAME[id] || id; }
   function colorSwatch(id) { var c = (C5.colors[id] || {}).ramp; return c ? 'rgb(' + c[1].join(',') + ')' : '#ccc'; }
 
+  /** 그림 파일 미리 받기 (한 번에 3개씩, 실패는 무시) — 입구 태블릿 상점의 첫 흰 칸 줄이기 */
+  function preload(files) {
+    var q = files.slice(), n = 0;
+    function next() {
+      if (!q.length) return;
+      n++;
+      load(IMG + 'c5/' + q.shift() + '.webp').catch(function () { /* 없음 */ }).then(function () { n--; next(); });
+    }
+    for (var i = 0; i < 3; i++) next();
+  }
+  /** 상점·키오스크용: 그림 파일 목록 (표정 · 소품 든 기본 자세 · 자세) */
+  function assetList() {
+    var out = ['faces/mbti_BASIC'];
+    (C5.faces || []).forEach(function (f) { out.push('faces/mbti_' + f); });
+    ['lv1', 'lv2', 'lv3'].forEach(function (lv) { Object.keys(PROP_SHORT).forEach(function (p) { out.push('bases/' + lv + '_' + p); }); });
+    ['lv0', 'lv1', 'lv2', 'lv3'].forEach(function (lv) { POSES.forEach(function (p) { if (!(lv !== 'lv0' && p === 'idle')) out.push('poses/' + lv + '_' + p); }); });
+    return out;
+  }
+
   global.PMAvatar = {
-    svg: svg, line: line, describe: describe, esc: esc, warm: warm, setRes: setRes, lookOf: lookOf,
+    svg: svg, preload: preload, assetList: assetList, line: line, describe: describe, esc: esc, warm: warm, setRes: setRes, lookOf: lookOf,
     colorName: colorName, propName: propName, stageName: stageName, colorSwatch: colorSwatch,
     STARTER: STARTER, POSES: POSES, TEACHERS: TEACHERS, C5: C5
   };

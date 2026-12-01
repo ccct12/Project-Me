@@ -84,7 +84,8 @@
       '<label><span>아이디</span><input name="id" autocomplete="username" autocapitalize="off" spellcheck="false" required></label>' +
       '<label><span>비밀번호</span><input name="pw" type="password" autocomplete="current-password" required></label>' +
       '<p class="pm-login-err" role="alert"></p>' +
-      '<button type="submit">로그인</button>';
+      '<button type="submit">로그인</button>' +
+      '<a class="pm-login-home" href="./">← 처음 화면으로</a>';
     root.appendChild(box);
     var errEl = box.querySelector('.pm-login-err');
     errEl.textContent = msg || '';

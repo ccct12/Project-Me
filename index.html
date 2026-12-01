@@ -12,8 +12,12 @@
     * { box-sizing: border-box; }
     body { margin: 0; min-height: 100vh; font-family: "Pretendard Variable", Pretendard, -apple-system, "Apple SD Gothic Neo", sans-serif; background: #FFF9E8; color: #2B2620; display: grid; place-items: center; padding: 24px; word-break: keep-all; }
     main { width: min(760px, 100%); text-align: center; }
-    .hero { width: 180px; margin: 0 auto; }
-    .hero svg { width: 100%; height: auto; }
+    .hero { width: 200px; max-width: 46vw; margin: 0 auto 4px; }
+    .hero .pmc { position: relative; width: 100%; aspect-ratio: 512 / 602; line-height: 0; }
+    .hero .pmc-img { position: absolute; left: 0; top: 0; width: 100%; height: auto; opacity: 0; transition: opacity .25s; }
+    .hero .pmc-img.on, .hero .pmc-img.tmp { opacity: 1; }
+    .hero .pmc-shadow { position: absolute; left: 22%; width: 56%; bottom: -3%; height: 8%; border-radius: 50%; background: radial-gradient(closest-side, rgba(0,0,0,.18), rgba(0,0,0,0)); }
+    .hero .pmc-crown { position: absolute; top: -15%; width: 30%; transform: translateX(-50%); }
     h1 { margin: 6px 0 4px; font-size: 34px; letter-spacing: .02em; }
     .slogan { margin: 0 0 6px; color: #6B6258; font-style: italic; }
     .concept { margin: 0 0 26px; color: #6B6258; font-size: 15px; }
@@ -39,9 +43,10 @@
     </div>
     <p class="note">PROJECT ME · NOWON — 모든 화면은 강사·기기 계정으로 로그인해야 열립니다.</p>
   </main>
+  <script src="img/char5616.js"></script>
   <script src="avatar.js"></script>
   <script>
-    document.getElementById('hero').innerHTML = PMAvatar.svg({ id: 'hero', month: 2, mbti: 'ENFP', enn: '5', seed: 4242, progress: 1 }, { stage: 2, stages: 3, progress: 1, rank: 1, mood: 'joy' });
+    document.getElementById('hero').innerHTML = PMAvatar.svg({ look: { stage: 'lv2', color: '11_topaz', face: 'ENFP', prop: 'e7_gem' } }, { pose: 'idle', rank: 1, res: 400 });
     // 예전 수강생 앱의 오프라인 저장(서비스 워커)을 정리합니다.
     if ('serviceWorker' in navigator) navigator.serviceWorker.getRegistrations().then(function (l) { l.forEach(function (r) { r.unregister(); }); });
   </script>

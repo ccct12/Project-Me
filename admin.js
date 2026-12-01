@@ -924,7 +924,7 @@
         var mine = D.students.filter(function (s) { return s.classId === k.id && s.status === '활성'; });
         var arrived = D.arrived.map(function (id, i) { return D.students.find(function (s) { return s.id === id; }); }).filter(function (s) { return s && s.classId === k.id; })
           .map(function (s, i) { return Object.assign({}, s, { order: i + 1, time: Date.now() - (3 - i) * 600e3, today: 10 + ([3, 2, 1][i] || 0) }); });
-        return { id: k.id, name: k.name, daysText: k.daysText, isClassDay: k.id === 'C01', theme: D.themes[0], arrived: arrived, missing: mine.filter(function (s) { return D.arrived.indexOf(s.id) < 0; }).map(function (s) { return { id: s.id, name: s.name }; }) };
+        return { id: k.id, name: k.name, daysText: k.daysText, isClassDay: k.days.indexOf(new Date(Date.now() + 9 * 3600e3).getUTCDay()) >= 0, theme: D.themes[0], arrived: arrived, missing: mine.filter(function (s) { return D.arrived.indexOf(s.id) < 0; }).map(function (s) { return { id: s.id, name: s.name }; }) };
       });
     } else if (a === 'aStudents') r.students = D.students;
     else if (a === 'aStudentDetail') { r.attendance = [{ date: t, order: 2, points: 12 }, { date: t, order: 5, points: 10 }]; r.gemLog = [{ time: Date.now() - 3600e3, delta: -10, why: '상점: 모자 색 01_garnet', by: 'kiosk1' }, { time: Date.now() - 86400e3, delta: 5, why: '미션 완료', by: 'nowon' }]; }

@@ -54,6 +54,7 @@
       if (!S.classes.some(function (c) { return c.id === S.classId; })) S.classId = '';
       $('kiosk').hidden = false;
       loadRoster(false);
+      preloadAssets();
     }).catch(function (e) { showLogin(PM.errText(e)); });
   }
 
@@ -135,6 +136,7 @@
     client.call('kCheckin', { sid: s.id, pin: S.pin, classId: S.classId }).then(function (r) {
       closePin();
       S.last = { s: s, r: r };
+      warmShop(r.state);
       if (r.already && s.order) openShop(); else showDone(s, r);
       loadRoster(true);
     }).catch(function (e) {
@@ -184,6 +186,17 @@
   var FACES = C5.faces.filter(function (k) { return k !== 'BASIC'; });
   var PROPS = Object.keys(C5.props);
 
+  /** 축하 화면이 떠 있는 동안 이 학생의 손 소품·승급 미리보기를 미리 그려 두기 */
+  function warmShop(st) {
+    if (!st || !st.look) return;
+    try { itemsOf('prop', st); itemsOf('stage', st); } catch (e) { /* 무시 */ }
+  }
+  /** 태블릿이 쉬는 동안 상점 그림 파일을 미리 받아 두기 (처음 한 번만 오래 걸림) */
+  function preloadAssets() {
+    var go = function () { A.preload(A.assetList()); };
+    if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 4000 }); else setTimeout(go, 2500);
+  }
+
   function openShop() {
     var L = S.last;
     if (!L || !L.r.shop || !L.r.state) return;
@@ -225,6 +238,18 @@
   function onSale(st, id) { return !st.sale || st.sale[id] !== false; }
   function topStage(st) { return ['lv3', 'lv2', 'lv1'].find(function (x) { return st.own.s.indexOf(x) >= 0; }) || 'lv0'; }
 
+  /** 다음 목표(승급)까지 남은 보석 — 상점 위 진행 막대 */
+  function goalOf(st) {
+    var top = topStage(st);
+    if (top === 'lv3') return { pct: Math.round(st.collect.have / Math.max(1, st.collect.total) * 100), html: '🏆 <b>Lv3 완성!</b> 이제 전부 모으기에 도전' };
+    var next = { lv0: 'lv1', lv1: 'lv2', lv2: 'lv3' }[top];
+    var cost = next === 'lv1' ? st.prices.prop : priceOf(st, 'stage', next);
+    var label = next === 'lv1' ? '첫 손 소품 → Lv1' : (next === 'lv2' ? 'Lv2' : 'Lv3');
+    var need = Math.max(0, cost - st.gems);
+    var pct = Math.min(100, Math.round(st.gems / Math.max(1, cost) * 100));
+    return { pct: pct, html: need ? '다음 목표 <b>' + label + '</b>까지 💎 <b>' + need + '</b>개' : '💎 <b>' + label + '</b> 지금 살 수 있어요!' };
+  }
+
   /** 고른 물건을 지금 모습에 입혀 본 모습 */
   function trialOf(st, kind, id) {
     var lk = Object.assign({}, st.look);
@@ -243,7 +268,9 @@
     var rate = Math.round(st.collect.have / Math.max(1, st.collect.total) * 100);
     $('ks-rate').textContent = rate + '%';
     $('ks-have').textContent = st.collect.have + ' / ' + st.collect.total + '개 모음';
-    $('ks-bar').style.width = rate + '%';
+    var g = goalOf(st);
+    $('ks-goal').innerHTML = g.html;
+    $('ks-bar').style.width = g.pct + '%';
     drawPreview();
     // 탭
     var tabs = $('ks-tabs');
@@ -284,7 +311,7 @@
       return { kind: 'color', id: id, name: A.colorName(id), price: st.prices.color, wearing: L.color === id, thumb: '<i class="ks-sw" style="background:' + A.colorSwatch(id) + '"></i>' };
     });
     if (tab === 'face') return ['BASIC'].concat(FACES).map(function (id) {
-      return { kind: 'face', id: id, name: id === 'BASIC' ? '기본' : id, price: st.prices.face, wearing: L.face === id, thumb: '<img alt="" src="img/c5/faces/mbti_' + id + '.webp">' };
+      return { kind: 'face', id: id, name: id === 'BASIC' ? '기본' : id, price: st.prices.face, wearing: L.face === id, thumb: '<img alt="" src="img/c5/faces/mbti_' + id + '.webp" onload="this.classList.add(\'ok\')">' };
     });
     if (tab === 'prop') return PROPS.map(function (id) {
       return { kind: 'prop', id: id, name: A.propName(id), price: st.prices.prop, wearing: L.stage !== 'lv0' && L.prop === id, thumb: A.svg({ look: trialOf(st, 'prop', id) }, { res: 220 }) };
@@ -304,7 +331,8 @@
     if (it.lock) { toast(it.lock === '손 소품을 처음 사면 열려요' ? '손 소품을 하나 사면 Lv1 보석 모자로 바뀌어요!' : it.lock === '지금은 안 팔아요' ? it.lock : it.lock + ' 열어야 해요.'); return; }
     sh.sel = { kind: it.kind, id: it.id };
     sh.trial = trialOf(st, it.kind, it.id);
-    if (sh.pose === 'sit' || sh.pose === 'walk') sh.pose = 'idle';
+    // 손 소품은 '기본' 자세 그림에만 있어요 → 소품·승급을 고르면 기본 자세로
+    if (it.kind === 'prop' || it.kind === 'stage' || sh.pose === 'sit' || sh.pose === 'walk') { sh.pose = 'idle'; drawPoses(); }
     drawShop();
   }
 
@@ -321,19 +349,26 @@
     });
   }
 
+  /** "베이지 모자 · ISTP 표정 · Lv1" — 낱말이 줄 중간에서 끊기지 않게 */
+  function descHtml(lk) {
+    return A.describe({ look: lk }).split(' · ').map(function (t) { return '<span class="nw">' + A.esc(t) + '</span>'; }).join(' · ');
+  }
+
   function drawPreview() {
     var sh = S.shop, st = sh.st;
     var lk = sh.trial || st.look;
     $('ks-av').innerHTML = A.svg({ look: lk }, { pose: sh.pose });
     var btn = $('ks-buy'), tip = $('ks-try');
+    var propHint = lk.prop && lk.stage !== 'lv0' && sh.pose !== 'idle' ? '<em class="ks-hint">손 소품은 <b>기본</b> 자세에서 보여요</em>' : '';
     if (!sh.sel) {
       btn.disabled = true; btn.className = 'ks-buy'; btn.textContent = '오른쪽에서 고르면 미리 입어 볼 수 있어요';
-      tip.textContent = A.describe({ look: st.look });
+      tip.innerHTML = descHtml(st.look) + propHint;
       return;
     }
     var it = sh.sel, have = owned(st, it.kind, it.id), price = priceOf(st, it.kind, it.id);
     var same = JSON.stringify(lk) === JSON.stringify(st.look);
-    tip.textContent = '미리 입어 보는 중 · ' + A.describe({ look: lk });
+    tip.innerHTML = '<span>미리 입어 보는 중</span> · ' + descHtml(lk) + propHint;
+    if (sh.busy) { btn.disabled = true; btn.className = 'ks-buy busy'; btn.textContent = '처리 중…'; return; }
     if (have) {
       btn.disabled = same || sh.busy; btn.className = 'ks-buy wear';
       btn.textContent = same ? '지금 입고 있어요' : '이걸로 갈아입기';
@@ -354,7 +389,8 @@
       : client.call('kBuy', { sid: sh.sid, shop: sh.key, kind: it.kind, id: it.id });
     req.then(function (r) {
       if (!S.shop) return;
-      sh.st = r.state; sh.sel = null; sh.trial = null; sh.pose = 'happy';
+      // 손 소품·승급은 기본 자세에서만 보이므로, 산 물건이 보이게 자세를 고름
+      sh.st = r.state; sh.sel = null; sh.trial = null; sh.pose = (it.kind === 'prop' || it.kind === 'stage') ? 'idle' : 'happy';
       drawPoses(); drawShop();
       celebrate(have ? '갈아입었어요! 모니터에도 곧 보여요 ✨' : '샀어요! 💎 ' + r.state.gems + '개 남았어요');
     }).catch(function (e) {

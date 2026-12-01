@@ -140,7 +140,7 @@
         <button class="pb wide danger" data-act="reset">↺ 테스트 데이터 처음으로</button>
       </div>
 
-      <div class="hint">입구 비밀번호: <b>아무 6자리</b> (예: 123456)<br><b>000000</b> = 틀린 비밀번호 확인용<br>모니터 단축키: <kbd>N</kbd> 도착 <kbd>B</kbd> 꾸미기 <kbd>K</kbd> 12초 뒤 <kbd>J</kbd> 70초 뒤 <kbd>E</kbd> 끝</div>
+      <div class="hint">입구 비밀번호: <b>아무 6자리</b> (예: 123456)<br><b>000000</b> = 틀린 비밀번호 확인용<br>모니터 단축키: <kbd>N</kbd> 도착 <kbd>B</kbd> 꾸미기 <kbd>K</kbd> 12초 뒤 <kbd>J</kbd> 70초 뒤 <kbd>E</kbd> 끝<br>모니터 오른쪽 아래 ⚙ 메뉴의 <b>지금 수업 시작 / 끝</b>은 실제 사이트에도 있는 기능이에요.</div>
       <p class="log" id="log"></p>
     </aside>
 
@@ -195,7 +195,7 @@
     var $ = function (id) { return document.getElementById(id); };
     var DB_KEY = 'pm_mock_db';
     var O = { n: '6', theme: '보석 공방', crew: $('o-crew').value, cls: '' };
-    var inClass = false;
+    var stageReady = false, waiting = [];
 
     function enc(v) { return encodeURIComponent(v); }
     function url(page) {
@@ -210,19 +210,37 @@
     function load(page) {
       var fr = $('f-' + page);
       if (page === 'admin') { fr.src = '../admin.html?mock&t=' + Date.now(); return; }
+      if (page === 'stage') stageReady = false;
       fr.src = url(page) + '&t=' + Date.now();
       $('open-' + page).href = url(page);
     }
     function log(t) { var d = new Date(); $('log').textContent = ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2) + ':' + ('0' + d.getSeconds()).slice(-2) + ' · ' + t; }
 
-    // 모니터 화면에 단축키 보내기 (같은 사이트라 직접 전달 가능)
+    // 모니터 화면에 단축키 보내기 (같은 사이트라 직접 전달 가능). 모니터가 다시 열리는 중이면 열린 뒤에 보냄
     function stageKey(k) {
+      if (!stageReady) { waiting.push(k); return true; }
       try {
         var w = $('f-stage').contentWindow;
         w.document.dispatchEvent(new w.KeyboardEvent('keydown', { key: k, bubbles: true }));
         return true;
       } catch (e) { log('모니터 화면이 아직 열리지 않았어요.'); return false; }
     }
+    function stagePhase() {
+      try { var t = $('f-stage').contentDocument.getElementById('timer'); return t ? t.className.replace('stage-timer', '').trim() : ''; } catch (e) { return ''; }
+    }
+    $('f-stage').addEventListener('load', function () {
+      setTimeout(function () {   // 화면 준비(로그인 확인·첫 자료) 시간을 조금 기다림
+        stageReady = true;
+        var q = waiting; waiting = [];
+        q.forEach(stageKey);
+      }, 1500);
+    });
+    // 이 페이지에서 누른 N·B·K·J·E도 모니터로 전달
+    document.addEventListener('keydown', function (e) {
+      if (/^(INPUT|SELECT|TEXTAREA)$/.test((e.target && e.target.tagName) || '')) return;
+      var k = (e.key || '').toLowerCase();
+      if (['n', 'b', 'k', 'j', 'e'].indexOf(k) >= 0) stageKey(k);
+    });
     function editDb(fn) {
       try {
         var raw = localStorage.getItem(DB_KEY);
@@ -231,7 +249,7 @@
       } catch (e) { log('브라우저 저장소를 쓸 수 없어요.'); return false; }
     }
     function setCls(c) {
-      O.cls = c; inClass = c === 'now';
+      O.cls = c;
       document.querySelectorAll('[data-cls]').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-cls') === c); });
       load('stage');
     }
@@ -240,28 +258,20 @@
       arrive: function () { if (stageKey('n')) log('새 학생이 도착했어요. 입구 명단은 30초 안에 바뀌어요.'); },
       shop: function () { if (stageKey('b')) log('도착한 학생 하나가 꾸몄어요. 모니터를 보세요.'); },
       gems: function () { if (editDb(function (db) { db.students.forEach(function (s) { s.gems += 100; }); })) log('모든 학생 보석 +100. 상점을 다시 열면 보여요.'); },
-      soon: function () { if (stageKey('k')) { inClass = true; log('12초 뒤 수업이 시작돼요 (2분짜리).'); } },
-      soon70: function () { if (stageKey('j')) { inClass = true; log('70초 뒤 수업이 시작돼요.'); } },
+      soon: function () { if (stageKey('k')) log('12초 뒤 수업이 시작돼요 (2분짜리).'); },
+      soon70: function () { if (stageKey('j')) log('70초 뒤 수업이 시작돼요.'); },
       end: function () {
-        if (inClass) { stageKey('e'); log('2초 뒤 수업이 끝나요.'); return; }
-        // 수업 중이 아니면 먼저 수업 중으로 열고 끝내기
-        setCls('now');
-        $('f-stage').addEventListener('load', function once() {
-          $('f-stage').removeEventListener('load', once);
-          setTimeout(function () { stageKey('e'); }, 6000);
-        });
-        log('수업 중으로 연 뒤 6초 후에 끝내요.');
+        if (stageReady && stagePhase() !== 'class') { log('지금은 수업 중이 아니에요. "지금 수업 중"이나 "12초 뒤 시작"을 먼저 눌러 주세요.'); return; }
+        stageKey('e'); log('2초 뒤 수업이 끝나고 로비로 돌아가요.');
       },
       apply: function () {
-        var n = $('o-n').value;
-        if (n !== O.n) inClass = false;
-        O.n = n; O.theme = $('o-theme').value; O.crew = $('o-crew').value;
+        O.n = $('o-n').value; O.theme = $('o-theme').value; O.crew = $('o-crew').value;
         load('kiosk'); load('stage');
         log('적용했어요: ' + O.theme + ' · ' + O.n + '명');
       },
       reset: function () {
         try { localStorage.removeItem(DB_KEY); } catch (e) { /* 무시 */ }
-        inClass = false; O.cls = '';
+        O.cls = '';
         document.querySelectorAll('[data-cls]').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-cls') === ''); });
         load('kiosk'); load('stage'); load('admin');
         log('테스트 데이터를 처음으로 돌렸어요.');

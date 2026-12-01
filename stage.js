@@ -31,6 +31,9 @@
     $('menu-btn').addEventListener('click', openMenu);
     $('menu-close').addEventListener('click', function () { $('menu').hidden = true; });
     $('menu-full').addEventListener('click', function () { toggleFull(); $('menu').hidden = true; });
+    $('menu-start').addEventListener('click', function () { manualStart(); $('menu').hidden = true; });
+    $('menu-end').addEventListener('click', function () { manualEnd(); $('menu').hidden = true; });
+    $('menu-sched').addEventListener('click', function () { S.testSched = null; S.manualDay = null; $('menu').hidden = true; });
     $('menu-logout').addEventListener('click', function () { client.logout().then(function () { location.reload(); }); });
     document.addEventListener('keydown', function (e) {
       if (e.key === 'f') toggleFull();
@@ -40,7 +43,7 @@
       if (e.key === 'b') { PM.mockShopRandom(); poll(); }
       if (e.key === 'k') testClass(12, 120);
       if (e.key === 'j') testClass(70, 120);
-      if (e.key === 'e' && S.testSched) { S.testSched[0].end = nowMs() + 2000; }
+      if (e.key === 'e') manualEnd();
     });
     var hideBtn;
     document.addEventListener('mousemove', function () {
@@ -514,6 +517,9 @@
   function hm(t) { var p = String(t).split(':'); return (Number(p[0]) * 60 + Number(p[1])) * 60e3; }
   function sessions() {
     if (S.testSched) return S.testSched;
+    return realSessions();
+  }
+  function realSessions() {
     if (!S.data || !S.data.cls.isClassDay) return [];
     var base = todayStartMs();
     return (S.data.schedule || []).map(function (x) { return { name: x.name, start: base + hm(x.start), end: base + hm(x.end), startText: x.start, endText: x.end }; });
@@ -526,8 +532,27 @@
     return two(Math.floor(s / 60)) + ':' + two(s % 60);
   }
 
+  /** 강사님이 모니터 메뉴에서 직접: 지금 수업 시작 (다음 수업을 당겨서, 없으면 2시간) */
+  function manualStart() {
+    var now = nowMs(), list = sessions();
+    if (list.some(function (x) { return now >= x.start && now < x.end; })) return;
+    var next = list.find(function (x) { return now < x.start; });
+    var mine = { name: next ? next.name : '수업', start: now - 1000, end: next ? next.end : now + 120 * 60e3 };
+    S.testSched = list.filter(function (x) { return x !== next; }).concat([mine]).sort(function (a, b) { return a.start - b.start; });
+    S.manualDay = PM.MOCK ? null : todayStartMs();
+  }
+  /** 지금 수업 끝 (진행 중인 수업만 2초 뒤에 끝냄, 나머지 시간표는 그대로) */
+  function manualEnd() {
+    var now = nowMs(), list = sessions();
+    var cur = list.find(function (x) { return now >= x.start && now < x.end; });
+    if (!cur) return;
+    S.testSched = list.map(function (x) { return x === cur ? Object.assign({}, x, { end: now + 1500 }) : x; });
+    if (!PM.MOCK) S.manualDay = todayStartMs();
+  }
+
   function tick() {
     var now = nowMs();
+    if (S.manualDay && todayStartMs() !== S.manualDay) { S.testSched = null; S.manualDay = null; }   // 다음 날엔 시간표대로
     var d = new Date(now + 9 * 3600e3);
     $('clock').textContent = two(d.getUTCHours()) + ':' + two(d.getUTCMinutes());
     $('clock-s').textContent = ':' + two(d.getUTCSeconds());
@@ -760,7 +785,7 @@
     S.staff = S.crew.map(function (c) {
       var sp = SPOT_POS[c.spot];
       var el = document.createElement('div');
-      el.className = 'mate teacher' + (c.spot === 'center' ? '' : ' assist');
+      el.className = 'mate teacher spot-' + c.spot + (c.spot === 'center' ? '' : ' assist');
       el.innerHTML = '<div class="mate-flip"><div class="mate-bob">' + A.svg({}, { teacher: c.pic }) + '</div></div>' +
         '<div class="mate-name r1">' + A.esc(c.name) + '</div><div class="mate-say"></div><div class="mate-emo"></div>';
       $('crowd').appendChild(el);
@@ -822,6 +847,7 @@
 
   // ───────────────────────────── 메뉴 ─────────────────────────────
   function openMenu() {
+    $('menu-sched').hidden = !S.testSched;
     var box = $('menu-classes');
     box.innerHTML = '';
     S.classes.forEach(function (c) {
