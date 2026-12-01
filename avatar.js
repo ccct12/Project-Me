@@ -2,12 +2,14 @@
  *
  * 모두 개강 첫날 같은 '민무늬 스타터'(lv0 · 베이지 · 기본 표정 · 빈손)로 시작하고,
  * 출석으로 모은 보석으로 입구 태블릿 상점에서 꾸밉니다.
- *   look = { stage: 'lv0'~'lv3', color: '00_plain' | '00_rough'~'12_turquoise', face: 'BASIC' | 'ENFP'…, prop: '' | 'e1_journal'… }
+ *   look = { stage: 'lv0'~'lv3', color: '00_plain' | '00_rough'~'12_turquoise', face: 'BASIC' | 'ENFP'…, prop: '' | 'e1_journal'…, pose: '' | 'peace'… }
  *   · color → 모자(·스카프·망토)의 파란 부분을 그 색으로 바꿔 칠함
  *   · face  → 흰 바탕 표정 그림을 곱하기(multiply)로 얼굴에 합성
- *   · prop  → 손에 든 소품 (lv1 이상, 기본 자세에서만 보임)
+ *   · prop  → 손에 든 소품 (lv1 이상). 기본 자세는 소품을 든 그림(bases/), 다른 자세는 소품 그림(props/)을 손 위치에 겹침
+ *   · pose  → 상점에서 산 '대표 포즈' (수업 전·후 로비에서 가끔 뽐냄)
  *   · stage → lv0 천 베레모 · lv1 보석 베레모 · lv2 스카프·가방 · lv3 망토·고글·나침반
- * 자세(pose): idle · happy · sit · wave · walk
+ * 자세: 무료 idle · happy · sit · wave · walk / 유료 뽐내기 peace · heart · hero · dance
+ * 생일(av.bday)이면 고깔모자를 씌움
  *
  * 그림은 캔버스에서 한 번 만들어 기억해 둡니다 (같은 모습·자세는 다시 안 그림).
  * svg(av, opts)는 <canvas> HTML을 바로 돌려주고, 화면에 붙으면 기억한 그림을 복사해 칠합니다.
@@ -18,13 +20,27 @@
 
   var C5 = global.PM_C5 || { anchors: {}, colors: {}, props: {}, faces: [], w: 512, h: 640, foot: 0.94 };
   var IMG = global.PM_IMG_BASE || 'img/';
-  var STARTER = { stage: 'lv0', color: '00_plain', face: 'BASIC', prop: '' };
+  var STARTER = { stage: 'lv0', color: '00_plain', face: 'BASIC', prop: '', pose: '' };
   var STAGE_NAME = { lv0: '스타터', lv1: 'Lv1', lv2: 'Lv2', lv3: 'Lv3' };
-  var POSES = ['idle', 'happy', 'sit', 'wave', 'walk'];
+  var FREE_POSES = ['idle', 'happy', 'sit', 'wave', 'walk'];
+  var SHOW_POSES = ['peace', 'heart', 'hero', 'dance'];
+  var POSES = FREE_POSES.concat(SHOW_POSES);
+  var SHOW = {   // 유료 뽐내기 포즈: 이름 · 머리 위 이모트
+    peace: { name: '브이 포즈', emo: '✌️' },
+    heart: { name: '머리 위 하트', emo: '💖' },
+    hero: { name: '당당 히어로', emo: '✨' },
+    dance: { name: '신나는 댄스', emo: '🎵' }
+  };
+  // 시즌 한정 손 소품 (그림은 props/에만 있음 — 판매는 시트 '상점' 탭에서 켜고 끔)
+  var SEASON = { s1_star: '별 요술봉', s2_pouch: '복주머니', s3_egg: '부활절 달걀', s4_fan: '여름 부채', s5_cap: '졸업 학사모', s6_cake: '생일 컵케이크' };
+  Object.keys(SEASON).forEach(function (k) { if (!C5.props[k]) C5.props[k] = '시즌 한정 · ' + SEASON[k]; });
+  // 소품을 쥔 손 위치 (512×640 그림 기준 · 소품 바닥 중앙). 브이·하트는 두 손이 바빠서 소품을 숨김
+  var HAND = { idle: [430, 420], happy: [423, 270], wave: [420, 265], walk: [440, 380], hero: [418, 402], dance: [422, 252], sit: [387, 385] };
+  var PROP_SIZE = 130;
   var TEACHERS = {
-    main: { name: '강사님', file: 'teacher', poses: { idle: 1, point: 1, clap: 1, cheer: 1, wave: 1 } },
-    lee: { name: '이지희 전도사님', file: 'evangelist_lee', poses: { idle: 1, clap: 1, cheer: 1, wave: 1 } },
-    ahn: { name: '안소현 전도사님', file: 'evangelist_ahn', poses: { idle: 1, clap: 1, cheer: 1, wave: 1 } }
+    main: { name: '강사님', file: 'teacher', poses: { idle: 1, point: 1, clap: 1, cheer: 1, wave: 1, talk: 1, book: 1 } },
+    lee: { name: '이지희 전도사님', file: 'evangelist_lee', poses: { idle: 1, clap: 1, cheer: 1, wave: 1, point: 1 } },
+    ahn: { name: '안소현 전도사님', file: 'evangelist_ahn', poses: { idle: 1, clap: 1, cheer: 1, wave: 1, point: 1 } }
   };
 
   // ───────────────────────── 이름표 ─────────────────────────
@@ -45,9 +61,11 @@
       stage: /^lv[0-3]$/.test(l.stage) ? l.stage : 'lv0',
       color: C5.colors[l.color] ? l.color : '00_plain',
       face: C5.faces.indexOf(l.face) >= 0 ? l.face : 'BASIC',
-      prop: C5.props[l.prop] ? l.prop : ''
+      prop: C5.props[l.prop] ? l.prop : '',
+      pose: SHOW[l.pose] ? l.pose : ''
     };
     if (o.stage === 'lv0') o.prop = '';
+    if (av && av.bday) o.bday = 1;
     return o;
   }
 
@@ -69,12 +87,21 @@
     return imgs[src];
   }
 
+  function hasBase(prop) { return /^e\d_/.test(prop || ''); }
+  // 소품을 든 기본 자세 그림(bases/)은 Lv2·Lv3만 씀. Lv1 그림은 머리가 1.17배 커서(옛 비율)
+  // 서 있기↔걷기를 오갈 때 캐릭터가 커졌다 작아져 보임 → Lv1은 서 있는 그림 + 소품 겹치기
+  var BASE_STAGES = { lv2: 1, lv3: 1 };
+  function useBase(lk, pose) { return pose === 'idle' && BASE_STAGES[lk.stage] && hasBase(lk.prop); }
   function baseOf(lk, pose) {
-    if (pose === 'idle' && lk.stage !== 'lv0' && lk.prop) return 'bases/' + lk.stage + '_' + lk.prop;
-    if (pose === 'idle' && lk.stage !== 'lv0') return 'poses/' + lk.stage + '_wave';  // 소품이 없으면 인사 자세
+    if (useBase(lk, pose)) return 'bases/' + lk.stage + '_' + lk.prop;
     return 'poses/' + lk.stage + '_' + pose;
   }
-  function keyOf(lk, pose, res) { return [lk.stage, lk.color, lk.face, lk.prop || '-', pose, res || RES].join('.'); }
+  /** 따로 겹칠 손 소품 (bases/ 그림을 쓸 때는 이미 들어 있음) */
+  function overlayOf(lk, pose) {
+    if (!lk.prop || lk.stage === 'lv0' || !HAND[pose] || useBase(lk, pose)) return '';
+    return 'props/prop_' + lk.prop;
+  }
+  function keyOf(lk, pose, res) { return [lk.stage, lk.color, lk.face, lk.prop || '-', pose, lk.bday ? 'b' : '-', res || RES].join('.'); }
 
   /** 모자 파란 부분을 색 띠(ramp)로 다시 칠하기 (engine_5616.js와 같은 계산) */
   function recolor(d, ramp) {
@@ -102,7 +129,10 @@
   function draw(lk, pose, res) {
     var base = baseOf(lk, pose);
     var an = C5.anchors[base.split('/')[1]];
-    return Promise.all([load(IMG + 'c5/' + base + '.webp'), load(IMG + 'c5/faces/mbti_' + lk.face + '.webp')]).then(function (pair) {
+    var ov = overlayOf(lk, pose);
+    var extra = [ov ? load(IMG + 'c5/' + ov + '.webp').catch(function () { return null; }) : null,
+      lk.bday ? load(IMG + 'c5/event/hat_birthday.webp').catch(function () { return null; }) : null];
+    return Promise.all([load(IMG + 'c5/' + base + '.webp'), load(IMG + 'c5/faces/mbti_' + lk.face + '.webp')].concat(extra)).then(function (pair) {
       var W = res, H = Math.round(res * C5.h / C5.w), k = W / C5.w;
       var cv = document.createElement('canvas');
       cv.width = W; cv.height = H;
@@ -112,10 +142,20 @@
       recolor(id.data, (C5.colors[lk.color] || {}).ramp);
       cx.putImageData(id, 0, 0);
       if (an) {
-        var fw = (lk.face === 'BASIC' ? an[2] * 0.8 : an[2]) * k;
+        var fw = an[2] * k;   // 새 기본 표정은 다른 표정과 같은 크기라 0.8배 보정을 뺌
         var fh = pair[1].height * fw / pair[1].width;
         cx.globalCompositeOperation = 'multiply';
         cx.drawImage(pair[1], an[0] * k - fw / 2, an[1] * k - fh / 2, fw, fh);
+        cx.globalCompositeOperation = 'source-over';
+      }
+      if (pair[2]) {   // 손 소품 (바닥 중앙을 손에)
+        var h = HAND[pose], ps = PROP_SIZE * k;
+        cx.drawImage(pair[2], h[0] * k - ps / 2, h[1] * k - ps * 0.62, ps, ps);
+      }
+      if (pair[3]) {   // 생일 고깔모자: 서 있는 그림 기준 (0,0). 소품 든 기본 자세는 크기가 달라 머리에 맞춰 옮김
+        var ia = C5.anchors[lk.stage + '_idle'], s = 1, ox = 0, oy = 0;
+        if (base.indexOf('bases/') === 0 && an && ia) { s = an[2] / ia[2]; ox = an[0] - ia[0] * s; oy = an[1] - ia[1] * s; }
+        cx.drawImage(pair[3], ox * k, oy * k, C5.w * s * k, C5.h * s * k);
       }
       return cv;
     });
@@ -167,7 +207,11 @@
     return null;
   }
   /** 자주 쓰는 자세(서 있기·걷기)만 미리 그려 두기. 나머지는 쓸 때 그림 */
-  function warm(av, res) { var lk = lookOf(av); ['idle', 'walk'].forEach(function (p) { want(lk, p, res); }); }
+  function warm(av, res) {
+    var lk = lookOf(av);
+    ['idle', 'walk'].forEach(function (p) { want(lk, p, res); });
+    if (lk.pose) want(lk, lk.pose, res);   // 뽐내기 포즈도 미리
+  }
   function setRes(n) { RES = n; }
 
 
@@ -183,7 +227,8 @@
       return '<div class="pmc pmc-teacher"><i class="pmc-shadow"></i><img class="pmc-img on" alt="" src="' + IMG + 'teacher/' + t.file + '_' + p + '.webp"></div>';
     }
     var lk = lookOf(av);
-    var pose = POSES.indexOf(opts.mood === 'joy' ? 'happy' : opts.pose) >= 0 ? (opts.mood === 'joy' ? 'happy' : opts.pose) : 'idle';
+    var want_ = opts.mood === 'joy' ? 'happy' : opts.pose === 'show' ? (lk.pose || 'happy') : opts.pose;
+    var pose = POSES.indexOf(want_) >= 0 ? want_ : 'idle';
     var res = opts.res || RES;
     var key = want(lk, pose, res, true);
     later();
@@ -200,11 +245,15 @@
     var parts = [COLOR_SHORT[lk.color] + ' 모자'];
     parts.push(lk.face === 'BASIC' ? '기본 표정' : lk.face + ' 표정');
     if (lk.prop) parts.push(PROP_SHORT[lk.prop]);
+    if (lk.pose) parts.push(SHOW[lk.pose].name);
     parts.push(STAGE_NAME[lk.stage]);
     return parts.join(' · ');
   }
   function colorName(id) { return COLOR_SHORT[id] || id; }
-  function propName(id) { return PROP_SHORT[id] || id; }
+  function propName(id) { return PROP_SHORT[id] || SEASON[id] || id; }
+  /** 손 소품이 제일 잘 보이는 자세: 소품 든 그림이 있으면 기본, 없으면(Lv1·시즌 소품) 손을 든 인사 */
+  function propPose(lk) { lk = lookOf({ look: lk }); return !lk.prop || useBase(lk, 'idle') ? 'idle' : 'wave'; }
+  function poseName(id) { return SHOW[id] ? SHOW[id].name : '기본'; }
   function stageName(id) { return STAGE_NAME[id] || id; }
   function colorSwatch(id) { var c = (C5.colors[id] || {}).ramp; return c ? 'rgb(' + c[1].join(',') + ')' : '#ccc'; }
 
@@ -222,14 +271,15 @@
   function assetList() {
     var out = ['faces/mbti_BASIC'];
     (C5.faces || []).forEach(function (f) { out.push('faces/mbti_' + f); });
-    ['lv1', 'lv2', 'lv3'].forEach(function (lv) { Object.keys(PROP_SHORT).forEach(function (p) { out.push('bases/' + lv + '_' + p); }); });
-    ['lv0', 'lv1', 'lv2', 'lv3'].forEach(function (lv) { POSES.forEach(function (p) { if (!(lv !== 'lv0' && p === 'idle')) out.push('poses/' + lv + '_' + p); }); });
+    Object.keys(BASE_STAGES).forEach(function (lv) { Object.keys(C5.props).filter(hasBase).forEach(function (p) { out.push('bases/' + lv + '_' + p); }); });
+    ['lv0', 'lv1', 'lv2', 'lv3'].forEach(function (lv) { POSES.forEach(function (p) { out.push('poses/' + lv + '_' + p); }); });
+    Object.keys(C5.props).forEach(function (p) { out.push('props/prop_' + p); });
     return out;
   }
 
   global.PMAvatar = {
     svg: svg, preload: preload, assetList: assetList, line: line, describe: describe, esc: esc, warm: warm, setRes: setRes, lookOf: lookOf,
-    colorName: colorName, propName: propName, stageName: stageName, colorSwatch: colorSwatch,
-    STARTER: STARTER, POSES: POSES, TEACHERS: TEACHERS, C5: C5
+    colorName: colorName, propName: propName, poseName: poseName, propPose: propPose, stageName: stageName, colorSwatch: colorSwatch,
+    STARTER: STARTER, POSES: POSES, FREE_POSES: FREE_POSES, SHOW_POSES: SHOW_POSES, SHOW: SHOW, SEASON: SEASON, TEACHERS: TEACHERS, C5: C5
   };
 })(window);

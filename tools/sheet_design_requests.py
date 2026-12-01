@@ -40,7 +40,7 @@ def tf(**k):
     t.update(k); return {"textFormat":t}
 
 TABS=[ # name,sid,group,ncols,rows,headcolors(dict col->hex) ,auto cols, widths, center cols, formats{col:pattern}, wrapcols
- dict(n='수강생',keepw=1,sid=1,g='daily',nc=22,rows=200,auto=[0,5,6,7,19,20,21],
+ dict(n='수강생',keepw=1,sid=1,g='daily',nc=24,rows=200,auto=[0,5,6,7,19,20,21],
       heads={**{c:'#FFC21A' for c in [1,2,3,4]},**{c:'#B79BEA' for c in [8,9,10,11]},**{c:'#DCCDF6' for c in [12,13,14,15]},**{c:'#BFD9F2' for c in [16,17,18]}},
       w=[64,96,112,58,58,74,74,128,64,84,72,130,170,170,200,110,80,100,180,90,70,128],
       center=[0,2,3,4,5,6,8,16,17,19,20],dates={7:'m/d (ddd) hh:mm',21:'m/d (ddd) hh:mm'},sections=[5,8,12,16,19]),

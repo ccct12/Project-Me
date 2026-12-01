@@ -66,7 +66,7 @@ function setupStudents_() {
         String(r[OLD_ST.CLASS] || '').trim(), String(r[OLD_ST.STATUS] || '활성').trim() || '활성', '', '', r[OLD_ST.LAST],
         itemName_('stage', look.stage), itemName_('color', look.color), itemName_('face', look.face), look.prop ? itemName_('prop', look.prop) : '',
         listNames_('color', own.c), listNames_('face', own.f), listNames_('prop', own.p), listNames_('stage', own.s),
-        mbtiOf_(r[OLD_ST.MBTI]), ennOf_(r[OLD_ST.ENN]), '', pinText_(r[OLD_ST.PIN]), Number(r[OLD_ST.FAIL]) || 0, r[OLD_ST.LOCK] || '',
+        mbtiOf_(r[OLD_ST.MBTI]), ennOf_(r[OLD_ST.ENN]), '', pinText_(r[OLD_ST.PIN]), Number(r[OLD_ST.FAIL]) || 0, r[OLD_ST.LOCK] || '', '', '',
       ];
     });
     if (sh.getMaxColumns() < ST.N) sh.insertColumnsAfter(sh.getMaxColumns(), ST.N - sh.getMaxColumns());
@@ -103,6 +103,8 @@ function setupStudents_() {
   notes[ST.PIN] = '예전 4자리 인증번호(지금은 생년월일을 씀). 기록용';
   notes[ST.FAIL] = '비밀번호 틀린 횟수 (자동)';
   notes[ST.LOCK] = '여러 번 틀려 잠긴 경우 풀리는 시각 (자동). 지우면 바로 풀림';
+  notes[ST.POSE] = '수업 전·후 로비에서 뽐내는 포즈. 가진 포즈 중에서 (빈칸 = 기본)';
+  notes[ST.OWN_PO] = '산 유료 포즈, 쉼표로 (예: 브이 포즈, 신나는 댄스)';
   sh.getRange(1, 1, 1, ST.N).setNotes([ST_HEADERS.map(function (h, i) { return notes[i] || ''; })]);
   styleHeader_(sh, ST.N, [ST.ID, ST.GEMS, ST.DAYS, ST.LAST, ST.FAIL, ST.LOCK]);
   // 자동 계산 수식 (데이터가 있는 줄만)
@@ -127,6 +129,7 @@ function setupStudents_() {
   list(ST.COLOR, [BASE_ITEM.color[1]].concat(CATALOG.color.map(function (x) { return x[1]; })));
   list(ST.FACE, [BASE_ITEM.face[1]].concat(SHOP_FACES));
   list(ST.PROP, CATALOG.prop.map(function (x) { return x[1]; }));
+  list(ST.POSE, [BASE_ITEM.pose[1]].concat(CATALOG.pose.map(function (x) { return x[1]; })));
   sh.getRange(2, ST.CLASS + 1, rows, 1).setDataValidation(SpreadsheetApp.newDataValidation()
     .requireValueInRange(sheet_(SHEETS.CLASS).getRange('A2:A'), true).setAllowInvalid(true).build());
   sh.getRange(2, ST.BIRTH + 1, rows, 1).setNumberFormat('@');
@@ -134,7 +137,7 @@ function setupStudents_() {
   sh.getRange(2, ST.LOCK + 1, rows, 1).setNumberFormat('yyyy-mm-dd hh:mm');
   // 자동 열은 실수로 고치면 경고
   protectWarn_(sh, ST.GEMS + 1, 2, '보유 보석·출석 일수는 자동 계산입니다');
-  const widths = [60, 80, 110, 55, 50, 70, 70, 120, 60, 80, 60, 130, 160, 160, 200, 110, 80, 90, 160, 90, 70, 120];
+  const widths = [60, 80, 110, 55, 50, 70, 70, 120, 60, 80, 60, 130, 160, 160, 200, 110, 80, 90, 160, 90, 70, 120, 100, 180];
   widths.forEach(function (w, i) { sh.setColumnWidth(i + 1, w); });
   sh.setFrozenRows(1);
   sh.setFrozenColumns(2);
@@ -200,13 +203,26 @@ function setupShop_() {
     const rows = [];
     CATALOG.color.forEach(function (x) { rows.push(['모자 색', x[0], x[1], p('가격_컬러', DEFAULT_PRICE.color), true, '']); });
     CATALOG.face.forEach(function (x) { rows.push(['표정', x[0], x[1], p('가격_표정', DEFAULT_PRICE.face), true, '']); });
-    CATALOG.prop.forEach(function (x) { rows.push(['손 소품', x[0], x[1], p('가격_소품', DEFAULT_PRICE.prop), true, '']); });
+    CATALOG.prop.filter(function (x) { return SEASON_PROPS.indexOf(x[0]) < 0; })
+      .forEach(function (x) { rows.push(['손 소품', x[0], x[1], p('가격_소품', DEFAULT_PRICE.prop), true, '']); });
     rows.push(['단계', 'lv1', 'Lv1', 0, true, '손 소품을 처음 사면 자동으로 열림 (가격 안 씀)']);
     rows.push(['단계', 'lv2', 'Lv2', p('가격_Lv2', DEFAULT_PRICE.lv2), true, 'Lv1이 있어야 살 수 있음 · 스카프·가방']);
     rows.push(['단계', 'lv3', 'Lv3', p('가격_Lv3', DEFAULT_PRICE.lv3), true, 'Lv2가 있어야 살 수 있음 · 망토·고글']);
     sh.getRange(1, 1, 1, SP.N).setValues([['종류', '코드', '이름', '가격 (보석)', '판매', '설명']]);
     sh.getRange(2, 1, rows.length, SP.N).setValues(rows);
     msg = '· 상점: 물건 ' + rows.length + '개 목록 만듦 (설정 탭의 가격을 옮겨 옴)';
+  }
+  // 새로 생긴 물건(유료 포즈 · 시즌 소품)이 목록에 없으면 맨 아래에 추가 — 이미 있는 줄은 건드리지 않음
+  const have = {};
+  readRows_(sh, SP.N).forEach(function (r) { have[String(r[SP.CODE]).trim()] = 1; });
+  const add = [];
+  const POSE_NOTE = { peace: '수업 전·후 로비에서 브이 ✌️', heart: '머리 위로 큰 하트 🫶', hero: '허리에 손, 당당하게 🦸', dance: '리듬 타며 춤 🎵' };
+  CATALOG.pose.forEach(function (x) { if (!have[x[0]]) add.push(['포즈', x[0], x[1], DEFAULT_PRICE[x[0]], true, POSE_NOTE[x[0]] + ' · 사면 바로 대표 포즈']); });
+  CATALOG.prop.forEach(function (x) { if (!have[x[0]] && SEASON_PROPS.indexOf(x[0]) >= 0) add.push(['손 소품', x[0], x[1], DEFAULT_PRICE.prop, false, '시즌 한정 — 판매 체크를 켜면 그날부터 팝니다']); });
+  if (add.length) {
+    sh.getRange(sh.getLastRow() + 1, 1, add.length, SP.N).setValues(add);
+    forget_(SHEETS.SHOP);
+    msg += ' · 새 물건 ' + add.length + '개 추가 (포즈·시즌 소품)';
   }
   sh.getRange(1, 1, 1, SP.N).setNotes([['', '프로그램이 쓰는 코드. 바꾸지 마세요', '화면에 보이는 이름. 바꾸지 마세요 (수강생 탭과 연결됨)', '이 물건 값. 0이면 공짜', '체크를 끄면 상점에서 안 팔림 (이미 가진 사람은 계속 입을 수 있음)', '']]);
   styleHeader_(sh, SP.N, [SP.KIND, SP.CODE, SP.NAME]);
@@ -232,10 +248,20 @@ function setupTalk_() {
     sh.getRange(2, 1, rows.length, TK.N).setValues(rows);
     msg = '· 대사: 기본 대사 ' + rows.length + '줄 넣음 (수강생·강사님·전도사님)';
   }
+  // 새로 생긴 상황(광산·연마실·전시실 구역 놀이) 대사가 시트에 하나도 없으면 기본 대사를 맨 아래에 추가
+  const whens = {};
+  readRows_(sh, TK.N).forEach(function (r) { whens[String(r[TK.WHO]).trim() + '|' + String(r[TK.WHEN]).trim()] = 1; });
+  const addTalk = TALK_SEED.filter(function (r) { return String(r[1]).indexOf('구역:') === 0 && !whens[r[0] + '|' + r[1]]; })
+    .map(function (r) { return [true, r[0], r[1], r[2], r[3], r[4], r[5], '새 구역 소품 기본 대사']; });
+  if (addTalk.length) {
+    sh.getRange(sh.getLastRow() + 1, 1, addTalk.length, TK.N).setValues(addTalk);
+    forget_(SHEETS.TALK);
+    msg += ' · 새 구역 대사 ' + addTalk.length + '줄 추가';
+  }
   sh.getRange(1, 1, 1, TK.N).setNotes([[
     '체크를 끄면 그 대사는 안 나옴',
     '수강생 / 강사님 / 전도사님',
-    '혼잣말 · 두명대화 · 단체구호 · 수업전 · 교실로 · 수업중 · 손들기 · 수업끝 · 지각 · 꾸민뒤 · 구역:불 달구기(보석 세공/꾸미기/수다) · 강의 · 환영 · 대답 · 수업시작 · 맞장구',
+    '혼잣말 · 두명대화 · 단체구호 · 수업전 · 교실로 · 수업중 · 손들기 · 수업끝 · 지각 · 꾸민뒤 · 구역:불 달구기(보석 세공/꾸미기/수다 · 광석 캐기/광차/랜턴 · 연마 바퀴/세공 책상/돋보기 · 진열장/그림 이젤/조명 무대) · 강의 · 환영 · 대답 · 수업시작 · 맞장구',
     '빈칸 = 누구나. 쉼표로 여러 개(모두 맞아야 함)\n혼잣말: ENFP(표정) · 기본표정 · 소품1~9 · 소품있음 · 스타터 · Lv1~3 · E/I/S/N/T/F/J/P · 1등 · 왕관\n두명대화: A:조건 · B:조건 (A=말 거는 사람) · 같은모자 · 같은표정 · B:모자다름 · B:단계높음\n공통: 테마:보석 공방 · 아침 · 오후 · 저녁',
     '자리표시: {A} {B} {이름} {모자색} {B단계}\n두명대화: "A: 안녕! / B: 반가워!"\n단체구호: "구호 → 대답1 / 대답2"',
     '두명대화가 끝나고 같이 하는 동작: 하이파이브 · 하트 · 반짝 · 깔깔 · 춤 · 보석 · 꾸벅',

@@ -59,6 +59,9 @@
   }
 
   function loadRoster(quiet) {
+    // 명단이 아직 없으면 빈 화면 대신 '불러오는 중' (서버가 느리거나 끊겨도 무엇이 일어나는지 보이게)
+    if (!S.roster) $('grid').innerHTML = '<p class="k-empty k-wait">명단을 불러오는 중…</p>';
+    clearTimeout(loadRoster.t);
     return client.call('kRoster', { classId: S.classId }).then(function (r) {
       S.roster = r;
       if (!S.classId) { S.classId = r.cls.id; PM.store(CLASS_KEY, r.cls.id); }
@@ -66,6 +69,14 @@
     }).catch(function (e) {
       if (e.code === 'INVALID_TOKEN' || e.code === 'DEVICE_ONLY') return showLogin(PM.errText(e));
       if (e.code === 'FORBIDDEN') { S.classId = ''; PM.store(CLASS_KEY, null); return loadRoster(quiet); }
+      if (!S.roster) {
+        // 처음 명단을 못 받았으면: 이유 + 다시 시도 버튼, 15초 뒤 저절로 다시 시도
+        $('grid').innerHTML = '<div class="k-empty k-fail"><p>명단을 불러오지 못했어요.<br><small>' + A.esc(PM.errText(e)) + '</small></p>' +
+          '<button type="button" class="k-retry">다시 시도</button><p class="k-fail-sub">인터넷 연결을 확인해 주세요 · 15초 뒤 저절로 다시 시도해요</p></div>';
+        $('grid').querySelector('.k-retry').addEventListener('click', function () { loadRoster(false); });
+        loadRoster.t = setTimeout(function () { if (!S.roster) loadRoster(true); }, 15000);
+        return;
+      }
       if (!quiet) toast(PM.errText(e));
     });
   }
@@ -153,7 +164,7 @@
   function showDone(s, r) {
     var a = r.avatar || { id: s.id, name: s.name };
     var rank = r.order <= 3 ? r.order : 0;
-    $('done-av').innerHTML = A.svg(a, { rank: rank, pose: 'happy' });
+    $('done-av').innerHTML = A.svg(a, { rank: rank, pose: 'happy' }) + (a.bday ? '<img class="k-cake" alt="" src="img/fx/emo_cake.webp">' : '');
     if (r.already) {
       $('done-title').textContent = s.name + '님은 이미 출석했어요';
       $('done-sub').textContent = '오늘 ' + r.order + '번째로 도착했어요';
@@ -164,6 +175,7 @@
       if (r.first) sub.push('🎁 첫 출석 선물 포함');
       $('done-sub').textContent = sub.join(' · ');
     }
+    if (a.bday) $('done-title').textContent = '🎂 ' + s.name + '님, 생일 축하해요!' + (r.already ? '' : ' · ' + r.order + '번째 도착');
     $('done-line').textContent = r.state ? '지금 보석 ' + r.state.gems + '개 · 상점에서 꾸며 볼까요?' : '“' + A.line(a) + '”';
     $('done-shop').hidden = !r.shop;
     $('done').hidden = false;
@@ -178,9 +190,10 @@
     { k: 'color', t: '🎨 모자 색', n: 13 },
     { k: 'face', t: '😊 표정', n: 16 },
     { k: 'prop', t: '✨ 손 소품', n: 9 },
-    { k: 'stage', t: '🚀 승급', n: 3 }
+    { k: 'stage', t: '🚀 승급', n: 3 },
+    { k: 'pose', t: '💃 포즈', n: 4 }
   ];
-  var POSE_NAMES = { idle: '기본', happy: '만세', sit: '착석', wave: '인사', walk: '걷기' };
+  var POSE_NAMES = { idle: '기본', happy: '만세', sit: '착석', wave: '인사', walk: '걷기', peace: '✌️ 브이', heart: '🫶 하트', hero: '🦸 히어로', dance: '🎵 댄스' };
   var SHOP_IDLE_MS = 60000;
   var COLORS = Object.keys(C5.colors).filter(function (k) { return k !== '00_plain'; });
   var FACES = C5.faces.filter(function (k) { return k !== 'BASIC'; });
@@ -189,7 +202,7 @@
   /** 축하 화면이 떠 있는 동안 이 학생의 손 소품·승급 미리보기를 미리 그려 두기 */
   function warmShop(st) {
     if (!st || !st.look) return;
-    try { itemsOf('prop', st); itemsOf('stage', st); } catch (e) { /* 무시 */ }
+    try { itemsOf('prop', st); itemsOf('stage', st); itemsOf('pose', st); } catch (e) { /* 무시 */ }
   }
   /** 태블릿이 쉬는 동안 상점 그림 파일을 미리 받아 두기 (처음 한 번만 오래 걸림) */
   function preloadAssets() {
@@ -232,6 +245,7 @@
     if (kind === 'face') return id === 'BASIC' || o.f.indexOf(id) >= 0;
     if (kind === 'prop') return o.p.indexOf(id) >= 0;
     if (kind === 'stage') return id === 'lv0' || o.s.indexOf(id) >= 0;
+    if (kind === 'pose') return id === '' || (o.po || []).indexOf(id) >= 0;
     return false;
   }
   function priceOf(st, kind, id) { return st.price && st.price[id] != null ? st.price[id] : kind === 'stage' ? st.prices[id] : st.prices[kind]; }
@@ -257,6 +271,7 @@
     if (kind === 'face') lk.face = id;
     if (kind === 'prop') { lk.prop = id; if (lk.stage === 'lv0') lk.stage = topStage(st) === 'lv0' ? 'lv1' : topStage(st); }
     if (kind === 'stage') { lk.stage = id; if (id === 'lv0') lk.prop = ''; else if (!lk.prop) lk.prop = st.own.p[0] || 'e7_gem'; }
+    if (kind === 'pose') lk.pose = id;
     return lk;
   }
 
@@ -314,7 +329,12 @@
       return { kind: 'face', id: id, name: id === 'BASIC' ? '기본' : id, price: st.prices.face, wearing: L.face === id, thumb: '<img alt="" src="img/c5/faces/mbti_' + id + '.webp" onload="this.classList.add(\'ok\')">' };
     });
     if (tab === 'prop') return PROPS.map(function (id) {
-      return { kind: 'prop', id: id, name: A.propName(id), price: st.prices.prop, wearing: L.stage !== 'lv0' && L.prop === id, thumb: A.svg({ look: trialOf(st, 'prop', id) }, { res: 220 }) };
+      var tl = trialOf(st, 'prop', id);
+      return { kind: 'prop', id: id, name: A.propName(id), price: st.prices.prop, wearing: L.stage !== 'lv0' && L.prop === id, thumb: A.svg({ look: tl }, { res: 220, pose: A.propPose(tl) }) };
+    });
+    if (tab === 'pose') return [''].concat(A.SHOW_POSES).map(function (id) {
+      return { kind: 'pose', id: id, name: id ? A.poseName(id) : '기본 (해제)', price: 0, wearing: (L.pose || '') === id,
+        thumb: A.svg({ look: trialOf(st, 'pose', id) }, { pose: id || 'idle', res: 220 }) };
     });
     var need = { lv1: '손 소품을 처음 사면 열려요', lv2: 'Lv1 먼저', lv3: 'Lv2 먼저' };
     return ['lv0', 'lv1', 'lv2', 'lv3'].map(function (id, i) {
@@ -322,7 +342,7 @@
       var prev = i <= 1 ? true : owned(st, 'stage', ['lv0', 'lv1', 'lv2'][i - 1]);
       var lock = !have && (id === 'lv1' || !prev) ? need[id] : '';
       return { kind: 'stage', id: id, name: id === 'lv0' ? '스타터 (천 모자)' : id === 'lv1' ? 'Lv1 보석 모자' : id === 'lv2' ? 'Lv2 스카프·가방' : 'Lv3 망토·고글', price: st.prices[id] || 0, wearing: L.stage === id, lock: lock,
-        thumb: A.svg({ look: trialOf(st, 'stage', id) }, { res: 220 }) };
+        thumb: A.svg({ look: trialOf(st, 'stage', id) }, { res: 220, pose: A.propPose(trialOf(st, 'stage', id)) }) };
     });
   }
 
@@ -331,15 +351,21 @@
     if (it.lock) { toast(it.lock === '손 소품을 처음 사면 열려요' ? '손 소품을 하나 사면 Lv1 보석 모자로 바뀌어요!' : it.lock === '지금은 안 팔아요' ? it.lock : it.lock + ' 열어야 해요.'); return; }
     sh.sel = { kind: it.kind, id: it.id };
     sh.trial = trialOf(st, it.kind, it.id);
-    // 손 소품은 '기본' 자세 그림에만 있어요 → 소품·승급을 고르면 기본 자세로
-    if (it.kind === 'prop' || it.kind === 'stage' || sh.pose === 'sit' || sh.pose === 'walk') { sh.pose = 'idle'; drawPoses(); }
+    // 포즈를 고르면 그 포즈로, 소품·승급을 고르면 소품이 제일 잘 보이는 기본 자세로
+    if (it.kind === 'pose') { sh.pose = it.id || 'idle'; drawPoses(); }
+    else if (it.kind === 'prop' || it.kind === 'stage') { sh.pose = A.propPose(sh.trial); drawPoses(); }
+    else if (sh.pose === 'sit' || sh.pose === 'walk') { sh.pose = 'idle'; drawPoses(); }
     drawShop();
   }
 
   function drawPoses() {
     var box = $('ks-poses');
     box.innerHTML = '';
-    A.POSES.forEach(function (p) {
+    var sh = S.shop, lk = sh.trial || sh.st.look;
+    var list = A.FREE_POSES.slice();
+    if (lk.pose) list.push(lk.pose);                         // 입어 보는(또는 장착한) 뽐내기 포즈
+    if (A.SHOW_POSES.indexOf(sh.pose) >= 0 && list.indexOf(sh.pose) < 0) sh.pose = 'idle';
+    list.forEach(function (p) {
       var b = document.createElement('button');
       b.type = 'button';
       b.className = 'ks-pose' + (S.shop.pose === p ? ' on' : '');
@@ -359,23 +385,23 @@
     var lk = sh.trial || st.look;
     $('ks-av').innerHTML = A.svg({ look: lk }, { pose: sh.pose });
     var btn = $('ks-buy'), tip = $('ks-try');
-    var propHint = lk.prop && lk.stage !== 'lv0' && sh.pose !== 'idle' ? '<em class="ks-hint">손 소품은 <b>기본</b> 자세에서 보여요</em>' : '';
+    var propHint = lk.prop && lk.stage !== 'lv0' && (sh.pose === 'peace' || sh.pose === 'heart') ? '<em class="ks-hint">이 포즈는 두 손을 써서 소품을 잠깐 내려놔요</em>' : '';
     if (!sh.sel) {
       btn.disabled = true; btn.className = 'ks-buy'; btn.textContent = '오른쪽에서 고르면 미리 입어 볼 수 있어요';
       tip.innerHTML = descHtml(st.look) + propHint;
       return;
     }
     var it = sh.sel, have = owned(st, it.kind, it.id), price = priceOf(st, it.kind, it.id);
-    var same = JSON.stringify(lk) === JSON.stringify(st.look);
+    var same = JSON.stringify(lk) === JSON.stringify(st.look) || (it.kind === 'pose' && (st.look.pose || '') === it.id);
     tip.innerHTML = '<span>미리 입어 보는 중</span> · ' + descHtml(lk) + propHint;
     if (sh.busy) { btn.disabled = true; btn.className = 'ks-buy busy'; btn.textContent = '처리 중…'; return; }
     if (have) {
       btn.disabled = same || sh.busy; btn.className = 'ks-buy wear';
-      btn.textContent = same ? '지금 입고 있어요' : '이걸로 갈아입기';
+      btn.textContent = same ? (it.kind === 'pose' ? '지금 대표 포즈예요' : '지금 입고 있어요') : it.kind === 'pose' ? (it.id ? '대표 포즈로 정하기' : '대표 포즈 해제하기') : '이걸로 갈아입기';
     } else {
       var short = price - st.gems;
       btn.disabled = short > 0 || sh.busy; btn.className = 'ks-buy' + (short > 0 ? ' short' : ' go');
-      btn.textContent = short > 0 ? '보석이 ' + short + '개 모자라요' : '💎 ' + price + '개로 사고 입기';
+      btn.textContent = short > 0 ? '보석이 ' + short + '개 모자라요' : '💎 ' + price + '개로 ' + (it.kind === 'pose' ? '사고 대표 포즈로' : '사고 입기');
     }
   }
 
@@ -390,9 +416,11 @@
     req.then(function (r) {
       if (!S.shop) return;
       // 손 소품·승급은 기본 자세에서만 보이므로, 산 물건이 보이게 자세를 고름
-      sh.st = r.state; sh.sel = null; sh.trial = null; sh.pose = (it.kind === 'prop' || it.kind === 'stage') ? 'idle' : 'happy';
+      sh.st = r.state; sh.sel = null; sh.trial = null;
+      sh.pose = it.kind === 'pose' ? (it.id || 'idle') : (it.kind === 'prop' || it.kind === 'stage') ? A.propPose(r.state.look) : 'happy';
       drawPoses(); drawShop();
-      celebrate(have ? '갈아입었어요! 모니터에도 곧 보여요 ✨' : '샀어요! 💎 ' + r.state.gems + '개 남았어요');
+      if (it.kind === 'pose') celebrate(!it.id ? '대표 포즈를 해제했어요' : have ? '대표 포즈를 바꿨어요! 수업 전 로비에서 뽐내요 💃' : '샀어요! 수업 전 로비에서 뽐내요 💃 (💎 ' + r.state.gems + '개 남음)');
+      else celebrate(have ? '갈아입었어요! 모니터에도 곧 보여요 ✨' : '샀어요! 💎 ' + r.state.gems + '개 남았어요');
     }).catch(function (e) {
       if (e.code === 'SHOP_CLOSED' || e.code === 'INVALID_TOKEN') return closeShop(PM.errText(e));
       toast(PM.errText(e));

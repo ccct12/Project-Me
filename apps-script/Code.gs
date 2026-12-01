@@ -39,8 +39,8 @@ const SHEETS = {
 //   I 단계 | J 모자 색 | K 표정 | L 손 소품                     ← 지금 입은 모습
 //   M 가진 모자 색 | N 가진 표정 | O 가진 손 소품 | P 가진 단계   ← 산 물건 (쉼표로 구분)
 //   Q MBTI(참고) | R 애니어그램(참고) | S 메모 | T (옛)인증번호 | U 실패 횟수 | V 잠금 해제 시각
-const ST = { ID: 0, NAME: 1, BIRTH: 2, CLASS: 3, STATUS: 4, GEMS: 5, DAYS: 6, LAST: 7, STAGE: 8, COLOR: 9, FACE: 10, PROP: 11, OWN_C: 12, OWN_F: 13, OWN_P: 14, OWN_S: 15, MBTI: 16, ENN: 17, MEMO: 18, PIN: 19, FAIL: 20, LOCK: 21, N: 22 };
-const ST_HEADERS = ['개인ID', '이름 (아이디)', '생년월일 (비밀번호)', '반ID', '상태', '보유 보석', '출석 일수', '최근 출석', '단계', '모자 색', '표정', '손 소품', '가진 모자 색', '가진 표정', '가진 손 소품', '가진 단계', 'MBTI (참고)', '애니어그램 (참고)', '메모', '(옛) 인증번호', '실패 횟수', '잠금 해제 시각'];
+const ST = { ID: 0, NAME: 1, BIRTH: 2, CLASS: 3, STATUS: 4, GEMS: 5, DAYS: 6, LAST: 7, STAGE: 8, COLOR: 9, FACE: 10, PROP: 11, OWN_C: 12, OWN_F: 13, OWN_P: 14, OWN_S: 15, MBTI: 16, ENN: 17, MEMO: 18, PIN: 19, FAIL: 20, LOCK: 21, POSE: 22, OWN_PO: 23, N: 24 };
+const ST_HEADERS = ['개인ID', '이름 (아이디)', '생년월일 (비밀번호)', '반ID', '상태', '보유 보석', '출석 일수', '최근 출석', '단계', '모자 색', '표정', '손 소품', '가진 모자 색', '가진 표정', '가진 손 소품', '가진 단계', 'MBTI (참고)', '애니어그램 (참고)', '메모', '(옛) 인증번호', '실패 횟수', '잠금 해제 시각', '대표 포즈', '가진 포즈'];
 // 반: 반ID | 반이름 | 가입코드(미사용) | 시작일 | 종료일 | 수업요일 | 정원 | 가입허용(미사용) | 승인필요(미사용) | 메모 | 수업시간(아침/저녁/둘 다)
 const CL = { ID: 0, NAME: 1, CODE: 2, START: 3, END: 4, DAYS: 5, CAP: 6, OPEN: 7, APPROVE: 8, MEMO: 9, SLOT: 10, N: 11 };
 const SLOTS = ['아침', '저녁', '둘 다'];
@@ -270,7 +270,15 @@ function avatarOf_(row) {
     stage: n,
     stageName: STAGE_NAMES[n],
     seed: seedOf_(String(row[ST.ID]).trim() + '|' + String(row[ST.NAME])),
+    bday: isBirthday_(row),
   };
+}
+
+/** 오늘(한국 시간)이 생일인지 — 생년월일 자체는 화면에 보내지 않고 true/false만 */
+function isBirthday_(row) {
+  const b = birthOf_(row[ST.BIRTH]);
+  const t = todayKST_();
+  return !!b && b.slice(2, 6) === t.slice(5, 7) + t.slice(8, 10);
 }
 
 function mbtiOf_(v) {

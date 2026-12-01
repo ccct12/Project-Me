@@ -20,19 +20,24 @@ const CATALOG = {
   prop: [
     ['e1_journal', '다이아몬드 다이어리'], ['e2_heartjar', '하트 보석 유리병'], ['e3_trophy', '탄생석 황금 트로피'], ['e4_palette', '보석 물감 팔레트'],
     ['e5_loupe', '황동 보석 루페'], ['e6_lantern', '황동 탐험가 랜턴'], ['e7_gem', '다면 탄생석 보석'], ['e8_mallet', '황동 세공 망치'], ['e9_sprout', '토분 미니 새싹'],
+    // 시즌 한정 (처음엔 판매 꺼짐 — '상점' 탭 판매 칸을 TRUE로 바꾸면 그날부터 팝니다)
+    ['s1_star', '별 요술봉'], ['s2_pouch', '복주머니'], ['s3_egg', '부활절 달걀'], ['s4_fan', '여름 부채'], ['s5_cap', '졸업 학사모'], ['s6_cake', '생일 컵케이크'],
   ],
   stage: [['lv1', 'Lv1'], ['lv2', 'Lv2'], ['lv3', 'Lv3']],
+  // 유료 뽐내기 포즈 (기본 5자세 idle·happy·sit·wave·walk는 모두 무료라 상점에 없음)
+  pose: [['peace', '브이 포즈'], ['heart', '머리 위 하트'], ['hero', '당당 히어로'], ['dance', '신나는 댄스']],
 };
-const BASE_ITEM = { color: ['00_plain', '베이지'], face: ['BASIC', '기본'], stage: ['lv0', '스타터'] };
-const KIND_KO = { color: '모자 색', face: '표정', prop: '손 소품', stage: '단계' };
-const DEFAULT_PRICE = { color: 10, face: 10, prop: 20, lv1: 0, lv2: 60, lv3: 120 };
+const SEASON_PROPS = ['s1_star', 's2_pouch', 's3_egg', 's4_fan', 's5_cap', 's6_cake'];
+const BASE_ITEM = { color: ['00_plain', '베이지'], face: ['BASIC', '기본'], stage: ['lv0', '스타터'], pose: ['', '기본'] };
+const KIND_KO = { color: '모자 색', face: '표정', prop: '손 소품', stage: '단계', pose: '포즈' };
+const DEFAULT_PRICE = { color: 10, face: 10, prop: 20, lv1: 0, lv2: 60, lv3: 120, peace: 30, heart: 30, hero: 35, dance: 40 };
 const SHOP_COLORS = CATALOG.color.map(function (x) { return x[0]; });
 const SHOP_FACES = CATALOG.face.map(function (x) { return x[0]; });
 const SHOP_PROPS = CATALOG.prop.map(function (x) { return x[0]; });
+const SHOP_POSES = CATALOG.pose.map(function (x) { return x[0]; });
 const SHOP_STAGES = ['lv0', 'lv1', 'lv2', 'lv3'];
 const STAGE_NAMES = ['스타터', 'Lv1', 'Lv2', 'Lv3'];
-const STARTER_LOOK = { stage: 'lv0', color: '00_plain', face: 'BASIC', prop: '' };
-const SHOP_TOTAL = SHOP_COLORS.length + SHOP_FACES.length + SHOP_PROPS.length + 3;
+const STARTER_LOOK = { stage: 'lv0', color: '00_plain', face: 'BASIC', prop: '', pose: '' };
 const SHOP_MINUTES = 10;
 const GEM_DEFAULTS = { '출석보석': 10, '첫출석보석': 10 };
 
@@ -69,6 +74,7 @@ function ownOf_(row) {
     f: listCodes_('face', row[ST.OWN_F]).filter(function (x) { return x !== 'BASIC'; }),
     p: listCodes_('prop', row[ST.OWN_P]),
     s: listCodes_('stage', row[ST.OWN_S]).filter(function (x) { return x !== 'lv0'; }),
+    po: listCodes_('pose', row[ST.OWN_PO]),
   };
   if (own.s.indexOf('lv3') >= 0 && own.s.indexOf('lv2') < 0) own.s.push('lv2');   // 위 단계가 있으면 아래도
   if (own.s.indexOf('lv2') >= 0 && own.s.indexOf('lv1') < 0) own.s.push('lv1');
@@ -84,11 +90,13 @@ function lookOf_(row) {
   const co = itemCode_('color', row[ST.COLOR]) || '00_plain';
   const fa = itemCode_('face', row[ST.FACE]) || 'BASIC';
   const pr = itemCode_('prop', row[ST.PROP]);
+  const po = itemCode_('pose', row[ST.POSE]);
   const look = {
     stage: st === 'lv0' || own.s.indexOf(st) >= 0 ? st : 'lv0',
     color: co === '00_plain' || own.c.indexOf(co) >= 0 ? co : '00_plain',
     face: fa === 'BASIC' || own.f.indexOf(fa) >= 0 ? fa : 'BASIC',
     prop: own.p.indexOf(pr) >= 0 ? pr : '',
+    pose: own.po.indexOf(po) >= 0 ? po : '',
   };
   if (look.stage === 'lv0') look.prop = '';
   else if (!look.prop) look.prop = own.p[0] || '';
@@ -103,6 +111,10 @@ function saveLook_(st, look, own) {
   ];
   st.sh.getRange(st.rowNum, ST.STAGE + 1, 1, 8).setValues([vals]);
   for (let i = 0; i < 8; i++) st.row[ST.STAGE + i] = vals[i];
+  // 대표 포즈 · 가진 포즈 (맨 뒤 W·X열)
+  const pv = [look.pose ? itemName_('pose', look.pose) : '', listNames_('pose', own.po || [])];
+  st.sh.getRange(st.rowNum, ST.POSE + 1, 1, 2).setValues([pv]);
+  st.row[ST.POSE] = pv[0]; st.row[ST.OWN_PO] = pv[1];
   forget_(SHEETS.STUDENT);
 }
 
@@ -111,8 +123,10 @@ function saveLook_(st, look, own) {
 function shopItems_() {
   if (MEMO.__shop) return MEMO.__shop;
   const o = {};
-  ['color', 'face', 'prop', 'stage'].forEach(function (k) {
-    CATALOG[k].forEach(function (x) { o[x[0]] = { kind: k, price: DEFAULT_PRICE[k] != null ? DEFAULT_PRICE[k] : DEFAULT_PRICE[x[0]], sale: true }; });
+  ['color', 'face', 'prop', 'stage', 'pose'].forEach(function (k) {
+    CATALOG[k].forEach(function (x) {
+      o[x[0]] = { kind: k, price: DEFAULT_PRICE[k] != null ? DEFAULT_PRICE[k] : DEFAULT_PRICE[x[0]], sale: SEASON_PROPS.indexOf(x[0]) < 0 };
+    });
   });
   const sh = ss_().getSheetByName(SHEETS.SHOP);
   if (sh) {
@@ -174,8 +188,16 @@ function shopState_(row, s) {
     gems: g.gems, earned: g.earned, spent: g.spent,
     look: lookOf_(row), own: own, price: price, sale: sale,
     prices: { color: DEFAULT_PRICE.color, face: DEFAULT_PRICE.face, prop: DEFAULT_PRICE.prop, lv2: price.lv2, lv3: price.lv3 },
-    collect: { have: own.c.length + own.f.length + own.p.length + own.s.length, total: SHOP_TOTAL },
+    collect: collectOf_(own, items),
   };
+}
+
+/** 수집률: 지금 파는 물건 + 이미 가진 물건(판매 끝난 시즌 소품 포함) 중 가진 개수 */
+function collectOf_(own, items) {
+  const mine = [].concat(own.c, own.f, own.p, own.s, own.po || []);
+  let total = 0;
+  Object.keys(items).forEach(function (k) { if (items[k].sale || mine.indexOf(k) >= 0) total++; });
+  return { have: mine.length, total: total };
 }
 
 // ───────────────────────────── 상점 열쇠 (생년월일 맞힌 뒤 10분) ─────────────────────────────
@@ -210,7 +232,7 @@ function kBuy_(req, s) {
     const own = ownOf_(st.row);
     const look = lookOf_(st.row);
     const item = shopItems_()[id];
-    const list = { color: own.c, face: own.f, prop: own.p, stage: own.s }[kind];
+    const list = { color: own.c, face: own.f, prop: own.p, stage: own.s, pose: own.po }[kind];
     if (!item || item.kind !== kind || !list || id === 'lv1') fail_('BAD_REQUEST');
     if (!item.sale) fail_('SHOP_OFF');
     if (kind === 'stage') {
@@ -227,6 +249,7 @@ function kBuy_(req, s) {
     if (kind === 'face') look.face = id;
     if (kind === 'prop') { look.prop = id; if (look.stage === 'lv0') look.stage = topStage_(own); }
     if (kind === 'stage') { look.stage = id; if (!look.prop) look.prop = own.p[0] || ''; }
+    if (kind === 'pose') look.pose = id;   // 사면 바로 대표 포즈로
     if (cost) addGems_(st.id, String(st.row[ST.NAME]), -cost, '상점: ' + KIND_KO[kind] + ' ' + itemName_(kind, id), x.me.info.id);
     saveLook_(st, look, own);
     return { state: shopState_(st.row, s), bought: { kind: kind, id: id, cost: cost } };
@@ -253,8 +276,9 @@ function checkLook_(v, own) {
     color: v.color === '00_plain' || own.c.indexOf(v.color) >= 0 ? v.color : null,
     face: v.face === 'BASIC' || own.f.indexOf(v.face) >= 0 ? v.face : null,
     prop: !v.prop || own.p.indexOf(v.prop) >= 0 ? (v.prop || '') : null,
+    pose: !v.pose || (own.po || []).indexOf(v.pose) >= 0 ? (v.pose || '') : null,
   };
-  if (look.stage === null || look.color === null || look.face === null || look.prop === null) return null;
+  if (look.stage === null || look.color === null || look.face === null || look.prop === null || look.pose === null) return null;
   if (look.stage === 'lv0') look.prop = '';
   else if (!look.prop) look.prop = own.p[0] || '';
   return look;
@@ -294,7 +318,7 @@ function aLookReset_(req) {
   const me = staffAuth_(req);
   return withLock_(function () {
     const st = findStudent_(me, req.sid);
-    saveLook_(st, STARTER_LOOK, ownOf_(st.row));
+    saveLook_(st, STARTER_LOOK, ownOf_(st.row));   // 대표 포즈도 기본으로
     staffLog_(me, '모습 초기화', st.id, '', '스타터', '관리자 화면');
     return {};
   });
@@ -305,7 +329,7 @@ function aOwnSave_(req) {
   const me = staffAuth_(req);
   const o = req.own || {};
   const keep = function (list, allow) { return (Array.isArray(list) ? list : []).filter(function (x, i, a) { return allow.indexOf(x) >= 0 && a.indexOf(x) === i; }); };
-  const own = { c: keep(o.c, SHOP_COLORS), f: keep(o.f, SHOP_FACES), p: keep(o.p, SHOP_PROPS), s: keep(o.s, ['lv1', 'lv2', 'lv3']) };
+  const own = { c: keep(o.c, SHOP_COLORS), f: keep(o.f, SHOP_FACES), p: keep(o.p, SHOP_PROPS), s: keep(o.s, ['lv1', 'lv2', 'lv3']), po: keep(o.po, SHOP_POSES) };
   if (own.s.indexOf('lv3') >= 0 && own.s.indexOf('lv2') < 0) own.s.push('lv2');
   if (own.s.indexOf('lv2') >= 0 && own.s.indexOf('lv1') < 0) own.s.push('lv1');
   if (own.p.length && own.s.indexOf('lv1') < 0) own.s.push('lv1');
@@ -313,9 +337,9 @@ function aOwnSave_(req) {
   const look = checkLook_(req.look || STARTER_LOOK, own) || STARTER_LOOK;
   return withLock_(function () {
     const st = findStudent_(me, req.sid);
-    const before = [st.row[ST.STAGE], st.row[ST.COLOR], st.row[ST.FACE], st.row[ST.PROP]].join('/');
+    const before = [st.row[ST.STAGE], st.row[ST.COLOR], st.row[ST.FACE], st.row[ST.PROP], st.row[ST.POSE]].join('/');
     saveLook_(st, look, own);
-    staffLog_(me, '물건·모습 수정', st.id, before, [st.row[ST.STAGE], st.row[ST.COLOR], st.row[ST.FACE], st.row[ST.PROP]].join('/'), '관리자 화면');
+    staffLog_(me, '물건·모습 수정', st.id, before, [st.row[ST.STAGE], st.row[ST.COLOR], st.row[ST.FACE], st.row[ST.PROP], st.row[ST.POSE]].join('/'), '관리자 화면');
     return { look: look, own: own };
   });
 }

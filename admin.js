@@ -52,7 +52,7 @@
     return h('div', { class: 'ava-svg', style: 'width:' + size + 'px', html: A.svg(av, Object.assign({ res: size > 100 ? 320 : 160 }, opts || {})) });
   }
   var ENN_NAME = { 1: '개혁가', 2: '조력가', 3: '성취가', 4: '예술가', 5: '탐구자', 6: '충성가', 7: '열정가', 8: '도전가', 9: '평화주의자' };
-  function ownCount(o) { return o ? o.c.length + o.f.length + o.p.length + o.s.filter(function (x) { return x !== 'lv0'; }).length : 0; }
+  function ownCount(o) { return o ? o.c.length + o.f.length + o.p.length + o.s.filter(function (x) { return x !== 'lv0'; }).length + (o.po || []).length : 0; }
 
   function toast(msg, bad) {
     var t = $('toast');
@@ -327,7 +327,7 @@
       h('div', { class: 'char-hero' }, avatarBox(s, 150), h('div', null,
         h('p', { class: 'char-desc' }, A.describe(s)),
         h('p', { class: 'small muted', style: 'margin:4px 0' }, '💎 보유 ' + s.gems + ' · 받은 보석 ' + s.earned + ' · 쓴 보석 ' + s.spent),
-        h('p', { class: 'small muted', style: 'margin:4px 0' }, '상점 수집 ' + ownCount(s.own) + ' / 41개 (모습은 학생이 입구 태블릿 상점에서 직접 꾸며요)'),
+        h('p', { class: 'small muted', style: 'margin:4px 0' }, '상점 수집 ' + ownCount(s.own) + ' / 45개 (모습은 학생이 입구 태블릿 상점에서 직접 꾸며요)'),
         h('p', { class: 'small', style: 'margin:6px 0 0' }, '“' + A.line(s) + '”'))),
       h('dl', { class: 'kv' },
         h('dt', null, '반'), h('dd', null, className(s.classId)),
@@ -417,13 +417,16 @@
     var C5 = A.C5;
     var own = JSON.parse(JSON.stringify(s.own || { c: [], f: [], p: [], s: [] }));
     own.s = own.s.filter(function (x) { return x !== 'lv0'; });
+    own.po = own.po || [];
     var look = Object.assign({}, A.lookOf(s));
+    delete look.bday;
     var preview = h('div', { class: 'ava-svg', style: 'width:130px;margin:0 auto' });
     var GROUPS = [
       { k: 'c', kind: 'color', t: '모자 색', ids: Object.keys(C5.colors).filter(function (x) { return x !== '00_plain'; }), name: A.colorName },
       { k: 'f', kind: 'face', t: '표정', ids: C5.faces.filter(function (x) { return x !== 'BASIC'; }), name: function (x) { return x; } },
       { k: 'p', kind: 'prop', t: '손 소품', ids: Object.keys(C5.props), name: A.propName },
-      { k: 's', kind: 'stage', t: '단계', ids: ['lv1', 'lv2', 'lv3'], name: A.stageName }
+      { k: 's', kind: 'stage', t: '단계', ids: ['lv1', 'lv2', 'lv3'], name: A.stageName },
+      { k: 'po', kind: 'pose', t: '뽐내기 포즈', ids: A.SHOW_POSES, name: A.poseName }
     ];
     var box = h('div');
     function fix() {
@@ -434,11 +437,12 @@
       if (look.face !== 'BASIC' && own.f.indexOf(look.face) < 0) look.face = 'BASIC';
       if (look.prop && own.p.indexOf(look.prop) < 0) look.prop = own.p[0] || '';
       if (look.stage !== 'lv0' && own.s.indexOf(look.stage) < 0) look.stage = 'lv0';
+      if (look.pose && own.po.indexOf(look.pose) < 0) look.pose = '';
       if (look.stage === 'lv0') look.prop = '';
     }
     function draw() {
       fix();
-      preview.innerHTML = A.svg({ look: look }, { res: 260 });
+      preview.innerHTML = A.svg({ look: look }, { res: 260, pose: look.pose || 'idle' });
       clear(box);
       GROUPS.forEach(function (g) {
         box.appendChild(h('div', { class: 'small', style: 'font-weight:800;margin:12px 0 6px' }, g.t + ' (' + own[g.k].length + '/' + g.ids.length + ')'));
@@ -449,6 +453,7 @@
             onclick: function () {
               if (!on) own[g.k].push(id);
               else if (!wear) look[g.kind] = id;
+              else if (g.kind === 'pose') { look.pose = ''; own.po = own.po.filter(function (x) { return x !== id; }); }
               else { own[g.k] = own[g.k].filter(function (x) { return x !== id; }); }
               draw();
             } }, (wear ? '👕 ' : on ? '✓ ' : '') + g.name(id));

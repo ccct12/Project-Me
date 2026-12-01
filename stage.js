@@ -5,6 +5,8 @@
  *  · 수업 시작 시각이 되면 다 같이 문으로 달려가 교실로 이동 → 책상에 앉고, 강사님은 가운데에 섭니다.
  *    (교실 자리: 지그재그 가로 3줄, 일찍 온 순서대로 앞줄 가운데부터)
  *  · 캐릭터 자세 5가지: 서 있기(idle) · 걷기(walk) · 인사·수다(wave) · 만세(happy) · 앉기(sit)
+ *  · 상점에서 '대표 포즈'를 산 사람은 수업 전·후 로비에서 12~20초마다 3~5초씩 그 포즈로 뽐냄 (수업 중엔 앉기)
+ *  · 오늘 생일인 사람은 고깔모자를 쓰고 가끔 🎂
  *  · 입구 태블릿 상점에서 꾸미면 다음 확인(4초) 때 모습이 바뀌고 만세 점프를 합니다.
  *  · 수업이 끝나면 다시 공방으로 나옵니다.
  * 미리보기: stage.html?mock   N=새 사람 도착 · B=누군가 상점에서 꾸미기 · K=12초 뒤 수업 시작(2분) · J=70초 뒤 시작 · E=수업 끝내기
@@ -55,6 +57,7 @@
     setInterval(tick, 250);
     setInterval(brain, 1300);
     setInterval(chatter, 2300);
+    setInterval(showOff, 1000);
     requestAnimationFrame(frame);
     if (PM.MOCK) {
       var q = location.search;
@@ -203,6 +206,7 @@
     } else {
       place(m, p.x, p.y);
       if (how === 'drop') {
+        m.showAt = Date.now() + 4500;   // 입장 직후 한 번 뽐내기 (히어로 포즈가 제일 잘 어울림)
         el.classList.add('arrive');
         m.state = 'busy';
         pz(m, 'happy', 1600);
@@ -310,8 +314,12 @@
     });
   }
   /** 머리 위 이모지 */
-  var EMO = { '🙌': 'highfive', '💛': 'heart', '✨': 'sparkle', '😆': 'laugh', '🤣': 'laugh', '🎵': 'music', '💎': 'gem', '💡': 'idea', '✏️': 'pencil', '📝': 'pencil', '🙏': 'pray', '👀': 'eyes', '💫': 'swirl', '👏': 'clap', '😍': 'heart', '☺️': 'heart', '😊': 'sparkle' };
-  function emoHtml(ch) { return EMO[ch] ? '<img src="img/fx/emo_' + EMO[ch] + '.webp" alt="">' : A.esc(ch); }
+  var EMO = { '🙌': 'highfive', '💛': 'heart', '💖': 'heart', '✨': 'sparkle', '😆': 'laugh', '🤣': 'laugh', '🎵': 'music', '💎': 'gem', '💡': 'idea', '✏️': 'pencil', '📝': 'pencil', '🙏': 'pray', '👀': 'eyes', '💫': 'swirl', '👏': 'clap', '😍': 'heart', '☺️': 'heart', '😊': 'sparkle',
+    '🔥': 'fire', '🔍': 'search', '🔎': 'search', '🌱': 'sprout', '🌿': 'sprout', '🎨': 'palette', '👍': 'thumbsup', '☀️': 'sun', '🌅': 'sun', '👑': 'crown', '✌️': 'victory', '✌': 'victory',
+    '🥇': 'medal1', '🥈': 'medal2', '🥉': 'medal3', '🏃': 'run', '✔': 'check', '✔️': 'check', '✅': 'check', '🎂': 'cake' };
+  /** 글자 속 이모지 하나 → 그림 (변형 선택자 차이도 인정) */
+  function emoKey(ch) { return EMO[ch] ? ch : EMO[String(ch).replace(/\uFE0F/g, '')] ? String(ch).replace(/\uFE0F/g, '') : EMO[ch + '\uFE0F'] ? ch + '\uFE0F' : ''; }
+  function emoHtml(ch) { var k = emoKey(ch); return k ? '<img src="img/fx/emo_' + EMO[k] + '.webp" alt="">' : A.esc(ch); }
   function emote(m, ch, ms) {
     m.emo.innerHTML = emoHtml(ch);
     m.el.classList.remove('emo-on'); void m.el.offsetWidth; m.el.classList.add('emo-on');
@@ -345,6 +353,7 @@
     var sub = a.order + '번째';
     if (a.order <= 3) sub += ' · ' + ['🥇 금왕관', '🥈 은왕관', '🥉 동왕관'][a.order - 1];
     if (a.today) sub += ' · 💎 +' + a.today;
+    if (a.bday) sub += ' · 🎂 생일 축하해요!';
     $('hello-sub').textContent = sub;
     var hl = A.line(a);
     $('hello-line').textContent = hl ? '“' + hl + '”' : '';
@@ -417,9 +426,11 @@
     m.state = 'busy';
     walkTo(m, clamp(z.x + (Math.random() - 0.5) * 7, FLOOR.x0, FLOOR.x1), z.y + Math.random() * 2.5).then(function () {
       if (S.scene !== 'lobby' || S.transitioning) return;
-      m.dir = 1; render(m);
-      emote(m, z.emo, 2000); act(m, 'hop', 700);
-      return say(m, T.zone(z.name, m.a), 2600);
+      m.dir = z.x < m.x ? -1 : 1; render(m);
+      emote(m, z.emo, 2000);
+      if (z.play === 'show') pz(m, A.lookOf(m.a).pose || 'happy', 2600);   // 조명 무대: 자기 대표 포즈(없으면 만세)
+      else act(m, z.play || 'hop', z.play === 'nod' ? 1400 : 800);
+      return say(m, T.zone(z.name, m.a) || any(z.lines || ['']), 2600);
     }).then(function () { if (m.state === 'busy') { m.state = 'idle'; m.idleUntil = Date.now() + 2500; } });
   }
 
@@ -498,6 +509,33 @@
     }).then(function () {
       S.groupOn = false;
       team.forEach(function (m) { if (m.state === 'busy') { m.state = 'idle'; m.idleUntil = Date.now() + 1000 + Math.random() * 3000; } });
+    });
+  }
+
+  // ───────────────────────────── 뽐내기 포즈 (상점에서 산 대표 포즈) · 생일 ─────────────────────────────
+  // 수업 전 로비·수업 끝 자유 시간에만. 걷던 사람은 잠깐 멈춰서 3~5초 포즈 + 이모트, 12~20초마다
+  function showOff() {
+    if (S.scene !== 'lobby' || S.transitioning || document.hidden) return;
+    var now = Date.now();
+    list().forEach(function (m) {
+      var lk = A.lookOf(m.a);
+      if (lk.bday && (!m.cakeAt || now > m.cakeAt)) {   // 생일: 25~40초마다 🎂
+        if (m.cakeAt && m.state !== 'busy') emote(m, '🎂', 2200);
+        m.cakeAt = now + 25000 + Math.random() * 15000;
+      }
+      if (!lk.pose) return;
+      if (!m.showAt) { m.showAt = now + 3000 + Math.random() * 15000; return; }   // 처음엔 사람마다 엇갈리게
+      if (now < m.showAt) return;
+      if (m.state !== 'idle' && m.state !== 'walk') { m.showAt = now + 2000; return; }   // 대화·놀이 중이면 조금 뒤에
+      if (m.el.classList.contains('talking')) { m.showAt = now + 2000; return; }
+      var ms = 3000 + Math.random() * 2000;
+      if (m.tx != null) stopWalk(m);
+      m.state = 'busy';
+      pz(m, lk.pose, ms);
+      emote(m, A.SHOW[lk.pose].emo, Math.min(ms, 2600));
+      if (lk.pose === 'hero' && m.a.order <= 3) burst(m, 'small');   // 왕관 쓴 히어로는 반짝
+      setTimeout(function () { if (m.state === 'busy') { m.state = 'idle'; m.idleUntil = Date.now() + 1200; } }, ms);
+      m.showAt = now + ms + 12000 + Math.random() * 8000;
     });
   }
 
@@ -802,7 +840,7 @@
     (S.staff || []).forEach(function (m) { m.el.remove(); });
     S.staff = []; S.teacher = null;
   }
-  /** 강사진 자세 (강사님: idle · point · clap · cheer · wave / 전도사님: idle · clap · cheer · wave) */
+  /** 강사진 자세 (강사님: idle · point · clap · cheer · wave · talk · book / 전도사님: idle · clap · cheer · wave · point) */
   function pose(m, p, ms) {
     if (!m) return;
     if (!A.TEACHERS[m.who].poses[p]) p = p === 'point' ? 'wave' : 'idle';
@@ -817,18 +855,20 @@
     if (S.transitioning || document.hidden) return;
     var side = S.staff.filter(function (m) { return m !== t; });
     if (!t) {   // 가운데가 꺼져 있으면 양옆 분들만 가끔 맞장구
-      if (side.length && Math.random() < 0.3) { var e0 = any(side); pose(e0, any(['clap', 'cheer', 'wave']), 2200); say(e0, T.amen(), 2000); }
+      if (side.length && Math.random() < 0.3) { var e0 = any(side); pose(e0, any(['clap', 'cheer', 'wave', 'point']), 2200); say(e0, T.amen(), 2000); }
       return;
     }
     var r = Math.random();
-    if (r < 0.45) { pose(t, 'point', 3200); act(t, 'point', 1200); }
-    else if (r < 0.6) { pose(t, 'clap', 2000); emote(t, '👏'); }
-    else if (r < 0.7) { pose(t, 'cheer', 1800); emote(t, any(['💡', '✨'])); }
+    if (r < 0.28) { pose(t, 'point', 3200); act(t, 'point', 1200); }
+    else if (r < 0.48) pose(t, 'talk', 3400);                         // 설명하기
+    else if (r < 0.62) { pose(t, 'book', 3600); emote(t, '📝', 2000); }   // 책 읽어 주기
+    else if (r < 0.74) { pose(t, 'clap', 2000); emote(t, '👏'); }
+    else if (r < 0.84) { pose(t, 'cheer', 1800); emote(t, any(['💡', '✨', '👍'])); }
     say(t, T.lecture(), 3200);
-    // 전도사님들: 가끔 박수·맞장구
+    // 전도사님들: 가끔 박수·맞장구·가리키기
     if (Math.random() < 0.35 && side.length) {
       var e = any(side);
-      setTimeout(function () { pose(e, any(['clap', 'cheer', 'wave']), 2200); say(e, T.amen(), 2000); }, 1800);
+      setTimeout(function () { pose(e, any(['clap', 'cheer', 'wave', 'point']), 2200); if (Math.random() < 0.3) emote(e, '👍'); say(e, T.amen(), 2000); }, 1800);
     }
   }
 
@@ -837,7 +877,7 @@
     var r = Math.random();
     if (r < 0.18) {
       act(m, 'hand', 2400); say(m, T.hand(), 2200);
-      if (S.teacher) setTimeout(function () { pose(S.teacher, 'point', 2400); say(S.teacher, T.reply(m.a), 2400); }, 1300);
+      if (S.teacher) setTimeout(function () { pose(S.teacher, any(['point', 'talk']), 2400); say(S.teacher, T.reply(m.a), 2400); }, 1300);
     } else if (r < 0.32) { emote(m, '💡'); say(m, '아하!', 1500); act(m, 'hop', 600); }
     else if (r < 0.48) { emote(m, '✏️', 2200); act(m, 'write', 2200); }
     else if (r < 0.62) { act(m, 'nod', 1400); act(m, 'nod2', 1400); }
