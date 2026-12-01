@@ -213,8 +213,13 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .stage-hello-sub { margin: .3cqw 0 .6cqw; font-size: 1.5cqw; color: var(--ink-2); font-weight: 700; }
 .stage-hello-line { margin: 0; font-size: 1.6cqw; }
 
-.stage-dock { position: absolute; right: 1.2cqw; bottom: 1.1cqw; display: flex; gap: .4cqw; padding: .35cqw; border-radius: 1cqw; background: rgba(20,16,12,.55); opacity: .22; transition: opacity .3s; z-index: 3100; }
-.stage-dock.show, .stage-dock:hover, .stage-dock:focus-within { opacity: 1; }
+.stage-dock { position: absolute; right: 1.2cqw; bottom: 1.1cqw; display: flex; align-items: center; gap: .4cqw; padding: .35cqw; border-radius: 1cqw; background: transparent; z-index: 3100; transition: background .2s; }
+/* 평소: 작은 ⚙ 하나만 흐리게 · .open일 때만 버튼 줄 */
+.stage-dock > button:not(.dock-gear) { display: none; }
+.stage-dock.open { background: rgba(20,16,12,.6); }
+.stage-dock.open > button:not(.dock-gear):not([hidden]) { display: inline-flex; align-items: center; gap: .3em; }
+.stage-dock .dock-gear { order: 99; width: 28px; height: 28px; min-width: 28px; padding: 0; border-radius: 50%; display: grid; place-items: center; font-size: 15px; background: rgba(255,255,255,.85); opacity: .18; transition: opacity .2s; }
+.stage-dock .dock-gear:hover, .stage-dock.open .dock-gear { opacity: 1; }
 .stage-dock button { border: 0; border-radius: .7cqw; background: rgba(255,255,255,.92); color: var(--ink); font-weight: 800; font-size: max(.85cqw, 12px); padding: .45cqw .8cqw; white-space: nowrap; }
 .stage-dock button:hover { background: #FFC21A; }
 .stage-dock button[hidden] { display: none; }
@@ -590,3 +595,7 @@ canvas.pmc-img { aspect-ratio: 512 / 640; }
 .ntc-pop #ntc-go { flex: 1.2; background: #2B2620; color: #fff; border-color: #2B2620; }
 .stage-hello.streak { border-color: #F97316; background: linear-gradient(135deg, #FFF1E6, #FFD9B3); box-shadow: 0 0 0 .3cqw #F97316, 0 1cqw 3cqw rgba(0,0,0,.3); }
 .stage-hello.streak .stage-hello-name { color: #C2410C; }
+/* 이모지 대신 일러스트 아이콘 (ui-icons.js가 넣음) */
+img.ico { display: inline-block; height: 1.15em; width: auto; vertical-align: -.22em; margin: 0 .04em; }
+.brk-mascot { position: absolute; left: -4.6cqw; bottom: -1.2cqw; width: 8cqw; height: auto; filter: drop-shadow(0 .4cqw .8cqw rgba(0,0,0,.25)); pointer-events: none; }
+.ks-tab img.ks-tab-ico { width: 26px; height: 26px; object-fit: contain; vertical-align: -7px; margin-right: 4px; }

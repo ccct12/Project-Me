@@ -220,11 +220,11 @@
   // ───────────────────────────── 보석 상점 ─────────────────────────────
   var C5 = A.C5;
   var TABS = [
-    { k: 'color', t: '🎨 모자 색', n: 13 },
-    { k: 'face', t: '😊 표정', n: 16 },
-    { k: 'prop', t: '✨ 손 소품', n: 9 },
-    { k: 'stage', t: '🚀 승급', n: 3 },
-    { k: 'pose', t: '💃 포즈', n: 4 }
+    { k: 'color', t: '모자 색', n: 13, ico: 'shop_hat' },
+    { k: 'face', t: '표정', n: 16, ico: 'shop_face' },
+    { k: 'prop', t: '손 소품', n: 9, ico: 'shop_prop' },
+    { k: 'stage', t: '승급', n: 3, ico: 'shop_level' },
+    { k: 'pose', t: '포즈', n: 4, ico: 'shop_pose' }
   ];
   var POSE_NAMES = { idle: '기본', happy: '만세', sit: '착석', wave: '인사', walk: '걷기', peace: '✌️ 브이', heart: '🫶 하트', hero: '🦸 히어로', dance: '🎵 댄스' };
   var SHOP_IDLE_MS = 60000;
@@ -327,7 +327,7 @@
       var b = document.createElement('button');
       b.type = 'button';
       b.className = 'ks-tab' + (sh.tab === t.k ? ' on' : '');
-      b.textContent = t.t;
+      b.innerHTML = '<img class="ks-tab-ico" src="img/ui/' + t.ico + '.webp" alt="">' + t.t;
       b.addEventListener('click', function () { sh.tab = t.k; drawShop(); });
       tabs.appendChild(b);
     });

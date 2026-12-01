@@ -42,6 +42,7 @@
       var k = (e.key || '').length === 1 ? e.key.toLowerCase() : e.key;
       if (k === 'f') toggleFull();
       if (k === 'Escape') { if (!$('ntc-pop').hidden) $('ntc-pop').hidden = true; else if (!$('brk-pop').hidden) $('brk-pop').hidden = true; else if ($('menu').hidden) openMenu(); else $('menu').hidden = true; }
+      if (k === 'b' || k === 'h' || k === 'm' || (k === 'n' && !PM.MOCK)) { openDock(); closeDock(); }
       if (k === 'b') breakKey();
       if (k === 'h') bdayKey();
       if (k === 'm') toggleSound();
@@ -78,15 +79,10 @@
     ['pointerdown', 'keydown'].forEach(function (ev) { document.addEventListener(ev, unlockSound, true); });
     soundLabel();
     $('dock-menu').addEventListener('click', function () { if ($('menu').hidden) openMenu(); else $('menu').hidden = true; });
-    var hideDock;
-    function wakeDock() {
-      $('dock').classList.add('show'); $('stage').classList.add('dock-awake');
-      clearTimeout(hideDock);
-      hideDock = setTimeout(function () { $('dock').classList.remove('show'); $('stage').classList.remove('dock-awake'); }, 4000);
-    }
-    document.addEventListener('mousemove', wakeDock);
-    document.addEventListener('pointerdown', wakeDock);
-    wakeDock();
+    // 평소엔 오른쪽 아래 작은 ⚙ 하나만 (학생 화면에 생일 표시 등이 미리 보이지 않게) · 마우스를 올리거나 ⚙를 누르면 펼침
+    $('dock-gear').addEventListener('click', function () { if ($('dock').classList.contains('open')) closeDock(true); else openDock(); });
+    $('dock').addEventListener('mouseenter', openDock);
+    $('dock').addEventListener('mouseleave', function () { closeDock(); });
     document.addEventListener('visibilitychange', function () { if (!document.hidden) { keepAwake(); poll(); } });
     setInterval(tick, 250);
     setInterval(brain, 1300);
@@ -342,6 +338,7 @@
   // 사람이 많을 때(15명 이상) 로비를 차분하게: 말풍선 2개·3.5초씩·사라진 뒤 1.8초 쉼, 걷는 사람 4명까지·속도 65%·행동 간격 2배
   var CROWD = { n: 15, talk: 2, sayMs: 3500, rest: 1800, walkers: 4, speed: 0.65 };
   function crowded() { return S.scene === 'lobby' && S.order.length >= CROWD.n; }
+  function few() { return S.order.length <= 12; }   // 12명 이하: 돌아다니되 간격을 더 넓게 · 한 구역에 2명까지
   function maxTalk() { return crowded() ? CROWD.talk : MAX_TALK; }
   function say(m, text, ms, free) {
     ms = ms || 2600;
@@ -392,7 +389,7 @@
     list().forEach(function (o) {
       if (o === self || o.el.classList.contains('gone')) return;
       var ox = o.tx != null ? o.tx : o.x, oy = o.ty != null ? o.ty : o.y;
-      if (Math.abs(oy - y) > 6) return;
+      if (Math.abs(oy - y) > (few() ? 12 : 6)) return;   // 사람이 적으면 앞뒤 줄까지 보고 띄움
       best = Math.min(best, Math.abs(ox - x) / mateW(y));
     });
     return best;
@@ -403,7 +400,7 @@
     for (var i = 0; i < 10; i++) {
       var p = near && i < 6 ? { x: clamp(m.x + (Math.random() - 0.5) * 36, FLOOR.x0, FLOOR.x1), y: clamp(m.y + (Math.random() - 0.5) * 14, FLOOR.y0, FLOOR.y1) } : randSpot();
       var r = roominess(p.x, p.y, m);
-      if (r >= 0.85) return p;
+      if (r >= (few() ? 1.15 : 0.85)) return p;
       if (r > bestR) { best = p; bestR = r; }
     }
     return best;
@@ -509,7 +506,11 @@
     var r = Math.random();
     if (crowded() && list().filter(function (m) { return m.tx != null; }).length >= CROWD.walkers) { if (r > 0.6) soloAct(any(free)); return; }   // 이미 4명이 걷는 중이면 새로 걷지 않음
     var zones = R.info((S.theme || {}).theme).zones;
-    if (zones && r < 0.14) return zoneAct(any(free), any(zones));
+    if (zones && r < 0.14) {
+      var zz = any(zones);
+      var there = list().filter(function (o) { return o.zoneName === zz.name && Date.now() < o.zoneUntil; }).length;
+      if (!(few() && there >= 2)) return zoneAct(any(free), zz);   // 사람이 적으면 한 구역에 2명까지
+    }
     var maxPairs = 1 + Math.floor(list().length / 7);
     if (r < 0.38 && free.length >= 2 && S.pairs < maxPairs) return pairAct(free);
     if (r < 0.46 && free.length >= 4 && !S.groupOn) return groupAct(free);
@@ -526,6 +527,7 @@
   /** 공방 활동 구역(불 달구기 · 보석 세공 · 꾸미기 · 수다)에 가서 놀기 */
   function zoneAct(m, z) {
     m.state = 'busy';
+    m.zoneName = z.name; m.zoneUntil = Date.now() + 12000;
     walkTo(m, clamp(z.x + (Math.random() - 0.5) * 7, FLOOR.x0, FLOOR.x1), z.y + Math.random() * 2.5).then(function () {
       if (S.scene !== 'lobby' || S.transitioning) return;
       m.dir = z.x < m.x ? -1 : 1; render(m);
@@ -651,6 +653,20 @@
     say(m, S.phase === 'soon' ? T.soon() : T.line(m.a, ctx()), 2600, true);
   }
 
+  // ── 퀵 독 펼치기·접기 ──
+  var dockT;
+  function openDock() { clearTimeout(dockT); $('dock').classList.add('open'); }
+  function closeDock(now) {
+    clearTimeout(dockT);
+    dockT = setTimeout(function () {
+      if (!$('brk-pop').hidden || !$('ntc-pop').hidden || !$('menu').hidden) return closeDock();   // 입력창이 열려 있으면 기다림
+      if ($('dock').matches(':hover')) return;
+      $('dock').classList.remove('open');
+    }, now ? 0 : 1500);
+  }
+  /** 글자가 바뀔 때만 다시 씀 (아이콘 그림으로 바뀐 글자를 매번 다시 쓰지 않게) */
+  function setLabel(el, text) { if (el.getAttribute('data-lbl') !== text) { el.setAttribute('data-lbl', text); el.textContent = text; } }
+
   // ───────────────────────────── 서버 공유 상태: 쉬는 시간 · 생일 축하 ─────────────────────────────
   // 버튼을 누르면 서버(반별)에 저장 → 이 모니터는 바로, 다른 기기(관리자·입구)는 다음 확인(4초·30초) 때 반영
   function live(body) {
@@ -669,7 +685,7 @@
     if (S.phase !== 'class') { toast('☕ 쉬는 시간은 수업 중에만 시작할 수 있어요'); return; }
     var pop = $('brk-pop');
     pop.hidden = !pop.hidden;
-    if (!pop.hidden) { $('menu').hidden = true; setTimeout(function () { $('brk-min').focus(); $('brk-min').select(); }, 30); }
+    if (!pop.hidden) { openDock(); $('menu').hidden = true; setTimeout(function () { $('brk-min').focus(); $('brk-min').select(); }, 30); }
   }
   function startBreak(min) {
     min = Math.round(Number(min));
@@ -709,7 +725,7 @@
     if (nt && nowMs() < nt.until) { live({ op: 'noticeEnd' }); return; }
     var pop = $('ntc-pop');
     pop.hidden = !pop.hidden;
-    if (!pop.hidden) { $('menu').hidden = true; $('brk-pop').hidden = true; setTimeout(function () { $('ntc-text').focus(); }, 30); }
+    if (!pop.hidden) { openDock(); $('menu').hidden = true; $('brk-pop').hidden = true; setTimeout(function () { $('ntc-text').focus(); }, 30); }
   }
   function sendNotice() {
     var t = $('ntc-text').value.trim();
@@ -721,8 +737,8 @@
     var nt = S.live && S.live.notice, on = !!(nt && now < nt.until);
     $('notice').hidden = !on;
     $('stage').classList.toggle('has-notice', on);
-    if (on && $('notice-t').textContent !== nt.text) $('notice-t').textContent = nt.text;
-    $('dock-notice').textContent = on ? '✕ 공지 내리기' : '📢 공지';
+    if (on) setLabel($('notice-t'), nt.text);
+    setLabel($('dock-notice'), on ? '✕ 공지 내리기' : '📢 공지');
     $('dock-notice').classList.toggle('on', on);
   }
 
@@ -768,7 +784,7 @@
       startSpot(sp); S.spot.localUntil = now + 18000; S.spotSeen = sp.at;   // 한 번 보여 준 축하는 다시 켜지 않음
     } else if (S.spot) endSpot();
     $('dock-bday').classList.toggle('on', !!S.spot);
-    $('dock-bday').firstChild.textContent = S.spot ? '■ 축하 끝내기' : '🎂 생일 축하';
+    setLabel($('dock-bday-t'), S.spot ? '■ 축하 끝내기' : '🎂 생일 축하');
     $('dock-bday-dot').hidden = !!S.spot || !todayBdays().length;
   }
   function startSpot(sp) {
@@ -783,7 +799,6 @@
     var gotN = (sp.gems || []).filter(function (g) { return g > 0; })[0];
     $('spot-s').textContent = gotN ? '🎁 생일 축하 보석 +' + gotN + (sp.names.length > 1 ? ' · ' + gotNames.join(', ') : '') : '';
     $('spot-banner').hidden = false;
-    $('dock').classList.add('show');
     // 어두운 막 + 위에서 내려오는 빛 (캐릭터 층 안에 넣어서 주인공만 막 위로)
     var dim = document.createElement('div'); dim.className = 'spot-dim'; $('crowd').appendChild(dim);
     var n = Math.max(1, stars.length || sp.names.length);
@@ -880,9 +895,9 @@
   function soundReady() { var c = SND.ctx; return SND.on && !!c && c.state === 'running'; }
   function soundLabel() {
     var b = $('dock-sound');
-    if (!SND.on) { b.textContent = '🔇 소리 꺼짐'; b.classList.remove('on'); }
-    else if (!soundReady()) { b.textContent = '🔈 소리 켜기'; b.classList.add('on'); }
-    else { b.textContent = '🔊 소리 켜짐'; b.classList.remove('on'); }
+    if (!SND.on) { setLabel(b, '🔇 소리 꺼짐'); b.classList.remove('on'); }
+    else if (!soundReady()) { setLabel(b, '🔈 소리 켜기'); b.classList.add('on'); }
+    else { setLabel(b, '🔊 소리 켜짐'); b.classList.remove('on'); }
   }
   function toggleSound() {
     if (SND.on && !soundReady()) { unlockSound(); return; }   // 아직 잠겨 있으면 이번 클릭으로 깨우기만

@@ -7,7 +7,7 @@
   <title>PROJECT ME · 교육장 모니터</title>
   <link rel="icon" href="icons/favicon.svg" type="image/svg+xml">
   <link rel="manifest" href="stage.webmanifest">
-  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="img/brand/apple-touch-icon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -63,10 +63,11 @@
     <footer class="stage-foot">PROJECT ME · NOWON <span>Slowly but surely.</span></footer>
 
     <nav class="stage-dock" id="dock" aria-label="강사용 버튼">
+      <button type="button" class="dock-gear" id="dock-gear" title="강사용 버튼 열기 (마우스를 올리거나 B·H·N·M 키)" aria-label="강사용 버튼 열기">⚙</button>
       <button type="button" id="dock-start">▶ 수업 시작</button>
       <button type="button" id="dock-end" hidden>■ 수업 끝</button>
       <button type="button" id="dock-break" hidden title="쉬는 시간 (B)">☕ 쉬는 시간</button>
-      <button type="button" id="dock-bday" title="생일 축하 (H)">🎂 생일 축하<i class="dot" id="dock-bday-dot" hidden></i></button>
+      <button type="button" id="dock-bday" title="생일 축하 (H)"><span id="dock-bday-t">🎂 생일 축하</span><i class="dot" id="dock-bday-dot" hidden></i></button>
       <button type="button" id="dock-notice" title="한 줄 공지 (N)">📢 공지</button>
       <button type="button" id="dock-sound" title="소리 (M)">🔊 소리</button>
       <button type="button" id="dock-full" title="전체 화면 (F)">⛶ 전체 화면</button>
@@ -110,6 +111,7 @@
     </div>
     <div class="notice" id="notice" hidden><span>📢</span><b id="notice-t"></b><button type="button" id="notice-x" aria-label="공지 내리기">✕</button></div>
     <div class="brk" id="brk" hidden>
+      <img class="brk-mascot" src="img/c5/event/break_tea.webp" alt="">
       <div class="brk-t"><span>☕ 쉬는 시간</span><b id="brk-left">--:--</b><small>남음</small></div>
       <div class="brk-bar"><i id="brk-bar"></i></div>
       <p class="brk-msg" id="brk-msg">잠깐 쉬고 다시 만나요! 물 한 잔 마시고 오세요 💧</p>
@@ -129,6 +131,7 @@
   <script src="config.js"></script>
   <script src="img/char5616.js"></script>
   <script src="avatar.js"></script>
+  <script src="ui-icons.js"></script>
   <script src="talk-data.js"></script>
   <script src="talk.js"></script>
   

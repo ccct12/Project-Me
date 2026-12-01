@@ -258,7 +258,7 @@
     later();
     var an = anchorOf(lk, pose) || [256, 280, 200];
     var crown = opts.rank >= 1 && opts.rank <= 3
-      ? '<img class="pmc-crown" alt="" src="' + IMG + 'char/crown_' + opts.rank + '.webp" style="left:' + (an[0] / C5.w * 100).toFixed(1) + '%">' : '';
+      ? '<img class="pmc-crown" alt="" src="' + IMG + 'fx/crown_' + ['', '1st', '2nd', '3rd'][opts.rank] + '.webp" style="left:' + (an[0] / C5.w * 100).toFixed(1) + '%">' : '';
     return '<div class="pmc pmc-' + lk.stage + ' pose-' + pose + '"><i class="pmc-shadow"></i>' +
       '<canvas class="pmc-img" data-avk="' + key + '"></canvas>' + crown + '</div>';
   }

@@ -274,3 +274,14 @@ canvas.pmc-img { aspect-ratio: 512 / 640; }
 .live-min2 { height: 36px; border: 1px solid var(--line); border-radius: 9px; padding: 0 6px; background: #fff; }
 .live-fold { margin-top: 12px; }
 .live-fold > summary { cursor: pointer; color: var(--muted, #6B6258); font-size: 13px; font-weight: 700; padding: 6px 2px; }
+img.ico { display: inline-block; height: 1.15em; width: auto; vertical-align: -.22em; margin: 0 .04em; }
+/* 현황 · 오늘 진행: 버튼 4개 + 누른 것만 펼침 */
+.live-bar { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.live-act { height: 40px; border: 1px solid var(--line); border-radius: 10px; background: #fff; font-weight: 800; font-size: 13.5px; padding: 0 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--ink); }
+.live-act:hover { background: #FFF3CF; }
+.live-act.sel { border-color: var(--ink); box-shadow: inset 0 -3px 0 #FFC21A; }
+.live-act.run { background: #FFF3CF; }
+.live-drawer { display: flex; flex-direction: column; gap: 8px; padding: 10px 2px 2px; border-top: 1px dashed var(--line); }
+@media (max-width: 640px) { .live-bar { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.room-row { display: flex; align-items: center; gap: 6px; margin-top: 2px; }
+.room-sel { height: 30px; border: 1px solid var(--line); border-radius: 8px; padding: 0 6px; background: #fff; font-weight: 700; font-size: 13px; color: var(--ink); }
