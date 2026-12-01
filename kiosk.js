@@ -21,6 +21,8 @@
     $('pin-cancel').addEventListener('click', closePin);
     $('done-ok').addEventListener('click', closeDone);
     $('done-shop').addEventListener('click', function () { closeDone(); openShop(); });
+    // 출석 완료 화면을 만지면(버튼 말고) 닫히기까지 남은 시간을 처음부터 다시
+    $('done').addEventListener('pointerdown', function (e) { if (!e.target.closest('button')) doneTimer(); });
     $('ks-close').addEventListener('click', function () { closeShop(''); });
     $('ks-buy').addEventListener('click', buyOrWear);
     ['pointerdown', 'keydown'].forEach(function (ev) { document.addEventListener(ev, function () { if (S.shop) S.shop.touched = Date.now(); }, true); });
@@ -85,6 +87,7 @@
     var r = S.roster;
     $('k-class').textContent = r.cls.name + (r.cls.isClassDay ? '' : ' · 수업 없는 날');
     $('k-theme').textContent = r.theme.title || r.theme.theme;
+    $('k-phrase').textContent = PM.phraseOf(r.theme);
     $('k-date').textContent = PM.kDate(r.date);
     var came = r.students.filter(function (s) { return s.order; }).length;
     $('k-count').textContent = came;
@@ -179,8 +182,16 @@
     $('done-line').textContent = r.state ? '지금 보석 ' + r.state.gems + '개 · 상점에서 꾸며 볼까요?' : '“' + A.line(a) + '”';
     $('done-shop').hidden = !r.shop;
     $('done').hidden = false;
+    doneTimer();
+  }
+  var DONE_MS = 9000;   // 출석 완료 화면이 떠 있는 시간 (아래 진행 바가 줄어듦)
+  function doneTimer() {
     clearTimeout(S.doneTimer);
-    S.doneTimer = setTimeout(closeDone, 9000);
+    S.doneTimer = setTimeout(closeDone, DONE_MS);
+    var bar = $('done-bar');
+    bar.style.transition = 'none'; bar.style.transform = 'scaleX(1)';
+    void bar.offsetWidth;
+    bar.style.transition = 'transform ' + DONE_MS + 'ms linear'; bar.style.transform = 'scaleX(0)';
   }
   function closeDone() { clearTimeout(S.doneTimer); $('done').hidden = true; }
 

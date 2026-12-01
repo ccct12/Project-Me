@@ -30,29 +30,39 @@
 
   // ───────────────────────────── 시작 ─────────────────────────────
   function boot() {
-    $('menu-btn').addEventListener('click', openMenu);
     $('menu-close').addEventListener('click', function () { $('menu').hidden = true; });
     $('menu-full').addEventListener('click', function () { toggleFull(); $('menu').hidden = true; });
     $('menu-start').addEventListener('click', function () { manualStart(); $('menu').hidden = true; });
     $('menu-end').addEventListener('click', function () { manualEnd(); $('menu').hidden = true; });
     $('menu-sched').addEventListener('click', function () { S.testSched = null; S.manualDay = null; $('menu').hidden = true; });
     $('menu-logout').addEventListener('click', function () { client.logout().then(function () { location.reload(); }); });
+    // 단축키: F 전체 화면 · Esc 설정 메뉴 (M·B·H는 음소거·쉬는 시간·생일 축하용으로 비워 둠)
     document.addEventListener('keydown', function (e) {
-      if (e.key === 'f') toggleFull();
-      if (e.key === 'm' || e.key === 'Escape') { if ($('menu').hidden) openMenu(); else $('menu').hidden = true; }
+      if (e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|SELECT|TEXTAREA)$/.test((e.target && e.target.tagName) || '') || (e.target && e.target.isContentEditable)) return;
+      var k = (e.key || '').length === 1 ? e.key.toLowerCase() : e.key;
+      if (k === 'f') toggleFull();
+      if (k === 'Escape') { if ($('menu').hidden) openMenu(); else $('menu').hidden = true; }
       if (!PM.MOCK) return;
-      if (e.key === 'n') { PM.mockAddRandom(); poll(); }
-      if (e.key === 'b') { PM.mockShopRandom(); poll(); }
-      if (e.key === 'k') testClass(12, 120);
-      if (e.key === 'j') testClass(70, 120);
-      if (e.key === 'e') manualEnd();
+      if (k === 'n') { PM.mockAddRandom(); poll(); }
+      if (k === 's') { PM.mockShopRandom(); poll(); }
+      if (k === 'k') testClass(12, 120);
+      if (k === 'j') testClass(70, 120);
+      if (k === 'e') manualEnd();
     });
-    var hideBtn;
-    document.addEventListener('mousemove', function () {
-      $('menu-btn').classList.add('show');
-      clearTimeout(hideBtn);
-      hideBtn = setTimeout(function () { $('menu-btn').classList.remove('show'); }, 2500);
-    });
+    // 강사용 퀵 독: 평소엔 흐리게, 마우스를 움직이거나 화면을 만지면 4초 동안 또렷하게
+    $('dock-start').addEventListener('click', function () { manualStart(); tick(); });
+    $('dock-end').addEventListener('click', function () { manualEnd(); tick(); });
+    $('dock-full').addEventListener('click', toggleFull);
+    $('dock-menu').addEventListener('click', function () { if ($('menu').hidden) openMenu(); else $('menu').hidden = true; });
+    var hideDock;
+    function wakeDock() {
+      $('dock').classList.add('show');
+      clearTimeout(hideDock);
+      hideDock = setTimeout(function () { $('dock').classList.remove('show'); }, 4000);
+    }
+    document.addEventListener('mousemove', wakeDock);
+    document.addEventListener('pointerdown', wakeDock);
+    wakeDock();
     document.addEventListener('visibilitychange', function () { if (!document.hidden) { keepAwake(); poll(); } });
     setInterval(tick, 250);
     setInterval(brain, 1300);
@@ -107,7 +117,7 @@
       if (S.data && (S.data.date !== d.date || S.data.cls.id !== d.cls.id)) resetAll(); // 자정·반 변경
       S.data = d;
       drawHeader(d);
-      if (!S.theme || S.theme.theme !== d.theme.theme || S.theme.title !== d.theme.title) { S.theme = d.theme; drawRoom(); }
+      if (!S.theme || S.theme.theme !== d.theme.theme || S.theme.title !== d.theme.title || S.theme.phrase !== d.theme.phrase) { S.theme = d.theme; drawRoom(); }
       S.crowdK = d.arrivals.length > 26 ? 0.82 : d.arrivals.length > 16 ? 0.9 : 1;
       var first = !S.order.length;
       d.arrivals.forEach(function (a) {
@@ -137,7 +147,7 @@
   function drawHeader(d) {
     var inClass = S.scene === 'class';
     $('theme-title').textContent = d.theme.title || d.theme.theme;
-    $('theme-phrase').textContent = d.theme.phrase || '';
+    $('theme-phrase').textContent = PM.phraseOf(d.theme);
     $('kicker').textContent = d.cls.name + (inClass ? ' · 수업 중' : ' · 이번 주 방');
     $('date').textContent = PM.kDate(d.date);
     $('count').textContent = d.arrivals.length;
@@ -149,7 +159,7 @@
     var inClass = S.scene === 'class';
     var hour = new Date(nowMs() + 9 * 3600e3).getUTCHours();
     S.room = inClass ? 'class' : 'lobby';
-    $('room').innerHTML = inClass ? R.html('교실', { title: th.title || th.theme, phrase: th.phrase, kicker: '오늘의 수업', night: hour >= 18 || hour < 6 }) : R.html(th.theme);
+    $('room').innerHTML = inClass ? R.html('교실', { title: th.title || th.theme, phrase: PM.phraseOf(th), kicker: '오늘의 수업', night: hour >= 18 || hour < 6 }) : R.html(th.theme);
     DOOR = R.door(inClass ? '교실' : th.theme);
     FLOOR.y0 = R.info(inClass ? '교실' : th.theme).floor + 3;
     var fx = $('fx');
@@ -302,16 +312,66 @@
 
   function face(m, other) { m.dir = other.x < m.x ? -1 : 1; render(m); }
 
-  /** 말풍선 */
-  function say(m, text, ms) {
+  /** 말풍선. free=true(로비 혼잣말)면 자리가 날 때만: 동시에 최대 MAX_TALK개 · 옆 사람이 말하는 중이면 쉼 */
+  var MAX_TALK = 3;
+  function say(m, text, ms, free) {
     ms = ms || 2600;
     if (!text || !m) return Promise.resolve();   // 시트에 그 상황 대사가 없거나 그 자리 사람이 꺼져 있으면 조용히
+    if (free && !roomToTalk(m)) return Promise.resolve();
     m.say.textContent = text;
+    clampSay(m);
     m.el.classList.add('talking');
     clearTimeout(m.sayT);
     return new Promise(function (res) {
       m.sayT = setTimeout(function () { m.el.classList.remove('talking'); res(); }, ms);
     });
+  }
+  function talkers() { return list().filter(function (o) { return o.el.classList.contains('talking'); }); }
+  function mateW(y) { return 7.5 * scaleAt(y) * S.crowdK; }   // 캐릭터 한 명 너비 (화면 가로 %)
+  function roomToTalk(m, extra) {
+    if (S.scene !== 'lobby') return true;
+    var t = talkers().filter(function (o) { return o !== m; });
+    if (t.length + (extra || 0) >= MAX_TALK) return false;
+    return !t.some(function (o) { return Math.abs(o.x - m.x) < mateW(m.y) * 1.6 && Math.abs(o.y - m.y) < 14; });
+  }
+  /** 말풍선이 화면 왼쪽·오른쪽 밖으로 나가지 않게 옆으로 밀기 (꼬리는 그대로 머리 위) */
+  function clampSay(m) {
+    if (m.teacher) return;
+    var b = m.say, st = $('stage').getBoundingClientRect();
+    var was = m.el.classList.contains('talking');
+    b.style.transition = 'none';
+    b.style.setProperty('--bx', '0px');
+    m.el.classList.add('talking');
+    var r = b.getBoundingClientRect(), k = r.width / Math.max(1, b.offsetWidth);
+    var pad = Math.max(16 * k, st.width * 0.012), sh = 0;
+    if (r.left < st.left + pad) sh = st.left + pad - r.left;
+    else if (r.right > st.right - pad) sh = st.right - pad - r.right;
+    b.style.setProperty('--bx', (sh / k).toFixed(1) + 'px');
+    if (!was) m.el.classList.remove('talking');
+    void b.offsetWidth;
+    b.style.transition = '';
+  }
+  /** (x, y)에 섰을 때 가장 가까운 사람과의 간격 (캐릭터 너비 배수 · 앞뒤로 먼 사람은 안 셈) */
+  function roominess(x, y, self) {
+    var best = 99;
+    list().forEach(function (o) {
+      if (o === self || o.el.classList.contains('gone')) return;
+      var ox = o.tx != null ? o.tx : o.x, oy = o.ty != null ? o.ty : o.y;
+      if (Math.abs(oy - y) > 6) return;
+      best = Math.min(best, Math.abs(ox - x) / mateW(y));
+    });
+    return best;
+  }
+  /** 다른 사람과 0.85명 너비 이상 떨어진 빈자리 (못 찾으면 가장 넓은 곳) */
+  function freeSpot(m, near) {
+    var best = null, bestR = -1;
+    for (var i = 0; i < 10; i++) {
+      var p = near && i < 6 ? { x: clamp(m.x + (Math.random() - 0.5) * 36, FLOOR.x0, FLOOR.x1), y: clamp(m.y + (Math.random() - 0.5) * 14, FLOOR.y0, FLOOR.y1) } : randSpot();
+      var r = roominess(p.x, p.y, m);
+      if (r >= 0.85) return p;
+      if (r > bestR) { best = p; bestR = r; }
+    }
+    return best;
   }
   /** 머리 위 이모지 */
   var EMO = { '🙌': 'highfive', '💛': 'heart', '💖': 'heart', '✨': 'sparkle', '😆': 'laugh', '🤣': 'laugh', '🎵': 'music', '💎': 'gem', '💡': 'idea', '✏️': 'pencil', '📝': 'pencil', '🙏': 'pray', '👀': 'eyes', '💫': 'swirl', '👏': 'clap', '😍': 'heart', '☺️': 'heart', '😊': 'sparkle',
@@ -401,10 +461,13 @@
     if (S.phase === 'soon') { // 수업 1분 전: 문 쪽으로 모이기
       var m0 = any(free);
       var near = m0.x > 54 && m0.y < 85;
-      if (!near) { m0.state = 'walk'; walkTo(m0, 56 + Math.random() * 30, 66 + Math.random() * 18).then(function () { m0.state = 'idle'; if (Math.random() < 0.5) say(m0, T.soon(), 2200); }); }
-      else if (Math.random() < 0.4) { say(m0, T.soon(), 2200); act(m0, 'hop', 700); }
+      if (!near) { m0.state = 'walk'; walkTo(m0, 56 + Math.random() * 30, 66 + Math.random() * 18).then(function () { m0.state = 'idle'; if (Math.random() < 0.5) say(m0, T.soon(), 2200, true); }); }
+      else if (Math.random() < 0.4) { say(m0, T.soon(), 2200, true); act(m0, 'hop', 700); }
       return;
     }
+    // 너무 붙어 선 사람(0.6명 너비 안)이 있으면 그 사람부터 빈자리로
+    var stuck = free.filter(function (m) { return roominess(m.x, m.y, m) < 0.6; });
+    if (stuck.length) return wander(any(stuck));
     var r = Math.random();
     var zones = R.info((S.theme || {}).theme).zones;
     if (zones && r < 0.14) return zoneAct(any(free), any(zones));
@@ -416,7 +479,7 @@
   }
 
   function wander(m) {
-    var p = Math.random() < 0.7 ? { x: clamp(m.x + (Math.random() - 0.5) * 36, FLOOR.x0, FLOOR.x1), y: clamp(m.y + (Math.random() - 0.5) * 14, FLOOR.y0, FLOOR.y1) } : randSpot();
+    var p = freeSpot(m, Math.random() < 0.7);
     m.state = 'walk';
     walkTo(m, p.x, p.y).then(function () { m.state = 'idle'; m.idleUntil = Date.now() + 1500 + Math.random() * 3000; });
   }
@@ -430,17 +493,17 @@
       emote(m, z.emo, 2000);
       if (z.play === 'show') pz(m, A.lookOf(m.a).pose || 'happy', 2600);   // 조명 무대: 자기 대표 포즈(없으면 만세)
       else act(m, z.play || 'hop', z.play === 'nod' ? 1400 : 800);
-      return say(m, T.zone(z.name, m.a) || any(z.lines || ['']), 2600);
+      return say(m, T.zone(z.name, m.a) || any(z.lines || ['']), 2600, true);
     }).then(function () { if (m.state === 'busy') { m.state = 'idle'; m.idleUntil = Date.now() + 2500; } });
   }
 
   function soloAct(m) {
     var k = Math.floor(Math.random() * 5);
     if (k === 0) { act(m, 'hop', 700); emote(m, any(['✨', '🎵', '💎', '😊'])); }
-    else if (k === 1) { act(m, 'wave', 1400); say(m, any(['안녕~!', '여기야 여기!', '하이!', '반가워!']), 1800); }
+    else if (k === 1) { act(m, 'wave', 1400); say(m, any(['안녕~!', '여기야 여기!', '하이!', '반가워!']), 1800, true); }
     else if (k === 2) { act(m, 'spin', 900); emote(m, '💫'); }
     else if (k === 3) { m.dir = -m.dir; render(m); setTimeout(function () { m.dir = -m.dir; render(m); }, 900); emote(m, '👀'); }
-    else { say(m, A.line(m.a), 2600); }
+    else { say(m, A.line(m.a), 2600, true); }
     m.idleUntil = Date.now() + 2000;
   }
 
@@ -448,7 +511,7 @@
     var a = any(free);
     var others = free.filter(function (x) { return x !== a; }).sort(function (p, q) { return Math.abs(p.x - a.x) - Math.abs(q.x - a.x); });
     var b = others[Math.floor(Math.random() * Math.min(3, others.length))];
-    if (!b) return;
+    if (!b || !roomToTalk(a, 1) || !roomToTalk(b, 1)) return;
     var talk = T.pair(a.a, b.a, ctx());
     if (!talk) return;
     a.state = b.state = 'busy';
@@ -490,7 +553,7 @@
     var team = free.slice().sort(function () { return Math.random() - 0.5; }).slice(0, n);
     var c = { x: 18 + Math.random() * 58, y: 72 + Math.random() * 16 };
     var g = T.group();
-    if (!g) return;
+    if (!g || talkers().length) return;
     S.groupOn = true;
     team.forEach(function (m) { m.state = 'busy'; });
     var leader = team[0];
@@ -502,7 +565,7 @@
       if (S.transitioning || S.scene !== 'lobby') return;
       team.forEach(function (m) { m.dir = m.x < c.x ? 1 : -1; render(m); });
       return wait(400).then(function () {
-        team.forEach(function (m, i) { setTimeout(function () { act(m, 'hop', 700); say(m, g.chorus[i % g.chorus.length], 2000); }, i * 120); });
+        team.forEach(function (m, i) { setTimeout(function () { act(m, 'hop', 700); if (i < MAX_TALK) say(m, g.chorus[i % g.chorus.length], 2000); else emote(m, '✨', 1800); }, i * 120); });   // 말풍선은 최대 3개, 나머지는 이모지
         floatFx(c.x, c.y - 20, '✨');
         return wait(2400);
       });
@@ -546,7 +609,7 @@
     if (!pool.length) return;
     var m = any(pool);
     if (S.scene === 'class') return classAct(m);
-    say(m, S.phase === 'soon' ? T.soon() : T.line(m.a, ctx()), 2600);
+    say(m, S.phase === 'soon' ? T.soon() : T.line(m.a, ctx()), 2600, true);
   }
 
   // ───────────────────────────── 시계 · 수업 시간 ─────────────────────────────
@@ -625,6 +688,8 @@
       if (big.textContent !== String(remain)) { big.textContent = String(remain); big.hidden = false; big.classList.remove('pop'); void big.offsetWidth; big.classList.add('pop'); }
     } else if (!big.hidden && big.textContent !== '') { big.hidden = true; big.textContent = ''; }
 
+    $('dock-start').hidden = phase === 'class';
+    $('dock-end').hidden = phase !== 'class';
     var prev = S.phase;
     S.phase = phase;
     if (S.transitioning) return;

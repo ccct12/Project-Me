@@ -62,7 +62,12 @@
 
     <footer class="stage-foot">PROJECT ME · NOWON <span>Slowly but surely.</span></footer>
 
-    <button class="stage-menu-btn" id="menu-btn" type="button" aria-label="설정">⚙</button>
+    <nav class="stage-dock" id="dock" aria-label="강사용 버튼">
+      <button type="button" id="dock-start">▶ 수업 시작</button>
+      <button type="button" id="dock-end" hidden>■ 수업 끝</button>
+      <button type="button" id="dock-full" title="전체 화면 (F)">⛶ 전체 화면</button>
+      <button type="button" id="dock-menu" title="설정 (Esc)">⚙ 설정</button>
+    </nav>
     <div class="stage-menu" id="menu" hidden>
       <p class="stage-menu-title">모니터 설정</p>
       <div id="menu-classes"></div>

@@ -126,10 +126,10 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .desk-name.r1 { box-shadow: 0 0 0 .14em #FFD54A; } .desk-name.r2 { box-shadow: 0 0 0 .14em #E6ECF2; } .desk-name.r3 { box-shadow: 0 0 0 .14em #F2BE8C; }
 .mate.arrive .mate-name { animation: fade 1s .6s both; }
 .mate-name.r1 { background: #FFD54A; } .mate-name.r2 { background: #E6ECF2; } .mate-name.r3 { background: #F2BE8C; }
-.mate-say { position: absolute; left: 50%; bottom: 96%; transform: translate(-50%, 10px) scale(.9); transform-origin: 50% 100%; background: #fff; color: var(--ink); border-radius: 1em; padding: .5em .85em; font-size: calc(1.15cqw / var(--s, 1)); font-weight: 700; white-space: nowrap; box-shadow: 0 6px 18px rgba(0,0,0,.25); opacity: 0; transition: opacity .25s, transform .25s; pointer-events: none; z-index: 5; }
-.mate-say::after { content: ''; position: absolute; left: 50%; bottom: -.5em; margin-left: -.5em; border: .5em solid transparent; border-top-color: #fff; border-bottom: 0; }
+.mate-say { position: absolute; left: 50%; bottom: 96%; transform: translate(calc(-50% + var(--bx, 0px)), 10px) scale(.9); transform-origin: 50% 100%; background: #fff; color: var(--ink); border-radius: 1em; padding: .5em .85em; font-size: calc(1.15cqw / var(--s, 1)); font-weight: 700; white-space: nowrap; box-shadow: 0 6px 18px rgba(0,0,0,.25); opacity: 0; transition: opacity .25s, transform .25s; pointer-events: none; z-index: 5; }
+.mate-say::after { content: ''; position: absolute; left: clamp(1em, calc(50% - var(--bx, 0px)), calc(100% - 1em)); bottom: -.5em; margin-left: -.5em; border: .5em solid transparent; border-top-color: #fff; border-bottom: 0; }
 .mate.talking:not(.seated) { z-index: 2000 !important; }
-.mate.talking .mate-say { opacity: 1; transform: translate(-50%, 0) scale(1); }
+.mate.talking .mate-say { opacity: 1; transform: translate(calc(-50% + var(--bx, 0px)), 0) scale(1); }
 /* 강사진: 이름은 머리 위(뒷줄 학생에 안 가리게), 말풍선은 옆으로(칠판 글씨를 안 가리게) */
 .mate.teacher.assist .mate-name { top: auto; bottom: 98%; transform: translate(-50%, 0); }
 .mate.teacher .mate-say { left: 84%; bottom: 52%; transform: translate(0, 10px) scale(.9); transform-origin: 0 100%; white-space: normal; width: max-content; max-width: calc(16cqw / var(--s, 1)); }
@@ -213,8 +213,11 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .stage-hello-sub { margin: .3cqw 0 .6cqw; font-size: 1.5cqw; color: var(--ink-2); font-weight: 700; }
 .stage-hello-line { margin: 0; font-size: 1.6cqw; }
 
-.stage-menu-btn { position: absolute; right: 1.2cqw; bottom: 1.2cqw; width: 44px; height: 44px; border-radius: 50%; border: 0; background: rgba(255,255,255,.85); font-size: 20px; opacity: 0; transition: opacity .3s; z-index: 3100; }
-.stage-menu-btn.show, .stage-menu-btn:focus { opacity: 1; }
+.stage-dock { position: absolute; right: 1.2cqw; bottom: 1.1cqw; display: flex; gap: .4cqw; padding: .35cqw; border-radius: 1cqw; background: rgba(20,16,12,.55); opacity: .22; transition: opacity .3s; z-index: 3100; }
+.stage-dock.show, .stage-dock:hover, .stage-dock:focus-within { opacity: 1; }
+.stage-dock button { border: 0; border-radius: .7cqw; background: rgba(255,255,255,.92); color: var(--ink); font-weight: 800; font-size: max(.85cqw, 12px); padding: .45cqw .8cqw; white-space: nowrap; }
+.stage-dock button:hover { background: #FFC21A; }
+.stage-dock button[hidden] { display: none; }
 .stage-menu { position: absolute; right: 1.2cqw; bottom: 70px; background: #fff; border-radius: 16px; padding: 14px; width: 280px; z-index: 3100; box-shadow: 0 10px 30px rgba(0,0,0,.35); display: flex; flex-direction: column; gap: 6px; }
 .stage-menu-title { margin: 0 0 4px; font-weight: 800; }
 .stage-menu-sub { margin: 6px 0 0; font-size: 12px; color: var(--ink-2); font-weight: 700; }
@@ -233,6 +236,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .k-head-main { flex: 1; min-width: 0; }
 .k-head-kicker { margin: 0; color: var(--yellow); font-weight: 800; font-size: 15px; }
 .k-head-main h1 { margin: 2px 0 0; font-size: 28px; }
+.k-head-phrase { margin: 2px 0 0; font-size: 14px; color: rgba(255,255,255,.72); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .k-head-side { text-align: right; }
 .k-head-date { color: rgba(255,255,255,.7); font-size: 15px; }
 .k-head-count { font-size: 17px; margin-top: 2px; }
@@ -288,6 +292,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .k-done-btn { display: block; height: 60px; min-width: 200px; border: 0; border-radius: 16px; background: var(--ink); color: #fff; font-weight: 800; font-size: 19px; padding: 0 22px; }
 .k-done-btn.ghost { background: rgba(255,255,255,.75); color: var(--ink); min-width: 140px; }
 .k-done-btn.shop { box-shadow: 0 5px 0 #000; animation: shopglow 1.6s ease-in-out infinite alternate; }
+.k-done-bar { grid-column: 1 / -1; width: min(420px, 80vw); height: 6px; margin: 18px auto 0; border-radius: 3px; background: rgba(43,38,32,.15); overflow: hidden; }
+.k-done-bar i { display: block; height: 100%; background: var(--ink); transform-origin: 0 50%; }
 @keyframes shopglow { to { transform: translateY(-2px) scale(1.03); } }
 .k-toast { position: fixed; left: 50%; bottom: calc(30px + var(--safe-b)); transform: translateX(-50%) translateY(20px); background: #fff; color: var(--ink); padding: 14px 20px; border-radius: 14px; font-weight: 700; opacity: 0; transition: .25s; z-index: 60; max-width: 90vw; text-align: center; }
 .k-toast.show { opacity: 1; transform: translateX(-50%); }

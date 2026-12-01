@@ -186,8 +186,9 @@
   function mock(b) {
     var db = mockDb();
     var r = { ok: true, serverDate: db.date };
-    var theme = { theme: (location.search.match(/theme=([^&]+)/) || [])[1] ? decodeURIComponent(location.search.match(/theme=([^&]+)/)[1]) : '보석 공방', title: '보석 공방', phrase: '나를 깎고 다듬어, 빛나는 보석이 되는 곳' };
+    var theme = { theme: (location.search.match(/theme=([^&]+)/) || [])[1] ? decodeURIComponent(location.search.match(/theme=([^&]+)/)[1]) : '보석 공방', title: '보석 공방', phrase: '' };
     theme.title = theme.theme;
+    theme.phrase = phraseOf(theme);
     var cls = { id: 'C01', name: '월수반', daysText: '월·수', isClassDay: true };
     var byId = function (id) { return db.students.find(function (s) { return s.id === id; }); };
     try {
@@ -251,5 +252,15 @@
     store('pm_mock_db', JSON.stringify(db));
   }
 
-  global.PM = { Client: Client, loginView: loginView, errText: errText, store: store, kDate: kDate, kClock: kClock, MOCK: MOCK, mockAddRandom: mockAddRandom, mockShopRandom: mockShopRandom };
+  // 테마별 기본 부제 (시트 '주간테마' 탭의 부제 칸이 비어 있을 때 씀)
+  var THEME_PHRASE = {
+    '보석 공방': '나를 깎고 다듬어, 빛나는 보석이 되는 곳',
+    '원석 광산': '아직 빛나지 않아도 괜찮아, 내 안의 원석을 찾는 곳',
+    '연마실': '깎이는 시간도 빛나는 과정, 한 면씩 나를 다듬는 곳',
+    '빛의 전시실': '다듬어진 나를 세상에 비추는 곳'
+  };
+  /** 부제: 시트에 적은 부제 → 없으면 테마 기본 부제 */
+  function phraseOf(th) { th = th || {}; return String(th.phrase || '').trim() || THEME_PHRASE[th.theme] || ''; }
+
+  global.PM = { phraseOf: phraseOf, THEME_PHRASE: THEME_PHRASE, Client: Client, loginView: loginView, errText: errText, store: store, kDate: kDate, kClock: kClock, MOCK: MOCK, mockAddRandom: mockAddRandom, mockShopRandom: mockShopRandom };
 })(window);
