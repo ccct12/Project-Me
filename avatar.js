@@ -9,7 +9,8 @@
  *   · pose  → 상점에서 산 '대표 포즈' (수업 전·후 로비에서 가끔 뽐냄)
  *   · stage → lv0 천 베레모 · lv1 보석 베레모 · lv2 스카프·가방 · lv3 망토·고글·나침반
  * 자세: 무료 idle · happy · sit · wave · walk / 유료 뽐내기 peace · heart · hero · dance
- * 생일(av.bday)이면 고깔모자를 씌움
+ * 생일(av.bday)이면 생일 전용 통짜 그림(poses_birthday/ · 딸기핑크 생일 베레모)으로 바꿔 그림
+ *   (모자를 따로 겹치지 않음 · 표정 좌표는 C5.anchorsBday · 모자 색은 생일 그림 그대로)
  *
  * 그림은 캔버스에서 한 번 만들어 기억해 둡니다 (같은 모습·자세는 다시 안 그림).
  * svg(av, opts)는 <canvas> HTML을 바로 돌려주고, 화면에 붙으면 기억한 그림을 복사해 칠합니다.
@@ -19,6 +20,7 @@
   'use strict';
 
   var C5 = global.PM_C5 || { anchors: {}, colors: {}, props: {}, faces: [], w: 512, h: 640, foot: 0.94 };
+  var BDAY = C5.anchorsBday || {};   // 생일 전용 그림의 표정 좌표 (tools/face_anchors_birthday_512x640.json)
   var IMG = global.PM_IMG_BASE || 'img/';
   var STARTER = { stage: 'lv0', color: '00_plain', face: 'BASIC', prop: '', pose: '' };
   var STAGE_NAME = { lv0: '스타터', lv1: 'Lv1', lv2: 'Lv2', lv3: 'Lv3' };
@@ -88,13 +90,25 @@
   }
 
   function hasBase(prop) { return /^e\d_/.test(prop || ''); }
-  // 소품을 든 기본 자세 그림(bases/)은 Lv2·Lv3만 씀. Lv1 그림은 머리가 1.17배 커서(옛 비율)
-  // 서 있기↔걷기를 오갈 때 캐릭터가 커졌다 작아져 보임 → Lv1은 서 있는 그림 + 소품 겹치기
-  var BASE_STAGES = { lv2: 1, lv3: 1 };
-  function useBase(lk, pose) { return pose === 'idle' && BASE_STAGES[lk.stage] && hasBase(lk.prop); }
+  // 소품을 든 기본 자세 그림(bases/): Lv1·Lv2도 12/1 서 있는 그림과 같은 비율로 다시 그려져 Lv1~Lv3 모두 씀
+  // 생일 날은 bases/ 그림이 일반 모자라서 안 쓰고, 생일 그림 + 소품 겹치기
+  var BASE_STAGES = { lv1: 1, lv2: 1, lv3: 1 };
+  function isBday(lk, pose) { return !!lk.bday && !!BDAY[lk.stage + '_' + pose]; }
+  function useBase(lk, pose) { return pose === 'idle' && !lk.bday && BASE_STAGES[lk.stage] && hasBase(lk.prop); }
   function baseOf(lk, pose) {
     if (useBase(lk, pose)) return 'bases/' + lk.stage + '_' + lk.prop;
-    return 'poses/' + lk.stage + '_' + pose;
+    return (isBday(lk, pose) ? 'poses_birthday/' : 'poses/') + lk.stage + '_' + pose;
+  }
+  /** 표정 좌표 [가운데 x, 가운데 y, 너비] (512×640 기준) */
+  function anchorOf(lk, pose) {
+    return isBday(lk, pose) ? BDAY[lk.stage + '_' + pose] : C5.anchors[baseOf(lk, pose).split('/')[1]];
+  }
+  /** 손 소품 위치: 생일 그림은 캐릭터 위치가 조금 달라서, 표정 좌표 차이만큼 옮기고 크기를 맞춤 */
+  function handOf(lk, pose) {
+    var h = HAND[pose], n = C5.anchors[lk.stage + '_' + pose], b = isBday(lk, pose) && BDAY[lk.stage + '_' + pose];
+    if (!b || !n) return { x: h[0], y: h[1], s: 1 };
+    var s = b[2] / n[2];
+    return { x: b[0] + (h[0] - n[0]) * s, y: b[1] + (h[1] - n[1]) * s, s: s };
   }
   /** 따로 겹칠 손 소품 (bases/ 그림을 쓸 때는 이미 들어 있음) */
   function overlayOf(lk, pose) {
@@ -128,10 +142,9 @@
 
   function draw(lk, pose, res) {
     var base = baseOf(lk, pose);
-    var an = C5.anchors[base.split('/')[1]];
+    var an = anchorOf(lk, pose);
     var ov = overlayOf(lk, pose);
-    var extra = [ov ? load(IMG + 'c5/' + ov + '.webp').catch(function () { return null; }) : null,
-      lk.bday ? load(IMG + 'c5/event/hat_birthday.webp').catch(function () { return null; }) : null];
+    var extra = [ov ? load(IMG + 'c5/' + ov + '.webp').catch(function () { return null; }) : null];
     return Promise.all([load(IMG + 'c5/' + base + '.webp'), load(IMG + 'c5/faces/mbti_' + lk.face + '.webp')].concat(extra)).then(function (pair) {
       var W = res, H = Math.round(res * C5.h / C5.w), k = W / C5.w;
       var cv = document.createElement('canvas');
@@ -139,7 +152,7 @@
       var cx = cv.getContext('2d', { willReadFrequently: true });
       cx.drawImage(pair[0], 0, 0, W, H);
       var id = cx.getImageData(0, 0, W, H);
-      recolor(id.data, (C5.colors[lk.color] || {}).ramp);
+      if (base.indexOf('poses_birthday/') !== 0) recolor(id.data, (C5.colors[lk.color] || {}).ramp);   // 생일 그림은 딸기핑크 그대로
       cx.putImageData(id, 0, 0);
       if (an) {
         var fw = an[2] * k;   // 새 기본 표정은 다른 표정과 같은 크기라 0.8배 보정을 뺌
@@ -149,13 +162,8 @@
         cx.globalCompositeOperation = 'source-over';
       }
       if (pair[2]) {   // 손 소품 (바닥 중앙을 손에)
-        var h = HAND[pose], ps = PROP_SIZE * k;
-        cx.drawImage(pair[2], h[0] * k - ps / 2, h[1] * k - ps * 0.62, ps, ps);
-      }
-      if (pair[3]) {   // 생일 고깔모자: 서 있는 그림 기준 (0,0). 소품 든 기본 자세는 크기가 달라 머리에 맞춰 옮김
-        var ia = C5.anchors[lk.stage + '_idle'], s = 1, ox = 0, oy = 0;
-        if (base.indexOf('bases/') === 0 && an && ia) { s = an[2] / ia[2]; ox = an[0] - ia[0] * s; oy = an[1] - ia[1] * s; }
-        cx.drawImage(pair[3], ox * k, oy * k, C5.w * s * k, C5.h * s * k);
+        var h = handOf(lk, pose), ps = PROP_SIZE * h.s * k;
+        cx.drawImage(pair[2], h.x * k - ps / 2, h.y * k - ps * 0.62, ps, ps);
       }
       return cv;
     });
@@ -232,7 +240,7 @@
     var res = opts.res || RES;
     var key = want(lk, pose, res, true);
     later();
-    var an = C5.anchors[baseOf(lk, pose).split('/')[1]] || [256, 280, 200];
+    var an = anchorOf(lk, pose) || [256, 280, 200];
     var crown = opts.rank >= 1 && opts.rank <= 3
       ? '<img class="pmc-crown" alt="" src="' + IMG + 'char/crown_' + opts.rank + '.webp" style="left:' + (an[0] / C5.w * 100).toFixed(1) + '%">' : '';
     return '<div class="pmc pmc-' + lk.stage + ' pose-' + pose + '"><i class="pmc-shadow"></i>' +
@@ -251,7 +259,7 @@
   }
   function colorName(id) { return COLOR_SHORT[id] || id; }
   function propName(id) { return PROP_SHORT[id] || SEASON[id] || id; }
-  /** 손 소품이 제일 잘 보이는 자세: 소품 든 그림이 있으면 기본, 없으면(Lv1·시즌 소품) 손을 든 인사 */
+  /** 손 소품이 제일 잘 보이는 자세: 소품 든 그림이 있으면 기본, 없으면(시즌 소품) 손을 든 인사 */
   function propPose(lk) { lk = lookOf({ look: lk }); return !lk.prop || useBase(lk, 'idle') ? 'idle' : 'wave'; }
   function poseName(id) { return SHOW[id] ? SHOW[id].name : '기본'; }
   function stageName(id) { return STAGE_NAME[id] || id; }
