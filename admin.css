@@ -217,7 +217,7 @@ button.item:hover { border-color: var(--yellow); }
 .arrive-t { display: flex; flex-direction: column; min-width: 0; }
 .arrive-t b { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .arrive-t span { font-size: 12px; color: var(--ink-2); }
-.char-hero { display: flex; gap: 14px; align-items: center; background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 10px 14px; margin-bottom: 12px; }
+.char-hero { display: flex; gap: 14px; align-items: center; background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 20px 14px 10px; margin-bottom: 12px; }
 .char-desc { margin: 0; font-weight: 800; font-size: 16px; }
 .mbti-pick { display: grid; grid-template-columns: repeat(4, auto); gap: 8px; justify-content: start; }
 .mbti-pick .seg button { min-width: 42px; }
@@ -288,3 +288,21 @@ img.ico { display: inline-block; height: 1.15em; width: auto; vertical-align: -.
 .live-drawers { display: grid; border-top: 1px dashed var(--line); }
 .live-drawers > .live-drawer { grid-area: 1 / 1; border-top: 0; align-content: start; }
 .live-drawers > .live-drawer.off { visibility: hidden; }
+
+/* 수강생: 정렬 · 카드/표 보기 */
+.sort-bar { gap: 8px; }
+.sort-sel { height: 34px; border: 1px solid var(--line); border-radius: 10px; padding: 0 10px; background: #fff; font-weight: 700; font-size: 13px; }
+.view-seg { display: inline-flex; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; margin-left: auto; }
+.view-seg button { height: 32px; padding: 0 14px; border: 0; background: #fff; font-weight: 700; font-size: 13px; }
+.view-seg button.on { background: var(--ink); color: #fff; }
+.tbl-wrap { overflow-x: auto; background: #fff; border: 1px solid var(--line); border-radius: 14px; }
+.tbl { width: 100%; border-collapse: collapse; font-size: 14px; }
+.tbl th { text-align: left; font-size: 12px; color: var(--ink2, #6B6258); font-weight: 800; padding: 10px 12px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.tbl td { padding: 9px 12px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.tbl tr:last-child td { border-bottom: 0; }
+.tbl tbody tr { cursor: pointer; }
+.tbl tbody tr:hover, .tbl tbody tr:focus { background: #FFF8E1; outline: none; }
+.tbl tr.off td { color: #A69E92; }
+.tbl td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.modal-back { flex: none; height: 32px; padding: 0 12px; margin-right: 10px; border: 1px solid var(--line); border-radius: 999px; background: #fff; font-weight: 700; font-size: 13px; cursor: pointer; }
+.modal-back[hidden] { display: none; }

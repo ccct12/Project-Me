@@ -36,21 +36,22 @@
     $('menu-end').addEventListener('click', function () { manualEnd(); $('menu').hidden = true; });
     $('menu-sched').addEventListener('click', function () { S.testSched = null; S.manualDay = null; $('menu').hidden = true; });
     $('menu-logout').addEventListener('click', function () { client.logout().then(function () { location.reload(); }); });
-    // 단축키: F 전체 화면 · Esc 설정 메뉴 · B 쉬는 시간 · H 생일 축하 · M 소리 켜기/끄기 · N 공지(미리보기에선 U) (입력칸에서는 무시)
+    // 단축키: F 전체 화면 · Esc 설정 메뉴 · B 쉬는 시간 · H 생일 축하 · M 소리 켜기/끄기 · N 공지 (미리보기 전용: A 도착 · S 꾸미기 · K/J 수업 시작 · E 끝 · X 1분 쉬는 시간 · G 보너스) (입력칸에서는 무시)
     document.addEventListener('keydown', function (e) {
       if (e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|SELECT|TEXTAREA)$/.test((e.target && e.target.tagName) || '') || (e.target && e.target.isContentEditable)) return;
       var k = (e.key || '').length === 1 ? e.key.toLowerCase() : e.key;
       if (k === 'f') toggleFull();
       if (k === 'Escape') { if (!$('ntc-pop').hidden) $('ntc-pop').hidden = true; else if (!$('brk-pop').hidden) $('brk-pop').hidden = true; else if ($('menu').hidden) openMenu(); else $('menu').hidden = true; }
-      if (k === 'b' || k === 'h' || k === 'm' || (k === 'n' && !PM.MOCK)) { openDock(); closeDock(); }
+      if (k === 'b' || k === 'h' || k === 'm' || k === 'n') { openDock(); closeDock(); }
       if (k === 'b') breakKey();
       if (k === 'h') bdayKey();
       if (k === 'm') toggleSound();
-      if (!PM.MOCK) { if (k === 'n') noticeKey(); return; }
+      if (k === 'n') noticeKey();
+      if (!PM.MOCK) return;
       if (k === 'u') noticeKey();
       if (k === 'g') live({ op: 'bonus', amount: 5 });
       if (k === 'x') testBreak();
-      if (k === 'n') { PM.mockAddRandom(); poll(); }
+      if (k === 'a') { PM.mockAddRandom(); poll(); }
       if (k === 's') { PM.mockShopRandom(); poll(); }
       if (k === 'k') testClass(12, 120);
       if (k === 'j') testClass(70, 120);
@@ -745,7 +746,7 @@
   // ── 반 전체 보너스 (관리자 화면에서 누름) ──
   function syncCheer(now) {
     var c = S.live && S.live.cheer;
-    if (!c || c.at === S.cheerSeen || now - c.at > 30e3 || S.transitioning) return;
+    if (!c || c.at === S.cheerSeen || now - c.at > 30e3 || (S.transitioning && !S.walkIn)) return;   // 로비로 걸어 들어오는 중엔 바로
     S.cheerSeen = c.at;
     banner('🌟 반 전체 보너스!', '💎 +' + c.amount + ' 보석 · 오늘 온 ' + c.n + '명 모두');
     confetti(90);
@@ -845,7 +846,8 @@
     });
     (S.staff || []).forEach(function (t, i) {
       t.el.classList.add('cheer-up');
-      S.spot.timers.push(setTimeout(function () { if (!S.spot) return; pose(t, i % 2 ? 'clap' : 'cheer', 3000); say(t, CREW_CHEER[i % 2], 2400); }, 600 + i * 1300));
+      // 강사진 말풍선은 한 명씩 차례로 (1.2초 말하고 0.6초 쉬고 다음 사람) → 겹치지 않음
+      S.spot.timers.push(setTimeout(function () { if (!S.spot) return; pose(t, i % 2 ? 'clap' : 'cheer', 3000); say(t, CREW_CHEER[i % 2], 1200); }, 600 + i * 1800));
     });
     S.spot.song = birthdaySong();
   }
@@ -1087,6 +1089,7 @@
     $('banner-t').textContent = text;
     $('banner-s').textContent = sub || '';
     b.hidden = false;
+    b.classList.toggle('low', !$('brk').hidden || !!S.spot);   // 쉬는 시간 패널·생일 카드를 덮지 않게 아래쪽에
     b.classList.remove('show'); void b.offsetWidth; b.classList.add('show');
     clearTimeout(banner.t);
     banner.t = setTimeout(function () { b.classList.remove('show'); setTimeout(function () { b.hidden = true; }, 500); }, 2600);
@@ -1100,16 +1103,17 @@
   }
 
   /** 모두 문으로 뛰어가서 사라지기 */
-  function rushOut(leaving) {
+  function rushOut(leaving, tok) {
     door(true);
     var ms = list().sort(function (p, q) { return Math.hypot(p.x - DOOR.x, (p.y - DOOR.y) * 0.56) - Math.hypot(q.x - DOOR.x, (q.y - DOOR.y) * 0.56); });
     ms.forEach(function (m) { m.state = 'busy'; m.el.classList.remove('seated'); pz(m, 'idle'); });
     labelDesks();
     return Promise.all(ms.map(function (m, i) {
       return wait(i * 110 + Math.random() * 120).then(function () {
+        if (tok && tok.stop) return;
         if (Math.random() < 0.4) say(m, leaving ? T.back() : T.rush(), 1600);
         return walkTo(m, DOOR.x - 1 + Math.random() * 2, DOOR.y + Math.random() * 1.5, true);
-      }).then(function () { m.el.classList.add('gone'); });
+      }).then(function () { if (!(tok && tok.stop)) m.el.classList.add('gone'); });
     }));
   }
 
@@ -1166,7 +1170,26 @@
     }
     S.staff.forEach(function (t) { pose(t, t === S.teacher ? 'cheer' : 'clap', 2600); });
     S.scene = 'class'; // 나가는 동안은 교실 대사
-    wait(1600).then(function () { return Promise.race([rushOut(true), wait(9000)]); }).then(function () {
+    // 쉬는 시간으로 나가는 도중에 '지금 바로 수업 재개'를 누르면: 문으로 가던 사람들이 바로 자리로 돌아감
+    var tok = { stop: false, done: false, out: true };
+    var cancelled = new Promise(function (res) {
+      if (!brk) return;
+      var iv = setInterval(function () {
+        if (tok.done) clearInterval(iv);
+        else if (!curBreak()) { clearInterval(iv); res('cancel'); }
+      }, 250);
+    });
+    var CANCEL = {};
+    Promise.race([wait(1600).then(function () { return Promise.race([rushOut(true, tok), wait(9000)]); }), cancelled]).then(function (r) {
+      if (r === 'cancel') {
+        tok.stop = true; tok.done = true;
+        S.scene = 'class';
+        chime('start'); banner('다시 수업 시작!', '자리로 돌아가요 🏃');
+        Promise.all(list().map(function (m) { stopWalk(m); m.el.classList.remove('gone', 'hidden-in'); return goSeat(m, true); }))
+          .then(function () { door(false); S.transitioning = false; });
+        throw CANCEL;
+      }
+      tok.out = false;
       S.scene = 'lobby';
       wipe(function () {
         removeTeacher(); clearDesks(); drawRoom(); drawHeader(S.data); door(true);
@@ -1174,15 +1197,25 @@
       });
       return wait(900);
     }).then(function () {
+      S.walkIn = true;
       return Promise.all(list().map(function (m, i) {
         return wait(i * 150).then(function () {
+          if (tok.stop) return;
           m.el.classList.remove('hidden-in');
           var p = randSpot();
           if (Math.random() < 0.35) say(m, T.back(), 2000);
           return walkTo(m, p.x, p.y, Math.random() < 0.3);
-        }).then(function () { m.state = 'idle'; m.idleUntil = Date.now() + 1500; });
+        }).then(function () { if (!tok.stop) { m.state = 'idle'; m.idleUntil = Date.now() + 1500; } });
       }));
-    }).then(function () { door(false); S.transitioning = false; $('empty').hidden = list().length > 0; });
+    }).then(function () { tok.done = true; S.walkIn = false; door(false); S.transitioning = false; $('empty').hidden = list().length > 0; })
+      .catch(function (e) { if (e !== CANCEL) throw e; });
+    // 로비 그림으로 바뀐 뒤에 재개되면: 들어오던 걸 멈추고 바로 교실로 (tick이 goClass)
+    cancelled.then(function () {
+      if (tok.done || tok.out) return;
+      tok.stop = true; tok.done = true;
+      list().forEach(function (m) { stopWalk(m); m.el.classList.remove('hidden-in'); });
+      S.walkIn = false; door(false); S.transitioning = false; S.phase = 'soon'; tick();   // phase를 되돌려 '다시 수업 시작!' 이동 연출로
+    });
   }
 
   // ───────────────────────────── 교실 ─────────────────────────────
@@ -1226,12 +1259,12 @@
     var k = S.order.indexOf(m.a.id);
     return all[k] || { x: 8 + (k % 12) * 7, y: 97 };
   }
-  function goSeat(m) {
+  function goSeat(m, run) {
     var seat = seatOf(m);
     m.state = 'busy';
     m.el.classList.remove('seated');
-    // 책상 줄 사이로: 먼저 자기 책상 바로 앞(아래) 통로로, 그다음 의자로
-    return walkTo(m, seat.x, Math.min(99, seat.y + 4.5), false).then(function () {
+    // 책상 줄 사이로: 먼저 자기 책상 바로 앞(아래) 통로로, 그다음 의자로 (run: 뛰어서 · 쉬는 시간 바로 재개)
+    return walkTo(m, seat.x, Math.min(99, seat.y + 4.5), !!run).then(function () {
       return walkTo(m, seat.x, seat.y);
     }).then(function () { sitDown(m); });
   }

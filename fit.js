@@ -29,12 +29,13 @@
   }
   function toggle() { if (isFull()) exit(); else enter(); }
 
+  var embedded = (function () { try { return window.self !== window.top; } catch (e) { return true; } })();
   function sync() {
     var on = isFull() || standalone;
     de.classList.toggle('pm-full', on);
     var bs = d.querySelectorAll('[data-fs]');
     for (var i = 0; i < bs.length; i++) {
-      bs[i].hidden = !canFull || standalone;
+      bs[i].hidden = !canFull || standalone || embedded;   // 테스트 사이트처럼 다른 화면 안에 들어가 있으면 바깥 '전체 화면'만 씀
       var t = bs[i].querySelector('[data-fs-t]');
       if (t) t.textContent = isFull() ? '전체 화면 끄기' : '전체 화면';
       bs[i].setAttribute('aria-label', isFull() ? '전체 화면 끄기' : '전체 화면');

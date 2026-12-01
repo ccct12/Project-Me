@@ -61,6 +61,12 @@
 
   global.PMRooms = {
     html: html, svg: html, info: info,
+    /** 방 그림 파일 주소 목록 (미리 받기용) */
+    files: function () {
+      var out = [IMG + 'rooms/door.webp'];
+      Object.keys(ROOMS).forEach(function (k) { var r = ROOMS[k]; out.push(IMG + 'rooms/' + r.file + '.webp'); (r.zones || []).forEach(function (z) { if (z.img) out.push(IMG + 'rooms/' + z.img + '.webp'); }); });
+      return out;
+    },
     names: ['보석 공방', '원석 광산', '연마실', '빛의 전시실'],
     particle: function (t) { return info(t).particle; },
     door: function (t) { var d = info(t).door; return { x: Math.min(96, (d[0] + d[2]) / 2), y: Math.max(d[3], info(t).floor) + 1.5 }; }

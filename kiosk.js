@@ -72,7 +72,8 @@
 
   function loadRoster(quiet) {
     // 명단이 아직 없으면 빈 화면 대신 '불러오는 중' (서버가 느리거나 끊겨도 무엇이 일어나는지 보이게)
-    if (!S.roster) $('grid').innerHTML = '<p class="k-empty k-wait">명단을 불러오는 중…</p>';
+    // (빨리 오면 문구가 번쩍이지 않게 0.8초 뒤에만 보임)
+    if (!S.roster && !$('grid').firstChild) setTimeout(function () { if (!S.roster) $('grid').innerHTML = '<p class="k-empty k-wait">명단을 불러오는 중…</p>'; }, 800);
     clearTimeout(loadRoster.t);
     return client.call('kRoster', { classId: S.classId }).then(function (r) {
       S.roster = r;
@@ -103,6 +104,7 @@
     var came = r.students.filter(function (s) { return s.order; }).length;
     $('k-count').textContent = came;
     $('k-total').textContent = r.students.length;
+    $('k-count').parentNode.style.visibility = '';   // 명단을 받기 전에는 '0 / 0명' 대신 비워 둠
     var grid = $('grid');
     grid.innerHTML = '';
     if (!r.students.length) {

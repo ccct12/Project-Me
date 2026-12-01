@@ -229,14 +229,16 @@
     for (var i = 0; i < POSES.length; i++) { k[4] = POSES[i]; if (urls[k.join('.')]) return urls[k.join('.')]; }
     return null;
   }
-  /** 자주 쓰는 자세(서 있기·걷기)만 미리 그려 두기. 나머지는 쓸 때 그림 */
+  /** 자주 쓰는 자세(서 있기·걷기·기뻐하기)만 미리 그려 두기. 나머지는 쓸 때 그림 */
   function warm(av, res) {
     var lk = lookOf(av);
-    ['idle', 'walk'].forEach(function (p) { want(lk, p, res); });
+    ['idle', 'walk', 'happy'].forEach(function (p) { want(lk, p, res); });   // happy: 생일·보너스 축하 때 모두가 쓰는 자세
     if (lk.pose) want(lk, lk.pose, res);   // 뽐내기 포즈도 미리
     if (lk.bday) ['happy', 'dance'].forEach(function (p) { want(lk, p, res); });   // 생일 축하 때 바로 보이게
   }
   function setRes(n) { RES = n; }
+  /** 한 자세만 미리 그려 두기 (관리자 수강생 목록 등 · 화면에 나오기 전에) */
+  function prime(av, res, pose) { want(lookOf(av), pose || 'idle', res); }
 
 
   /**
@@ -302,7 +304,7 @@
   }
 
   global.PMAvatar = {
-    svg: svg, preload: preload, assetList: assetList, line: line, describe: describe, esc: esc, warm: warm, setRes: setRes, lookOf: lookOf,
+    svg: svg, preload: preload, assetList: assetList, line: line, describe: describe, esc: esc, warm: warm, prime: prime, setRes: setRes, lookOf: lookOf,
     colorName: colorName, propName: propName, poseName: poseName, propPose: propPose, stageName: stageName, colorSwatch: colorSwatch,
     STARTER: STARTER, POSES: POSES, FREE_POSES: FREE_POSES, SHOW_POSES: SHOW_POSES, SHOW: SHOW, SEASON: SEASON, TEACHERS: TEACHERS, C5: C5
   };

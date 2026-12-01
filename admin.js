@@ -13,7 +13,7 @@
   var DOW = ['일', '월', '화', '수', '목', '금', '토'];
   var A = window.PMAvatar;
 
-  var S = { token: null, me: null, classes: [], themes: [], stages: [], tab: 'dash', cache: {}, liveOpen: {}, filters: { sClass: '', sStatus: '', q: '' } };
+  var S = { token: null, me: null, classes: [], themes: [], stages: [], tab: 'dash', cache: {}, liveOpen: {}, filters: { sClass: '', sStatus: '', q: '', sSort: 'name', sView: 'card' } };
 
   function $(id) { return document.getElementById(id); }
   function store(k, v) {
@@ -224,7 +224,13 @@
     setTimeout(function () {
       [['students', 'aStudents'], ['themes', 'aThemes']].reduce(function (p, x) {
         return p.then(function () { if (S.cache[x[0]]) return; return api(x[1], {}, true).then(function (r) { if (!S.cache[x[0]]) S.cache[x[0]] = r; }).catch(function () { /* 그 탭을 열 때 다시 */ }); });
-      }, Promise.resolve());
+      }, Promise.resolve()).then(function () {
+        // 수강생 탭 캐릭터(46px → 160 해상도)를 미리 그려 둠 → 탭을 눌렀을 때 빈 칸 없이 바로
+        var st = S.cache.students;
+        ((st && st.students) || []).forEach(function (s) { if (A.prime) A.prime(s, 160); });
+      });
+      // 주간 테마 방 그림 미리 받기
+      if (window.PMRooms && PMRooms.files) PMRooms.files().forEach(function (u) { var im = new Image(); im.decoding = 'async'; im.src = u; });
     }, 1200);
   }
   function invalidate() { Array.prototype.forEach.call(arguments, function (k) { delete S.cache[k]; }); }
@@ -439,9 +445,36 @@
       return h('button', { class: f.sStatus === o[0] ? 'on' : '', onclick: function () { f.sStatus = o[0]; refresh(); } }, o[1]);
     }));
     var box = h('div');
+    var sortSel = h('select', { class: 'sort-sel', title: '정렬', onchange: function () { f.sSort = sortSel.value; if (data) draw(); } },
+      [['name', '가나다순'], ['gems', '보석 많은 순'], ['days', '출석 많은 순'], ['bday', '생일 가까운 순']].map(function (o) { return h('option', { value: o[0] }, o[1]); }));
+    sortSel.value = f.sSort;
+    var viewSeg = h('div', { class: 'view-seg' }, [['card', '카드'], ['table', '표']].map(function (o) {
+      return h('button', { type: 'button', class: f.sView === o[0] ? 'on' : '', onclick: function () { f.sView = o[0]; refresh(); } }, o[1]);
+    }));
     add(c, [
       h('div', { class: 'toolbar' }, h('div', { class: 'h1', style: 'margin:0;flex:1' }, '수강생'), h('button', { class: 'btn primary', onclick: function () { studentForm(null); } }, '+ 수강생 추가')),
-      h('div', { class: 'toolbar' }, search), classFilter(f.sClass, function (v) { f.sClass = v; refresh(); }), stat, box]);
+      h('div', { class: 'toolbar' }, search), classFilter(f.sClass, function (v) { f.sClass = v; refresh(); }), stat,
+      h('div', { class: 'toolbar sort-bar' }, sortSel, viewSeg), box]);
+    /** 오늘(한국 시각)부터 다음 생일까지 남은 날 (0 = 오늘) */
+    function bdayIn(b) {
+      if (!/^\d{6}$/.test(b || '')) return 999;
+      var d = new Date(Date.now() + 9 * 3600e3), y = d.getUTCFullYear();
+      var t0 = Date.UTC(y, d.getUTCMonth(), d.getUTCDate());
+      var t = Date.UTC(y, Number(b.slice(2, 4)) - 1, Number(b.slice(4, 6)));
+      if (t < t0) t = Date.UTC(y + 1, Number(b.slice(2, 4)) - 1, Number(b.slice(4, 6)));
+      return Math.round((t - t0) / 864e5);
+    }
+    var SORT = {
+      name: function (a, b) { return a.name.localeCompare(b.name, 'ko'); },
+      gems: function (a, b) { return (b.gems - a.gems) || SORT.name(a, b); },
+      days: function (a, b) { return (b.days - a.days) || SORT.name(a, b); },
+      bday: function (a, b) { return (bdayIn(a.birth) - bdayIn(b.birth)) || SORT.name(a, b); }
+    };
+    function bdayText(b) {
+      if (!/^\d{6}$/.test(b || '')) return '-';
+      var n = bdayIn(b);
+      return Number(b.slice(2, 4)) + '/' + Number(b.slice(4, 6)) + (n === 0 ? ' 🎂 오늘' : n <= 7 ? ' · ' + n + '일 뒤' : '');
+    }
     var data = null;
     function draw() {
       clear(box);
@@ -452,9 +485,21 @@
         else if (f.sStatus === 'starter') { if (ownCount(s.own)) return false; }
         else if (f.sStatus && s.status !== f.sStatus) return false;
         return !q || matchName(s.name, q);
-      }).sort(function (a, b) { return a.name.localeCompare(b.name, 'ko'); });
+      }).sort(SORT[f.sSort] || SORT.name);
       box.appendChild(h('div', { class: 'small muted', style: 'margin:0 2px 8px' }, list.length + '명'));
       if (!list.length) { box.appendChild(h('div', { class: 'card empty-box' }, data.students.length ? '해당하는 수강생이 없어요.' : '아직 수강생이 없어요. "+ 수강생 추가"로 등록하세요.')); return; }
+      if (f.sView === 'table') {
+        box.appendChild(h('div', { class: 'tbl-wrap' }, h('table', { class: 'tbl' },
+          h('thead', null, h('tr', null, ['이름', '반', '💎 보유', '출석', '생일', '상태'].map(function (t) { return h('th', null, t); }))),
+          h('tbody', null, list.map(function (s) {
+            return h('tr', { class: s.status === '중지' ? 'off' : '', tabindex: '0', onclick: function () { studentSheet(s); },
+              onkeydown: function (e) { if (e.key === 'Enter') studentSheet(s); } },
+              h('td', null, h('b', null, s.name)), h('td', null, className(s.classId)), h('td', { class: 'num' }, s.gems),
+              h('td', { class: 'num' }, s.days + '일'), h('td', null, bdayText(s.birth)),
+              h('td', null, s.status === '중지' ? chip('중지', 'gray') : s.locked ? chip('잠김', 'danger') : '활성'));
+          })))));
+        return;
+      }
       box.appendChild(h('div', { class: 'list cols' }, list.map(function (s) {
         return h('button', { class: 'item' + (s.status === '중지' ? ' off' : ''), type: 'button', onclick: function () { studentSheet(s); } },
           avatarBox(s, 46),
@@ -486,6 +531,7 @@
       };
     }
     var gemBox = h('div', null);
+    function again() { studentSheet(s); }
     openModal(s.name, h('div', null,
       h('div', { class: 'char-hero' }, avatarBox(s, 150), h('div', null,
         h('p', { class: 'char-desc' }, A.describe(s)),
@@ -500,9 +546,9 @@
         h('dt', null, '상태'), h('dd', null, s.status + (s.locked ? ' · 잠김' : '')),
         h('dt', null, '최근 출석'), h('dd', null, kTime(s.last))),
       h('div', { class: 'actions' },
-        h('button', { class: 'btn primary', onclick: function () { studentForm(s); } }, '정보 수정'),
-        h('button', { class: 'btn', onclick: function () { gemForm(s); } }, '💎 보석 지급·차감'),
-        h('button', { class: 'btn', onclick: function () { ownForm(s); } }, '🎒 물건·모습 관리'),
+        h('button', { class: 'btn primary', onclick: function () { S.subBack = again; studentForm(s); } }, '정보 수정'),
+        h('button', { class: 'btn', onclick: function () { S.subBack = again; gemForm(s); } }, '💎 보석 지급·차감'),
+        h('button', { class: 'btn', onclick: function () { S.subBack = again; ownForm(s); } }, '🎒 물건·모습 관리'),
         h('button', { class: 'btn', onclick: function () {
           confirmBox('모습 초기화', s.name + ' 님의 지금 모습을 개강 스타터로 되돌려요. 산 물건과 보석은 그대로이고, 학생이 상점에서 다시 입을 수 있어요.', '초기화', function () {
             return api('aLookReset', { sid: s.id }).then(function () { toast('스타터로 되돌렸어요'); invalidate('students', 'dash'); refresh(); });
@@ -516,7 +562,7 @@
             });
           } }, '이용 중지')),
       h('div', { class: 'toolbar', style: 'margin-top:18px' }, h('div', { class: 'h2', style: 'margin:0;flex:1' }, '출석 기록 (💎 받은 보석)'),
-        h('button', { class: 'btn sm', onclick: function () { attendAddForm(s); } }, '+ 지난 출석 넣기')),
+        h('button', { class: 'btn sm', onclick: function () { S.subBack = again; attendAddForm(s); } }, '+ 지난 출석 넣기')),
       listBox,
       h('div', { class: 'h2' }, '보석 사용·지급 기록'),
       gemBox));
@@ -1015,6 +1061,15 @@
   var lastFocus = null;
   function openModal(title, content) {
     lastFocus = lastFocus || document.activeElement;
+    // 학생 상세에서 연 하위 창이면 왼쪽 위에 '← 학생 상세로' (× 는 전체 닫기 그대로)
+    var back = S.subBack; S.subBack = null;
+    var bb = $('modal-back');
+    if (!bb) {
+      bb = h('button', { id: 'modal-back', class: 'modal-back', type: 'button' }, '← 학생 상세로');
+      $('modal-title').parentNode.insertBefore(bb, $('modal-title'));
+    }
+    bb.hidden = !back;
+    bb.onclick = back || null;
     $('modal-title').textContent = title;
     add(clear($('modal-body')), content);
     $('modal').hidden = false;
