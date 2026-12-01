@@ -213,8 +213,8 @@
 
   function screenLinks() {
     return h('div', { class: 'row wrap', style: 'margin-bottom:6px' },
-      h('a', { class: 'btn sm', href: 'kiosk.html', target: '_blank', rel: 'noopener' }, '입구 출석 화면 열기'),
-      h('a', { class: 'btn sm', href: 'stage.html', target: '_blank', rel: 'noopener' }, '교육장 모니터 열기'));
+      h('a', { class: 'btn sm', href: 'kiosk.html' + (MOCK ? '?mock' : ''), target: '_blank', rel: 'noopener' }, '입구 출석 화면 열기'),
+      h('a', { class: 'btn sm', href: 'stage.html' + (MOCK ? '?mock' : ''), target: '_blank', rel: 'noopener' }, '교육장 모니터 열기'));
   }
 
   // ───────────────────────────── 현황 (오늘 출석) ─────────────────────────────

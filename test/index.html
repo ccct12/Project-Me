@@ -1,0 +1,317 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#2B2620">
+  <title>🧪 테스트 · PROJECT ME</title>
+  <link rel="icon" href="../icons/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+  <style>
+    :root { --yellow: #FFC21A; --ink: #2B2620; --ink2: #6B6258; --bg: #F3EEE2; --line: #E3D9C4; --test: #D9480F; }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; height: 100%; }
+    body { font-family: "Pretendard Variable", Pretendard, -apple-system, "Apple SD Gothic Neo", sans-serif; background: var(--bg); color: var(--ink); word-break: keep-all; display: flex; flex-direction: column; overflow: hidden; }
+    button, select, input { font: inherit; color: inherit; }
+    button { cursor: pointer; }
+
+    /* 위 막대 */
+    .top { flex: none; display: flex; align-items: center; gap: 10px; padding: 8px 12px; background: var(--ink); color: #fff; flex-wrap: wrap; }
+    .badge { background: var(--test); color: #fff; font-weight: 900; font-size: 13px; padding: 4px 9px; border-radius: 7px; letter-spacing: .04em; }
+    .ttl { font-weight: 800; font-size: 16px; }
+    .ttl small { font-weight: 500; color: #CFC6B8; font-size: 12px; margin-left: 6px; }
+    .tabs { display: flex; gap: 4px; margin-left: auto; flex-wrap: wrap; }
+    .tabs button, .tbtn { border: 0; background: rgba(255,255,255,.1); color: #fff; padding: 7px 12px; border-radius: 9px; font-weight: 700; font-size: 14px; }
+    .tabs button.on { background: var(--yellow); color: var(--ink); }
+    .tbtn { background: rgba(255,255,255,.18); }
+
+    /* 본문 */
+    .body { flex: 1; min-height: 0; display: flex; }
+    .stagearea { flex: 1; min-width: 0; display: flex; gap: 10px; padding: 10px; }
+    .cell { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+    .cell-h { flex: none; display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 800; color: var(--ink2); padding: 0 2px 6px; }
+    .cell-h a { margin-left: auto; color: var(--ink2); font-weight: 600; }
+    .cell-h button { border: 1px solid var(--line); background: #fff; border-radius: 7px; padding: 2px 8px; font-size: 12px; font-weight: 700; }
+    .box { flex: 1; min-height: 0; position: relative; }
+    .wrap { position: absolute; overflow: hidden; border-radius: 10px; box-shadow: 0 4px 18px rgba(0,0,0,.18); background: #000; }
+    .wrap iframe { position: absolute; left: 0; top: 0; border: 0; transform-origin: 0 0; background: #fff; }
+    #c-admin .box { border-radius: 10px; overflow: hidden; box-shadow: 0 4px 18px rgba(0,0,0,.12); background: #fff; }
+    #c-admin iframe { width: 100%; height: 100%; border: 0; display: block; }
+
+    body.v-both #c-admin, body.v-kiosk #c-stage, body.v-kiosk #c-admin, body.v-stage #c-kiosk, body.v-stage #c-admin,
+    body.v-admin #c-kiosk, body.v-admin #c-stage, body.v-help .stagearea { display: none; }
+    body:not(.v-help) #help { display: none; }
+
+    /* 조작판 */
+    .panel { flex: none; width: 290px; overflow-y: auto; background: #fff; border-left: 1px solid var(--line); padding: 12px 14px 20px; }
+    body.nopanel .panel, body.v-admin .panel, body.v-help .panel { display: none; }
+    .panel h3 { margin: 14px 0 6px; font-size: 13px; color: var(--ink2); font-weight: 800; }
+    .panel h3:first-child { margin-top: 0; }
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .pb { border: 1px solid var(--line); background: #FFFBF0; border-radius: 10px; padding: 9px 8px; font-weight: 700; font-size: 13.5px; text-align: left; line-height: 1.3; }
+    .pb small { display: block; font-weight: 500; color: var(--ink2); font-size: 11.5px; margin-top: 2px; }
+    .pb:active { background: var(--yellow); }
+    .pb.wide { grid-column: 1 / -1; }
+    .pb.on { border-color: var(--yellow); background: #FFF3CF; }
+    .pb.danger { background: #FFF1EC; border-color: #F3C5B3; color: #9A2F06; }
+    label.f { display: block; font-size: 12.5px; font-weight: 700; color: var(--ink2); margin: 6px 0 3px; }
+    .panel select, .panel input { width: 100%; height: 38px; border: 1px solid var(--line); border-radius: 9px; padding: 0 9px; background: #fff; font-size: 14px; }
+    .hint { font-size: 12px; color: var(--ink2); line-height: 1.5; background: #F7F3EA; border-radius: 9px; padding: 8px 10px; margin-top: 8px; }
+    .hint b { color: var(--ink); }
+    .log { margin-top: 12px; font-size: 12px; color: var(--ink2); min-height: 18px; }
+
+    /* 사용 방법 */
+    #help { flex: 1; overflow-y: auto; padding: 22px clamp(16px, 5vw, 60px) 60px; }
+    #help .in { max-width: 760px; }
+    #help h2 { margin: 0 0 6px; font-size: 22px; }
+    #help h3 { margin: 22px 0 6px; font-size: 16px; }
+    #help p, #help li { font-size: 14.5px; line-height: 1.7; color: #3E3830; }
+    #help ul { padding-left: 20px; margin: 4px 0; }
+    #help .warn { background: #FFF1EC; border: 1px solid #F3C5B3; border-radius: 10px; padding: 10px 14px; }
+    kbd { font-family: inherit; background: #fff; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5px; padding: 0 5px; font-size: 12px; }
+
+    @media (max-width: 900px) {
+      .body { flex-direction: column; }
+      .panel { width: auto; border-left: 0; border-top: 1px solid var(--line); max-height: 42vh; }
+      body.v-both .stagearea { flex-direction: column; }
+      .ttl small { display: none; }
+    }
+  </style>
+</head>
+<body class="v-both">
+  <header class="top">
+    <span class="badge">TEST</span>
+    <span class="ttl">PROJECT ME 테스트 사이트<small>실제 시트·학생 데이터와 연결되지 않아요</small></span>
+    <nav class="tabs" id="tabs">
+      <button data-v="both" class="on">입구 + 모니터</button>
+      <button data-v="kiosk">입구 태블릿</button>
+      <button data-v="stage">교육장 모니터</button>
+      <button data-v="admin">관리자</button>
+      <button data-v="help">사용 방법</button>
+    </nav>
+    <button class="tbtn" id="toggle-panel" type="button">조작판</button>
+    <button class="tbtn" id="full" type="button">전체 화면</button>
+  </header>
+
+  <div class="body">
+    <div class="stagearea">
+      <section class="cell" id="c-kiosk" data-w="1180" data-h="820">
+        <div class="cell-h">🚪 입구 태블릿 <button type="button" data-reload="kiosk">새로고침</button><a id="open-kiosk" target="_blank" rel="noopener">새 창 ↗</a></div>
+        <div class="box"><div class="wrap"><iframe id="f-kiosk" title="입구 태블릿"></iframe></div></div>
+      </section>
+      <section class="cell" id="c-stage" data-w="1920" data-h="1080">
+        <div class="cell-h">🖥️ 교육장 모니터 <button type="button" data-reload="stage">새로고침</button><a id="open-stage" target="_blank" rel="noopener">새 창 ↗</a></div>
+        <div class="box"><div class="wrap"><iframe id="f-stage" title="교육장 모니터"></iframe></div></div>
+      </section>
+      <section class="cell" id="c-admin">
+        <div class="cell-h">⚙️ 관리자 <button type="button" data-reload="admin">새로고침</button><a href="../admin.html?mock" target="_blank" rel="noopener">새 창 ↗</a></div>
+        <div class="box"><iframe id="f-admin" title="관리자"></iframe></div>
+      </section>
+    </div>
+
+    <aside class="panel" id="panel">
+      <h3>학생</h3>
+      <div class="grid2">
+        <button class="pb" data-act="arrive">🙋 새 학생 도착<small>모니터에 등장</small></button>
+        <button class="pb" data-act="shop">👒 누군가 꾸미기<small>모니터 반영 확인</small></button>
+        <button class="pb wide" data-act="gems">💎 모든 학생 보석 +100<small>상점을 다시 열면 반영돼요</small></button>
+      </div>
+
+      <h3>수업 흐름 (모니터)</h3>
+      <div class="grid2">
+        <button class="pb" data-cls="">🕒 실제 시간대로<small>10:00 · 19:30 수업</small></button>
+        <button class="pb" data-cls="later">⏳ 수업 25분 전<small>로비에서 놀기</small></button>
+        <button class="pb" data-act="soon">⏱️ 12초 뒤 시작<small>카운트다운 → 교실</small></button>
+        <button class="pb" data-act="soon70">⏱️ 70초 뒤 시작<small>1분 전 안내</small></button>
+        <button class="pb" data-cls="now">📖 지금 수업 중<small>교실·강의 대사</small></button>
+        <button class="pb" data-act="end">🔔 수업 끝내기<small>2초 뒤 끝</small></button>
+      </div>
+
+      <h3>방 · 인원 · 강사진</h3>
+      <label class="f" for="o-theme">방 테마</label>
+      <select id="o-theme"><option>보석 공방</option><option>원석 광산</option><option>연마실</option><option>빛의 전시실</option></select>
+      <label class="f" for="o-n">처음 출석해 있는 인원 (바꾸면 처음부터)</label>
+      <select id="o-n"><option value="0">0명 (아무도 없음)</option><option value="3">3명</option><option value="6" selected>6명</option><option value="15">15명</option><option value="30">30명</option></select>
+      <label class="f" for="o-crew">강사진 이름 (가운데, 왼쪽, 오른쪽 · 빈칸 = 끄기)</label>
+      <input id="o-crew" value="홍길동 강사님,이지희 전도사님,안소현 전도사님">
+      <div class="grid2" style="margin-top:8px">
+        <button class="pb wide" data-act="apply">✅ 적용하기<small>입구·모니터 다시 열기</small></button>
+        <button class="pb wide danger" data-act="reset">↺ 테스트 데이터 처음으로</button>
+      </div>
+
+      <div class="hint">입구 비밀번호: <b>아무 6자리</b> (예: 123456)<br><b>000000</b> = 틀린 비밀번호 확인용<br>모니터 단축키: <kbd>N</kbd> 도착 <kbd>B</kbd> 꾸미기 <kbd>K</kbd> 12초 뒤 <kbd>J</kbd> 70초 뒤 <kbd>E</kbd> 끝</div>
+      <p class="log" id="log"></p>
+    </aside>
+
+    <div id="help"><div class="in">
+      <h2>테스트 사이트 사용 방법</h2>
+      <p>로그인 없이 입구 태블릿·교육장 모니터·관리자 화면을 모두 열어 볼 수 있는 연습용 사이트입니다. 화면은 실제 사이트와 같은 코드를 쓰고, 서버 대신 이 브라우저 안의 가짜 데이터만 씁니다.</p>
+      <p class="warn"><b>실제 구글 시트와 연결되지 않아요.</b> 여기서 출석·구매해도 실제 학생 기록은 바뀌지 않습니다. 가짜 데이터는 이 브라우저에만 저장되고, 날짜가 바뀌면 처음으로 돌아갑니다.</p>
+
+      <h3>1. 출석 → 모니터 등장</h3>
+      <ul>
+        <li><b>입구 + 모니터</b> 탭에서 왼쪽 입구 화면의 이름을 누르고 아무 6자리를 넣으세요.</li>
+        <li>4초 안에 오른쪽 모니터에 캐릭터가 등장합니다. 1~3등은 왕관과 보석 보너스(3·2·1)를 받아요.</li>
+        <li>이미 출석한 이름을 다시 누르면 출석은 그대로이고 상점만 열립니다.</li>
+        <li><b>000000</b>을 넣으면 틀린 비밀번호 안내가 나옵니다.</li>
+      </ul>
+
+      <h3>2. 보석 상점 · 꾸미기</h3>
+      <ul>
+        <li>출석 완료 화면의 <b>💎 보석 상점 가기</b> → 모자 색·표정·손 소품·승급을 미리 입어 보고 사기.</li>
+        <li>보석이 모자라면 조작판의 <b>모든 학생 보석 +100</b>을 누른 뒤 상점을 다시 여세요.</li>
+        <li>첫 손 소품을 사면 Lv1, 그다음 Lv2(60)·Lv3(120)를 살 수 있어요.</li>
+        <li>상점은 60초 동안 안 만지면 저절로 닫힙니다 (공용 태블릿 보호).</li>
+        <li>산 모습은 몇 초 안에 모니터 캐릭터에도 반영됩니다.</li>
+      </ul>
+
+      <h3>3. 수업 전 → 수업 → 수업 후</h3>
+      <ul>
+        <li><b>수업 25분 전</b>: 로비 방에서 걸어 다니고 대화하는 모습.</li>
+        <li><b>12초 뒤 시작</b>: 카운트다운 → 다 같이 교실로 이동 → 책상에 착석.</li>
+        <li><b>지금 수업 중</b>: 교실에서 강사님·전도사님 대사가 나오는 모습.</li>
+        <li><b>수업 끝내기</b>: 수업이 끝난 뒤 로비로 돌아가는 모습.</li>
+        <li><b>실제 시간대로</b>: 10:00(아침)·19:30(저녁) 가짜 시간표 기준으로 동작합니다.</li>
+      </ul>
+
+      <h3>4. 관리자 화면</h3>
+      <ul>
+        <li>수강생 추가·수정, 💎 보석 지급·차감, 🎒 물건·모습 관리, 지난 출석 넣기·지우기, 반·강사 계정·주간 테마 화면을 눌러 볼 수 있어요.</li>
+        <li>관리자 화면의 가짜 데이터는 입구·모니터와 <b>따로</b>이고, 새로고침하면 처음으로 돌아갑니다.</li>
+      </ul>
+
+      <h3>5. 실제 기기에서 보기</h3>
+      <ul>
+        <li>각 화면 위의 <b>새 창 ↗</b>을 누르면 그 화면만 크게 열립니다. 태블릿·TV에서 실제 크기로 확인할 때 쓰세요.</li>
+        <li>모니터를 새 창으로 열었을 때는 키보드 <kbd>N</kbd> <kbd>B</kbd> <kbd>K</kbd> <kbd>J</kbd> <kbd>E</kbd>로 조작합니다. 키보드가 없으면 이 페이지의 <b>교육장 모니터</b> 탭 + <b>전체 화면</b>을 쓰세요.</li>
+      </ul>
+    </div></div>
+  </div>
+
+  <script>
+  (function () {
+    'use strict';
+    var $ = function (id) { return document.getElementById(id); };
+    var DB_KEY = 'pm_mock_db';
+    var O = { n: '6', theme: '보석 공방', crew: $('o-crew').value, cls: '' };
+    var inClass = false;
+
+    function enc(v) { return encodeURIComponent(v); }
+    function url(page) {
+      // 입구와 모니터는 같은 가짜 데이터를 쓰므로 n(인원)이 반드시 같아야 합니다.
+      var u = '../' + page + '.html?mock&n=' + O.n + '&theme=' + enc(O.theme);
+      if (page === 'stage') {
+        if (O.cls) u += '&class=' + O.cls;
+        if (O.crew.trim()) u += '&crew=' + enc(O.crew);
+      }
+      return u;
+    }
+    function load(page) {
+      var fr = $('f-' + page);
+      if (page === 'admin') { fr.src = '../admin.html?mock&t=' + Date.now(); return; }
+      fr.src = url(page) + '&t=' + Date.now();
+      $('open-' + page).href = url(page);
+    }
+    function log(t) { var d = new Date(); $('log').textContent = ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2) + ':' + ('0' + d.getSeconds()).slice(-2) + ' · ' + t; }
+
+    // 모니터 화면에 단축키 보내기 (같은 사이트라 직접 전달 가능)
+    function stageKey(k) {
+      try {
+        var w = $('f-stage').contentWindow;
+        w.document.dispatchEvent(new w.KeyboardEvent('keydown', { key: k, bubbles: true }));
+        return true;
+      } catch (e) { log('모니터 화면이 아직 열리지 않았어요.'); return false; }
+    }
+    function editDb(fn) {
+      try {
+        var raw = localStorage.getItem(DB_KEY);
+        if (!raw) { log('아직 가짜 데이터가 없어요. 입구나 모니터가 열린 뒤 다시 눌러 주세요.'); return false; }
+        var db = JSON.parse(raw); fn(db); localStorage.setItem(DB_KEY, JSON.stringify(db)); return true;
+      } catch (e) { log('브라우저 저장소를 쓸 수 없어요.'); return false; }
+    }
+    function setCls(c) {
+      O.cls = c; inClass = c === 'now';
+      document.querySelectorAll('[data-cls]').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-cls') === c); });
+      load('stage');
+    }
+
+    var ACT = {
+      arrive: function () { if (stageKey('n')) log('새 학생이 도착했어요. 입구 명단은 30초 안에 바뀌어요.'); },
+      shop: function () { if (stageKey('b')) log('도착한 학생 하나가 꾸몄어요. 모니터를 보세요.'); },
+      gems: function () { if (editDb(function (db) { db.students.forEach(function (s) { s.gems += 100; }); })) log('모든 학생 보석 +100. 상점을 다시 열면 보여요.'); },
+      soon: function () { if (stageKey('k')) { inClass = true; log('12초 뒤 수업이 시작돼요 (2분짜리).'); } },
+      soon70: function () { if (stageKey('j')) { inClass = true; log('70초 뒤 수업이 시작돼요.'); } },
+      end: function () {
+        if (inClass) { stageKey('e'); log('2초 뒤 수업이 끝나요.'); return; }
+        // 수업 중이 아니면 먼저 수업 중으로 열고 끝내기
+        setCls('now');
+        $('f-stage').addEventListener('load', function once() {
+          $('f-stage').removeEventListener('load', once);
+          setTimeout(function () { stageKey('e'); }, 6000);
+        });
+        log('수업 중으로 연 뒤 6초 후에 끝내요.');
+      },
+      apply: function () {
+        var n = $('o-n').value;
+        if (n !== O.n) inClass = false;
+        O.n = n; O.theme = $('o-theme').value; O.crew = $('o-crew').value;
+        load('kiosk'); load('stage');
+        log('적용했어요: ' + O.theme + ' · ' + O.n + '명');
+      },
+      reset: function () {
+        try { localStorage.removeItem(DB_KEY); } catch (e) { /* 무시 */ }
+        inClass = false; O.cls = '';
+        document.querySelectorAll('[data-cls]').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-cls') === ''); });
+        load('kiosk'); load('stage'); load('admin');
+        log('테스트 데이터를 처음으로 돌렸어요.');
+      }
+    };
+    document.querySelectorAll('[data-act]').forEach(function (b) { b.addEventListener('click', function () { ACT[b.getAttribute('data-act')](); }); });
+    document.querySelectorAll('[data-cls]').forEach(function (b) {
+      b.addEventListener('click', function () { setCls(b.getAttribute('data-cls')); log(b.textContent.trim().split('\n')[0] + ' 상태로 모니터를 다시 열었어요.'); });
+    });
+    document.querySelectorAll('[data-reload]').forEach(function (b) { b.addEventListener('click', function () { load(b.getAttribute('data-reload')); }); });
+
+    // 화면 탭
+    function view(v) {
+      document.body.className = document.body.className.replace(/\bv-\w+/g, '').trim() + ' v-' + v;
+      document.querySelectorAll('#tabs button').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-v') === v); });
+      if (v === 'admin' && !$('f-admin').src) load('admin');
+      try { history.replaceState(null, '', '#' + v); } catch (e) { /* 무시 */ }
+      fit();
+    }
+    document.querySelectorAll('#tabs button').forEach(function (b) { b.addEventListener('click', function () { view(b.getAttribute('data-v')); }); });
+    $('toggle-panel').addEventListener('click', function () { document.body.classList.toggle('nopanel'); fit(); });
+    $('full').addEventListener('click', function () {
+      var de = document.documentElement;
+      if (document.fullscreenElement || document.webkitFullscreenElement) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+      else if (de.requestFullscreen) de.requestFullscreen().catch(function () {});
+      else if (de.webkitRequestFullscreen) de.webkitRequestFullscreen();
+    });
+
+    // 실제 기기 크기(입구 1180×820, 모니터 1920×1080)로 그린 뒤 칸에 맞게 줄이기
+    function fit() {
+      ['c-kiosk', 'c-stage'].forEach(function (id) {
+        var c = $(id), box = c.querySelector('.box'), wrap = c.querySelector('.wrap'), fr = c.querySelector('iframe');
+        var vw = Number(c.getAttribute('data-w')), vh = Number(c.getAttribute('data-h'));
+        var bw = box.clientWidth, bh = box.clientHeight;
+        if (!bw || !bh) return;
+        var k = Math.min(bw / vw, bh / vh);
+        fr.style.width = vw + 'px'; fr.style.height = vh + 'px'; fr.style.transform = 'scale(' + k + ')';
+        wrap.style.width = vw * k + 'px'; wrap.style.height = vh * k + 'px';
+        wrap.style.left = (bw - vw * k) / 2 + 'px'; wrap.style.top = (bh - vh * k) / 2 + 'px';
+      });
+    }
+    window.addEventListener('resize', fit);
+    if (window.ResizeObserver) new ResizeObserver(fit).observe(document.querySelector('.stagearea'));
+
+    load('kiosk'); load('stage');
+    var start = (location.hash || '').slice(1);
+    view(/^(both|kiosk|stage|admin|help)$/.test(start) ? start : 'both');
+    document.querySelector('[data-cls=""]').classList.add('on');
+    log('준비됐어요. 입구에서 이름을 누르고 아무 6자리를 넣어 보세요.');
+  })();
+  </script>
+</body>
+</html>

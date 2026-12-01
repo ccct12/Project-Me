@@ -110,7 +110,7 @@
   function todayKey() { return new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10); }
 
   // ───────────────────────────── 미리보기 (가짜 서버) ─────────────────────────────
-  // ?mock 으로 열면 입구 화면과 모니터 화면이 같은 브라우저 안에서 서로 연결됩니다. (미리보기 비밀번호: 123456)
+  // ?mock 으로 열면 입구 화면과 모니터 화면이 같은 브라우저 안에서 서로 연결됩니다. (입구 비밀번호: 아무 6자리 · 000000 = 틀림 확인용)
   var NAMES = ['김하나', '이서준', '박지우', '최민서', '정하윤', '강도윤', '조서연', '윤지호', '장예준', '임수아', '한유진', '오시우', '서은우', '신지아', '권하준', '황채원', '송민재', '유나린', '홍다온', '배시온', '문가온', '남이안', '안예린', '고하람', '양서진', '류지안', '전하율', '노시현', '하은호', '구태오', '석다인', '변지율'];
   var COLORS = ['00_rough', '01_garnet', '02_amethyst', '03_aquamarine', '04_diamond', '05_emerald', '06_pearl', '07_ruby', '08_peridot', '09_sapphire', '10_opal', '11_topaz', '12_turquoise'];
   var FACES = ['ENFJ', 'ENFP', 'ENTJ', 'ENTP', 'ESFJ', 'ESFP', 'ESTJ', 'ESTP', 'INFJ', 'INFP', 'INTJ', 'INTP', 'ISFJ', 'ISFP', 'ISTJ', 'ISTP'];
@@ -186,7 +186,8 @@
         db.arrivals.forEach(function (a) { done[a.id] = a.order; });
         Object.assign(r, { date: db.date, cls: cls, theme: theme, students: db.students.map(function (s) { return { id: s.id, name: s.name, tag: '', order: done[s.id] || 0, locked: false }; }).sort(function (a, c) { return a.name.localeCompare(c.name, 'ko'); }) });
       } else if (b.action === 'kCheckin') {
-        if (b.pin !== '123456') return delay(Promise.reject(err('AUTH_FAIL', { left: 3 })));
+        // 미리보기: 아무 6자리나 통과, 000000만 '틀린 비밀번호' 확인용
+        if (!/^\d{6}$/.test(String(b.pin)) || b.pin === '000000') return delay(Promise.reject(err('AUTH_FAIL', { left: 3 })));
         var st = byId(b.sid);
         var had = db.arrivals.find(function (a) { return a.id === b.sid; });
         if (had) Object.assign(r, { already: true, order: had.order, points: had.today, avatar: mockAv(st) });
