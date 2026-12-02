@@ -13,7 +13,7 @@
   var DOW = ['일', '월', '화', '수', '목', '금', '토'];
   var A = window.PMAvatar;
 
-  var S = { token: null, me: null, classes: [], themes: [], stages: [], tab: 'dash', cache: {}, liveOpen: {}, filters: { sClass: '', sStatus: '', q: '', sSort: 'name', sView: 'card' } };
+  var S = { token: null, me: null, classes: [], themes: [], stages: [], tab: 'dash', cache: {}, liveOpen: {}, filters: { sClass: '', sStatus: '', q: '', sSort: 'name', sView: 'card', sSel: {} } };
 
   function $(id) { return document.getElementById(id); }
   function store(k, v) {
@@ -440,7 +440,7 @@
   // ───────────────────────────── 수강생 ─────────────────────────────
   function renderStudents(c) {
     var f = S.filters;
-    var search = h('input', { class: 'search', type: 'search', placeholder: '이름 또는 초성 (예: ㅈㅎ)', value: f.q });
+    var search = h('input', { class: 'search', type: 'search', placeholder: '이름 · 초성(예: ㅈㅎ) · MBTI(예: ENFP)', value: f.q });
     var stat = h('div', { class: 'filters' }, [['', '전체'], ['활성', '활성'], ['중지', '중지'], ['lock', '잠김'], ['starter', '아직 스타터']].map(function (o) {
       return h('button', { class: f.sStatus === o[0] ? 'on' : '', onclick: function () { f.sStatus = o[0]; refresh(); } }, o[1]);
     }));
@@ -484,16 +484,33 @@
         if (f.sStatus === 'lock') { if (!s.locked) return false; }
         else if (f.sStatus === 'starter') { if (ownCount(s.own)) return false; }
         else if (f.sStatus && s.status !== f.sStatus) return false;
-        return !q || matchName(s.name, q);
+        return !q || matchName(s.name, q) || (/^[a-zA-Z]+$/.test(q) && String(s.realMbti || '').toUpperCase().indexOf(q.toUpperCase()) >= 0);
       }).sort(SORT[f.sSort] || SORT.name);
       box.appendChild(h('div', { class: 'small muted', style: 'margin:0 2px 8px' }, list.length + '명'));
       if (!list.length) { box.appendChild(h('div', { class: 'card empty-box' }, data.students.length ? '해당하는 수강생이 없어요.' : '아직 수강생이 없어요. "+ 수강생 추가"로 등록하세요.')); return; }
       if (f.sView === 'table') {
+        // 여러 명 골라 한 번에 보석 지급 (선택은 화면을 다시 그려도 유지 · 지금 목록에 보이는 사람만 대상)
+        var sel = f.sSel;
+        var picked = list.filter(function (s) { return sel[s.id]; });
+        var allOn = picked.length === list.length;
+        var allBox = h('input', { type: 'checkbox', title: '보이는 사람 모두 선택', 'aria-label': '모두 선택', onclick: function (e) { e.stopPropagation(); }, onchange: function () {
+          list.forEach(function (s) { if (allBox.checked) sel[s.id] = 1; else delete sel[s.id]; }); draw();
+        } });
+        allBox.checked = allOn && list.length > 0;
+        allBox.indeterminate = picked.length > 0 && !allOn;
+        box.appendChild(h('div', { class: 'bulk-bar' + (picked.length ? ' on' : '') },
+          picked.length ? [h('b', null, picked.length + '명 선택'),
+            h('button', { class: 'btn sm primary', type: 'button', onclick: function () { bulkGemForm(picked, function () { f.sSel = {}; }); } }, '💎 한 번에 보석 지급·차감'),
+            h('button', { class: 'btn sm', type: 'button', onclick: function () { f.sSel = {}; draw(); } }, '선택 해제')]
+            : h('span', { class: 'small muted' }, '왼쪽 칸을 체크하면 여러 명에게 한 번에 보석을 줄 수 있어요 (미션 팀 등). 반 전체는 현황의 🌟 반 보너스.')));
         box.appendChild(h('div', { class: 'tbl-wrap' }, h('table', { class: 'tbl' },
-          h('thead', null, h('tr', null, ['이름', '반', '💎 보유', '출석', '생일', '상태'].map(function (t) { return h('th', null, t); }))),
+          h('thead', null, h('tr', null, h('th', { class: 'chk' }, allBox), ['이름', '반', '💎 보유', '출석', '생일', '상태'].map(function (t) { return h('th', null, t); }))),
           h('tbody', null, list.map(function (s) {
-            return h('tr', { class: s.status === '중지' ? 'off' : '', tabindex: '0', onclick: function () { studentSheet(s); },
+            var cb = h('input', { type: 'checkbox', 'aria-label': s.name + ' 선택', onclick: function (e) { e.stopPropagation(); }, onchange: function () { if (cb.checked) sel[s.id] = 1; else delete sel[s.id]; draw(); } });
+            cb.checked = !!sel[s.id];
+            return h('tr', { class: (s.status === '중지' ? 'off' : '') + (sel[s.id] ? ' picked' : ''), tabindex: '0', onclick: function () { studentSheet(s); },
               onkeydown: function (e) { if (e.key === 'Enter') studentSheet(s); } },
+              h('td', { class: 'chk', onclick: function (e) { e.stopPropagation(); cb.click(); } }, cb),
               h('td', null, h('b', null, s.name)), h('td', null, className(s.classId)), h('td', { class: 'num' }, s.gems),
               h('td', { class: 'num' }, s.days + '일'), h('td', null, bdayText(s.birth)),
               h('td', null, s.status === '중지' ? chip('중지', 'gray') : s.locked ? chip('잠김', 'danger') : '활성'));
@@ -583,6 +600,51 @@
           } }, '×'));
       })));
     }).catch(function (e) { clear(listBox); listBox.appendChild(h('div', { class: 'small muted' }, errText(e))); });
+  }
+
+  /** 여러 명에게 한 번에 보석 지급·차감 — 서버의 1명 지급(aGemGive)을 3명씩 차례로 부름 (보석기록 탭에 사람마다 한 줄) */
+  function bulkGemForm(people, onDone) {
+    var amt = h('input', { type: 'number', inputmode: 'numeric', value: '5', style: 'width:120px' });
+    var why = h('input', { maxlength: 60, placeholder: '예: 1조 미션 완료' });
+    var errBox = h('p', { class: 'err' });
+    var prog = h('div', { class: 'bulk-prog', hidden: true }, h('i'));
+    var progT = h('p', { class: 'small muted', style: 'margin:6px 0 0' });
+    var names = people.map(function (p) { return p.name; });
+    var finished = false;
+    var ok = h('button', { class: 'btn primary', type: 'button', onclick: function () {
+      if (finished) { closeModal(); refresh(); return; }
+      var n = Math.round(Number(amt.value));
+      errBox.textContent = '';
+      if (!n || Math.abs(n) > 1000) { errBox.textContent = '보석 수를 적어 주세요 (-1000 ~ 1000). 빼려면 -5처럼 적어요.'; return; }
+      if (!why.value.trim()) { errBox.textContent = '사유를 적어 주세요.'; return; }
+      ok.disabled = true; amt.disabled = true; why.disabled = true;
+      prog.hidden = false;
+      var q = people.slice(), done = 0, failed = [], total = people.length;
+      function step() {
+        prog.firstChild.style.width = (done / total * 100).toFixed(0) + '%';
+        progT.textContent = done + ' / ' + total + '명 기록함' + (failed.length ? ' · 실패 ' + failed.length + '명' : '') + ' · 창을 닫지 마세요';
+      }
+      step();
+      function worker() {
+        var p = q.shift();
+        if (!p) return Promise.resolve();
+        return api('aGemGive', { sid: p.id, amount: n, reason: why.value.trim() }, true)
+          .catch(function (e) { failed.push(p.name + '(' + errText(e) + ')'); })
+          .then(function () { done++; step(); return worker(); });
+      }
+      Promise.all([worker(), worker(), worker()]).then(function () {
+        invalidate('students', 'dash');
+        if (!failed.length) { toast(total + '명에게 💎 ' + (n > 0 ? '+' : '') + n); if (onDone) onDone(); closeModal(); refresh(); return; }
+        progT.textContent = (total - failed.length) + '명 기록, ' + failed.length + '명 실패: ' + failed.join(', ') + ' · 실패한 사람은 다시 골라 주세요';
+        if (onDone) onDone();
+        finished = true; ok.textContent = '닫기'; ok.disabled = false;
+      });
+    } }, people.length + '명에게 기록하기');
+    openModal('💎 한 번에 보석 지급·차감 · ' + people.length + '명', [h('div', null,
+      h('p', { class: 'small', style: 'margin:0 0 8px' }, h('b', null, names.slice(0, 12).join(', ') + (names.length > 12 ? ' 외 ' + (names.length - 12) + '명' : ''))),
+      h('p', { class: 'small muted' }, '고른 사람 모두에게 같은 수만큼 주거나 빼요. 시트 "보석기록" 탭에 사람마다 한 줄씩 남아요. 한 사람에 1~2초 걸려요.'),
+      h('label', { class: 'field' }, h('span', null, '보석 수 (빼려면 -)'), amt),
+      h('label', { class: 'field' }, h('span', null, '사유'), why), errBox, prog, progT), h('div', { class: 'modal-foot' }, ok)]);
   }
 
   /** 보석 지급·차감 (예: 미션 완료 +5, 잘못 지급 -5) */

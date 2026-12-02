@@ -306,3 +306,11 @@ img.ico { display: inline-block; height: 1.15em; width: auto; vertical-align: -.
 .tbl td.num { text-align: right; font-variant-numeric: tabular-nums; }
 .modal-back { flex: none; height: 32px; padding: 0 12px; margin-right: 10px; border: 1px solid var(--line); border-radius: 999px; background: #fff; font-weight: 700; font-size: 13px; cursor: pointer; }
 .modal-back[hidden] { display: none; }
+.tbl th.chk, .tbl td.chk { width: 36px; padding-right: 0; text-align: center; }
+.tbl input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--ink); cursor: pointer; vertical-align: middle; }
+.tbl tr.picked td { background: #FFF3CF; }
+.bulk-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-height: 40px; padding: 6px 10px; margin-bottom: 8px; border-radius: 12px; border: 1px dashed var(--line); }
+.bulk-bar.on { background: var(--ink); border: 1px solid var(--ink); color: #fff; }
+.bulk-bar.on .btn:not(.primary) { background: rgba(255,255,255,.12); color: #fff; border-color: rgba(255,255,255,.25); }
+.bulk-prog { height: 8px; border-radius: 99px; background: #EFE8DA; overflow: hidden; margin-top: 8px; }
+.bulk-prog i { display: block; height: 100%; width: 0; background: var(--yellow, #FFC21A); transition: width .3s; }
