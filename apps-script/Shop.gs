@@ -305,9 +305,14 @@ function aGemGive_(req) {
   const why = String(req.reason || '').trim().slice(0, 60);
   if (!n || Math.abs(n) > 1000) fail_('BAD_INPUT', { field: '보석 수 (-1000 ~ 1000, 0 제외)' });
   if (!why) fail_('BAD_INPUT', { field: '사유 (예: 미션 완료)' });
+  // 요청 ID: 응답이 끊겨 관리자 화면이 같은 요청을 다시 보내도 한 번만 기록 (6시간 기억)
+  const rid = /^[\w-]{8,80}$/.test(String(req.reqId || '')) ? 'gem:' + req.reqId : '';
   return withLock_(function () {
     const st = findStudent_(me, req.sid);
+    const cache = CacheService.getScriptCache();
+    if (rid && cache.get(rid)) return { gems: gemsOf_(st.id).gems, dup: true };
     addGems_(st.id, String(st.row[ST.NAME]), n, why, me.info.id);
+    if (rid) cache.put(rid, '1', 21600);
     staffLog_(me, n > 0 ? '보석 지급' : '보석 차감', st.id, '', (n > 0 ? '+' : '') + n, why);
     return { gems: gemsOf_(st.id).gems };
   });

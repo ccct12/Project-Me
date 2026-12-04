@@ -314,3 +314,9 @@ img.ico { display: inline-block; height: 1.15em; width: auto; vertical-align: -.
 .bulk-bar.on .btn:not(.primary) { background: rgba(255,255,255,.12); color: #fff; border-color: rgba(255,255,255,.25); }
 .bulk-prog { height: 8px; border-radius: 99px; background: #EFE8DA; overflow: hidden; margin-top: 8px; }
 .bulk-prog i { display: block; height: 100%; width: 0; background: var(--yellow, #FFC21A); transition: width .3s; }
+
+/* 일괄 지급 되돌리기 · 잠긴 학생 */
+.undo-bar { position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 9000; display: flex; align-items: center; gap: 12px; max-width: calc(100vw - 24px); padding: 10px 12px 10px 16px; border-radius: 14px; background: #2B2620; color: #fff; font-weight: 700; font-size: 14px; box-shadow: 0 8px 24px rgba(0,0,0,.3); }
+.undo-bar .btn { background: #FFC21A; color: #2B2620; border: 0; white-space: nowrap; }
+.lock-card { border: 2px solid #F87171; background: #FFF5F5; margin-bottom: 12px; }
+.lock-card .row { gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }

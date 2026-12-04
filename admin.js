@@ -247,6 +247,9 @@
     c.appendChild(screenLinks());
     var box = h('div');
     c.appendChild(box);
+    var lockBox = h('div');
+    c.insertBefore(lockBox, box);
+    lockedBadge(lockBox);
     load('dash', 'aDash', {}, function (r) {
       prefetch();
       box.appendChild(h('p', { class: 'small muted', style: 'margin:4px 2px 12px' }, kDate(r.date) + ' · 입구 태블릿에서 출석하면 여기와 교육장 모니터에 바로 보여요.'));
@@ -602,6 +605,58 @@
     }).catch(function (e) { clear(listBox); listBox.appendChild(h('div', { class: 'small muted' }, errText(e))); });
   }
 
+  var BIG_GEM = 50;   // 일괄 지급에서 이 수 이상(±)이면 한 번 더 확인
+  function newReqId() {
+    try { if (window.crypto && crypto.randomUUID) return crypto.randomUUID().replace(/-/g, '').slice(0, 20); } catch (e) { /* 아래로 */ }
+    return Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+  }
+  /** 일괄 지급 직후 8초 동안 '방금 작업 되돌리기' (같은 사람들에게 반대 수를 '되돌림' 사유로 기록) */
+  function undoBar(list, n, reason) {
+    var old = $('undo-bar'); if (old) old.remove();
+    if (!list.length) return;
+    var left = 8, rid = newReqId();
+    var txt = h('span', null);
+    var btn = h('button', { class: 'btn sm', type: 'button' }, '방금 작업 되돌리기');
+    var bar = h('div', { class: 'undo-bar', id: 'undo-bar', role: 'status' }, txt, btn);
+    function label() { txt.textContent = list.length + '명에게 💎 ' + (n > 0 ? '+' : '') + n + ' 기록했어요 · ' + left + '초'; }
+    label();
+    document.body.appendChild(bar);
+    var iv = setInterval(function () { left--; if (left <= 0) { clearInterval(iv); bar.remove(); } else label(); }, 1000);
+    btn.onclick = function () {
+      clearInterval(iv); btn.disabled = true; txt.textContent = '되돌리는 중… 창을 닫지 마세요';
+      var q = list.slice(), bad = [];
+      function worker() {
+        var p = q.shift();
+        if (!p) return Promise.resolve();
+        return api('aGemGive', { sid: p.id, amount: -n, reason: ('되돌림: ' + reason).slice(0, 60), reqId: rid + '-' + p.id }, true)
+          .catch(function () { bad.push(p.name); }).then(worker);
+      }
+      Promise.all([worker(), worker(), worker()]).then(function () {
+        bar.remove(); invalidate('students', 'dash'); refresh();
+        if (bad.length) toast('되돌리지 못한 사람: ' + bad.join(', ') + ' · 학생 상세에서 직접 정정해 주세요', true);
+        else toast(list.length + '명 되돌렸어요 (보석기록 탭에 "되돌림" 줄이 남아요)');
+      });
+    };
+  }
+  /** 현황 맨 위: 입구 비밀번호를 여러 번 틀려 잠긴 학생 (바로 풀기) */
+  function lockedBadge(boxEl) {
+    api('aStudents', {}, true).then(function (r) {
+      S.cache.students = r;
+      var list = (r.students || []).filter(function (s) { return s.locked && s.status !== '중지'; });
+      clear(boxEl);
+      if (!list.length) return;
+      boxEl.appendChild(h('div', { class: 'card lock-card' },
+        h('div', { class: 'row' }, h('b', null, '🔒 잠긴 학생 ' + list.length + '명'), h('span', { class: 'small muted' }, '입구 비밀번호(생년월일)를 여러 번 틀려 잠시 출석이 막혔어요')),
+        h('div', { class: 'seg' }, list.map(function (s) {
+          return h('button', { type: 'button', onclick: function (e) {
+            var b = e.currentTarget; b.disabled = true;
+            api('aStudentAct', { sid: s.id, act: 'unlock' }).then(function () { toast(s.name + ' 잠금 해제'); invalidate('students'); lockedBadge(boxEl); })
+              .catch(function (er) { b.disabled = false; toast(errText(er), true); });
+          } }, s.name + ' · 즉시 해제');
+        }))));
+    }).catch(function () { /* 다음 새로고침 때 */ });
+  }
+
   /** 여러 명에게 한 번에 보석 지급·차감 — 서버의 1명 지급(aGemGive)을 3명씩 차례로 부름 (보석기록 탭에 사람마다 한 줄) */
   function bulkGemForm(people, onDone) {
     var amt = h('input', { type: 'number', inputmode: 'numeric', value: '5', style: 'width:120px' });
@@ -610,16 +665,26 @@
     var prog = h('div', { class: 'bulk-prog', hidden: true }, h('i'));
     var progT = h('p', { class: 'small muted', style: 'margin:6px 0 0' });
     var names = people.map(function (p) { return p.name; });
-    var finished = false;
+    var finished = false, batch = null, todo = people, n = 0, sure = false;
     var ok = h('button', { class: 'btn primary', type: 'button', onclick: function () {
       if (finished) { closeModal(); refresh(); return; }
-      var n = Math.round(Number(amt.value));
+      if (!batch) {   // 처음 누를 때만 값 확인 (실패자 다시 시도 때는 같은 값·같은 요청 ID)
+        n = Math.round(Number(amt.value));
+        errBox.textContent = '';
+        if (!n || Math.abs(n) > 1000) { errBox.textContent = '보석 수를 적어 주세요 (-1000 ~ 1000). 빼려면 -5처럼 적어요.'; return; }
+        if (!why.value.trim()) { errBox.textContent = '사유를 적어 주세요.'; return; }
+        if (Math.abs(n) >= BIG_GEM && !sure) {   // 큰 수는 한 번 더 확인
+          sure = true;
+          errBox.textContent = '⚠ 보석 ' + (n > 0 ? '+' : '') + n + '개 맞나요? ' + people.length + '명 모두에게 ' + (n > 0 ? '주는' : '빼는') + ' 큰 수예요. 맞으면 한 번 더 눌러 주세요.';
+          ok.textContent = '네, ' + people.length + '명에게 ' + (n > 0 ? '+' : '') + n + ' 기록';
+          return;
+        }
+        batch = newReqId();
+      }
       errBox.textContent = '';
-      if (!n || Math.abs(n) > 1000) { errBox.textContent = '보석 수를 적어 주세요 (-1000 ~ 1000). 빼려면 -5처럼 적어요.'; return; }
-      if (!why.value.trim()) { errBox.textContent = '사유를 적어 주세요.'; return; }
       ok.disabled = true; amt.disabled = true; why.disabled = true;
       prog.hidden = false;
-      var q = people.slice(), done = 0, failed = [], total = people.length;
+      var reason = why.value.trim(), q = todo.slice(), done = 0, failed = [], total = todo.length;
       function step() {
         prog.firstChild.style.width = (done / total * 100).toFixed(0) + '%';
         progT.textContent = done + ' / ' + total + '명 기록함' + (failed.length ? ' · 실패 ' + failed.length + '명' : '') + ' · 창을 닫지 마세요';
@@ -628,18 +693,31 @@
       function worker() {
         var p = q.shift();
         if (!p) return Promise.resolve();
-        return api('aGemGive', { sid: p.id, amount: n, reason: why.value.trim() }, true)
-          .catch(function (e) { failed.push(p.name + '(' + errText(e) + ')'); })
+        // 같은 묶음·같은 사람 = 같은 요청 ID → 응답이 끊겨 다시 보내도 서버가 한 번만 기록
+        return api('aGemGive', { sid: p.id, amount: n, reason: reason, reqId: batch + '-' + p.id }, true)
+          .then(function () { okList.push(p); })
+          .catch(function (e) { failed.push({ p: p, why: errText(e) }); })
           .then(function () { done++; step(); return worker(); });
       }
       Promise.all([worker(), worker(), worker()]).then(function () {
         invalidate('students', 'dash');
-        if (!failed.length) { toast(total + '명에게 💎 ' + (n > 0 ? '+' : '') + n); if (onDone) onDone(); closeModal(); refresh(); return; }
-        progT.textContent = (total - failed.length) + '명 기록, ' + failed.length + '명 실패: ' + failed.join(', ') + ' · 실패한 사람은 다시 골라 주세요';
+        if (!failed.length) {
+          if (onDone) onDone(); closeModal(); refresh();
+          undoBar(okList, n, reason);
+          return;
+        }
+        todo = failed.map(function (x) { return x.p; });
+        progT.textContent = (total - failed.length) + '명 기록, ' + failed.length + '명 실패: ' + failed.map(function (x) { return x.p.name + '(' + x.why + ')'; }).join(', ');
         if (onDone) onDone();
-        finished = true; ok.textContent = '닫기'; ok.disabled = false;
+        ok.textContent = '실패한 ' + failed.length + '명 다시 시도'; ok.disabled = false;
+        if (!closeBtn.parentNode) ok.parentNode.insertBefore(closeBtn, ok);
       });
     } }, people.length + '명에게 기록하기');
+    var okList = [];
+    var closeBtn = h('button', { class: 'btn', type: 'button', onclick: function () {
+      closeModal(); refresh();
+      if (okList.length) undoBar(okList, n, why.value.trim());
+    } }, '닫기');
     openModal('💎 한 번에 보석 지급·차감 · ' + people.length + '명', [h('div', null,
       h('p', { class: 'small', style: 'margin:0 0 8px' }, h('b', null, names.slice(0, 12).join(', ') + (names.length > 12 ? ' 외 ' + (names.length - 12) + '명' : ''))),
       h('p', { class: 'small muted' }, '고른 사람 모두에게 같은 수만큼 주거나 빼요. 시트 "보석기록" 탭에 사람마다 한 줄씩 남아요. 한 사람에 1~2초 걸려요.'),
@@ -652,13 +730,17 @@
     var amt = h('input', { type: 'number', inputmode: 'numeric', value: '5', style: 'width:120px' });
     var why = h('input', { maxlength: 60, placeholder: '예: 미션 완료, 발표, 잘못 지급 정정' });
     var errBox = h('p', { class: 'err' });
+    var rid = null, last = '';
     var ok = h('button', { class: 'btn primary', type: 'button', onclick: function () {
       var n = Math.round(Number(amt.value));
       errBox.textContent = '';
       if (!n) { errBox.textContent = '보석 수를 적어 주세요. 빼려면 -5처럼 적어요.'; return; }
       if (!why.value.trim()) { errBox.textContent = '사유를 적어 주세요.'; return; }
+      // 같은 값으로 다시 누르면(응답 끊김 후 재시도) 같은 요청 ID → 서버가 두 번 기록하지 않음
+      var sig = n + '|' + why.value.trim();
+      if (!rid || sig !== last) { rid = newReqId() + '-' + s.id; last = sig; }
       ok.disabled = true;
-      api('aGemGive', { sid: s.id, amount: n, reason: why.value.trim() }).then(function (r) {
+      api('aGemGive', { sid: s.id, amount: n, reason: why.value.trim(), reqId: rid }).then(function (r) {
         toast(s.name + ' 💎 ' + (n > 0 ? '+' : '') + n + ' (지금 ' + r.gems + ')'); invalidate('students'); closeModal(); refresh();
       }).catch(function (e) { errBox.textContent = errText(e); ok.disabled = false; });
     } }, '기록하기');
@@ -1215,7 +1297,12 @@
       });
     } else if (a === 'aStudents') r.students = D.students;
     else if (a === 'aStudentDetail') { r.attendance = [{ date: t, order: 2, points: 12 }, { date: t, order: 5, points: 10 }]; r.gemLog = [{ time: Date.now() - 3600e3, delta: -10, why: '상점: 모자 색 01_garnet', by: 'kiosk1' }, { time: Date.now() - 86400e3, delta: 5, why: '미션 완료', by: 'nowon' }]; }
-    else if (a === 'aGemGive') { var sg = D.students.find(function (s) { return s.id === b.sid; }); sg.gems += b.amount; r.gems = sg.gems; }
+    else if (a === 'aGemGive') {
+      var sg = D.students.find(function (s) { return s.id === b.sid; });
+      D.reqs = D.reqs || {};
+      if (b.reqId && D.reqs[b.reqId]) r.dup = true; else { sg.gems += b.amount; if (b.reqId) D.reqs[b.reqId] = 1; }
+      r.gems = sg.gems;
+    }
     else if (a === 'aOwnSave') { var so = D.students.find(function (s) { return s.id === b.sid; }); so.own = b.own; so.look = b.look; }
     else if (a === 'aAttendAdd') { r.date = b.date; r.points = 10; }
     else if (a === 'aAttendDel') { r.date = b.date; }

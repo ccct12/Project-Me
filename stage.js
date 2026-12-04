@@ -74,10 +74,11 @@
     $('brk-min').addEventListener('keydown', function (e) { if (e.key === 'Enter') startBreak(Number($('brk-min').value)); });
     $('brk-close').addEventListener('click', function () { $('brk-pop').hidden = true; });
     document.querySelectorAll('#brk [data-add]').forEach(function (b) { b.addEventListener('click', function () { live({ op: 'breakAdd', min: Number(b.getAttribute('data-add')) }); }); });
-    $('brk-now').addEventListener('click', function () { live({ op: 'breakEnd' }); });
+    $('brk-now').addEventListener('click', resumeNow);
     $('spot-stop').addEventListener('click', function () { live({ op: 'spotEnd' }); });
     // 브라우저는 화면을 한 번 누르기 전에는 소리를 막음 → 처음 누를 때 소리 장치를 깨움
     ['pointerdown', 'keydown'].forEach(function (ev) { document.addEventListener(ev, unlockSound, true); });
+    if (SND.on) actx();   // 자동 재생이 허용된 기기면 바로 'running' → 배지 안 뜸
     soundLabel();
     $('dock-menu').addEventListener('click', function () { if ($('menu').hidden) openMenu(); else $('menu').hidden = true; });
     // 평소엔 오른쪽 아래 작은 ⚙ 하나만 (학생 화면에 생일 표시 등이 미리 보이지 않게) · 마우스를 올리거나 ⚙를 누르면 펼침
@@ -137,7 +138,7 @@
       if (!S.classId) { S.classId = d.cls.id; PM.store(CLASS_KEY, d.cls.id); }
       if (S.data && (S.data.date !== d.date || S.data.cls.id !== d.cls.id)) resetAll(); // 자정·반 변경
       S.data = d;
-      if (d.live) S.live = d.live;
+      if (d.live) S.live = keepResume(d.live);
       drawHeader(d);
       if (!S.theme || S.theme.theme !== d.theme.theme || S.theme.title !== d.theme.title || S.theme.phrase !== d.theme.phrase) { S.theme = d.theme; drawRoom(); }
       S.crowdK = d.arrivals.length > 26 ? 0.82 : d.arrivals.length > 16 ? 0.9 : 1;
@@ -671,12 +672,37 @@
   // ───────────────────────────── 서버 공유 상태: 쉬는 시간 · 생일 축하 ─────────────────────────────
   // 버튼을 누르면 서버(반별)에 저장 → 이 모니터는 바로, 다른 기기(관리자·입구)는 다음 확인(4초·30초) 때 반영
   function live(body) {
-    if (live.busy) return Promise.resolve();
+    // 다른 요청이 처리 중일 때: '지금 재개'만 끝나자마자 이어서 보냄 (그 외는 연타 방지로 무시)
+    if (live.busy) { if (body.op === 'breakEnd') live.after = body; return Promise.resolve(); }
     live.busy = true;
     return client.call('sLive', Object.assign({ classId: S.classId }, body)).then(function (r) {
-      S.live = r.live; tick();
+      S.live = keepResume(r.live); tick();
       return r;
-    }).catch(function (e) { toast('저장하지 못했어요 · ' + PM.errText(e)); }).then(function (r) { live.busy = false; return r; });
+    }).catch(function (e) {
+      if (body.op === 'breakEnd') S.resumeAt = null;   // 실패하면 화면을 서버 상태로 되돌림
+      toast('저장하지 못했어요 · ' + PM.errText(e));
+    }).then(function (r) {
+      live.busy = false;
+      if (live.after) { var a = live.after; live.after = null; live(a); }
+      return r;
+    });
+  }
+  /** '▶ 지금 바로 수업 재개': 서버 답(1~3초)을 기다리지 않고 화면부터 바로 교실로 */
+  function resumeNow() {
+    var b = curBreak();
+    if (!b) return;
+    S.resumeAt = nowMs();
+    b.e = S.resumeAt;
+    tick();
+    live({ op: 'breakEnd' });
+  }
+  /** 재개를 누른 뒤 20초 안에 서버에서 온 옛 상태(아직 쉬는 시간)가 화면을 되돌리지 않게 */
+  function keepResume(lv) {
+    var at = S.resumeAt;
+    if (!at || !lv || !lv.brks) return lv;
+    if (nowMs() - at > 20e3) { S.resumeAt = null; return lv; }
+    lv.brks.forEach(function (b) { if (b.s <= at && b.e > at) b.e = at; });
+    return lv;
   }
 
   // ── 쉬는 시간 ──
@@ -886,7 +912,7 @@
   // ───────────────────────────── 소리 (Web Audio로 직접 만든 소리 · 음원 파일 없음) ─────────────────────────────
   var SND = { ctx: null, on: PM.store('pm_stage_sound') !== 'off' };
   function actx() {
-    if (!SND.ctx) { var C = window.AudioContext || window.webkitAudioContext; if (!C) return null; SND.ctx = new C(); }
+    if (!SND.ctx) { var C = window.AudioContext || window.webkitAudioContext; if (!C) return null; SND.ctx = new C(); SND.ctx.onstatechange = soundLabel; }
     return SND.ctx;
   }
   function unlockSound() {
@@ -896,6 +922,8 @@
   }
   function soundReady() { var c = SND.ctx; return SND.on && !!c && c.state === 'running'; }
   function soundLabel() {
+    var lk = $('snd-lock');
+    if (lk) lk.hidden = !SND.on || soundReady();
     var b = $('dock-sound');
     if (!SND.on) { setLabel(b, '🔇 소리 꺼짐'); b.classList.remove('on'); }
     else if (!soundReady()) { setLabel(b, '🔈 소리 켜기'); b.classList.add('on'); }

@@ -61,7 +61,10 @@
         <button class="k-done-btn shop" id="done-shop" type="button">💎 보석 상점 가기</button>
         <button class="k-done-btn ghost" id="done-ok" type="button">확인</button>
       </div>
-      <div class="k-done-bar" aria-hidden="true"><i id="done-bar"></i></div>
+      <div class="k-done-foot">
+        <p class="k-done-left" id="done-left"></p>
+        <div class="k-done-bar" aria-hidden="true"><i id="done-bar"></i></div>
+      </div>
     </div>
   </div>
 
@@ -71,6 +74,7 @@
       <div class="ks-who">
         <b id="ks-name"></b>
         <span class="ks-stage" id="ks-stage"></span>
+        <small class="ks-notme">내 이름이 아니면 <b>다 했어요</b>를 눌러 주세요</small>
       </div>
       <div class="ks-gems"><span>보유 보석</span><b id="ks-gems">0</b></div>
       <div class="ks-collect">
@@ -92,7 +96,8 @@
         <div class="ks-items" id="ks-items"></div>
       </section>
     </div>
-    <p class="ks-foot"><span id="ks-left"></span> · 손을 떼고 1분이 지나면 상점이 자동으로 닫혀요</p>
+    <p class="ks-warn" id="ks-warn" hidden></p>
+    <p class="ks-foot"><span id="ks-left"></span> · 40초 동안 안 만지면 상점이 자동으로 닫혀요</p>
   </div>
 
   <!-- 기기 설정 (로고 길게 누르기) -->

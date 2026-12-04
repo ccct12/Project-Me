@@ -234,7 +234,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .stage-offline { position: absolute; left: 50%; bottom: 1.2cqw; transform: translateX(-50%); background: #C62828; color: #fff; padding: 8px 16px; border-radius: 999px; font-weight: 700; z-index: 3100; }
 
 /* ═════════════════════════ 입구 태블릿 ═════════════════════════ */
-.kiosk-body { background: #2B2620; color: #fff; overscroll-behavior: none; user-select: none; -webkit-user-select: none; }
+.kiosk-body { background: #2B2620; color: #fff; overscroll-behavior: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+html:has(.kiosk-body) { overscroll-behavior: none; touch-action: manipulation; }
 .kiosk { min-height: 100vh; padding: 20px 22px calc(20px + var(--safe-b)); display: flex; flex-direction: column; background: radial-gradient(circle at 20% 0%, #4A3628 0%, #2B2620 55%); }
 .k-head { display: flex; align-items: center; gap: 16px; }
 .k-logo { width: 56px; height: 56px; border-radius: 16px; background: var(--yellow); color: var(--ink); display: grid; place-items: center; font-size: 26px; flex: none; transition: transform .2s; touch-action: none; }
@@ -301,7 +302,9 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .k-done-btn { display: block; height: 60px; min-width: 200px; border: 0; border-radius: 16px; background: var(--ink); color: #fff; font-weight: 800; font-size: 19px; padding: 0 22px; }
 .k-done-btn.ghost { background: rgba(255,255,255,.75); color: var(--ink); min-width: 140px; }
 .k-done-btn.shop { box-shadow: 0 5px 0 #000; animation: shopglow 1.6s ease-in-out infinite alternate; }
-.k-done-bar { grid-column: 1 / -1; width: min(420px, 80vw); height: 6px; margin: 18px auto 0; border-radius: 3px; background: rgba(43,38,32,.15); overflow: hidden; }
+.k-done-foot { grid-column: 1 / -1; margin: 14px 0 0; }
+.k-done-left { margin: 0; text-align: center; font-size: 15px; font-weight: 700; color: var(--ink-2); }
+.k-done-bar { grid-column: 1 / -1; width: min(420px, 80vw); height: 6px; margin: 6px auto 0; border-radius: 3px; background: rgba(43,38,32,.15); overflow: hidden; }
 .k-done-bar i { display: block; height: 100%; background: var(--ink); transform-origin: 0 50%; }
 @keyframes shopglow { to { transform: translateY(-2px) scale(1.03); } }
 .k-toast { position: fixed; left: 50%; bottom: calc(30px + var(--safe-b)); transform: translateX(-50%) translateY(20px); background: #fff; color: var(--ink); padding: 14px 20px; border-radius: 14px; font-weight: 700; opacity: 0; transition: .25s; z-index: 60; max-width: 90vw; text-align: center; }
@@ -580,7 +583,7 @@ canvas.pmc-img { aspect-ratio: 512 / 640; }
 .stage-toast[hidden] { display: none; }
 
 /* 한 줄 공지 · 개근 도착 */
-.notice { position: absolute; left: 50%; top: .7cqw; transform: translateX(-50%); z-index: 2700; display: flex; align-items: center; gap: .7cqw; max-width: 56cqw; padding: .5cqw .6cqw .5cqw 1.2cqw; border-radius: 2cqw; background: rgba(20,16,12,.78); color: #fff; box-shadow: 0 .5cqw 1.6cqw rgba(0,0,0,.3); backdrop-filter: blur(4px); }
+.notice { position: absolute; left: 50%; top: .7cqw; transform: translateX(-50%); z-index: 2700; display: flex; align-items: center; gap: .7cqw; max-width: 40cqw; padding: .5cqw .6cqw .5cqw 1.2cqw; border-radius: 2cqw; background: rgba(20,16,12,.78); color: #fff; box-shadow: 0 .5cqw 1.6cqw rgba(0,0,0,.3); backdrop-filter: blur(4px); }
 .notice[hidden] { display: none; }
 .notice span { font-size: 1.5cqw; }
 .notice b { font-size: 1.55cqw; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -600,3 +603,15 @@ canvas.pmc-img { aspect-ratio: 512 / 640; }
 img.ico { display: inline-block; height: 1.15em; width: auto; vertical-align: -.22em; margin: 0 .04em; }
 .brk-mascot { position: absolute; left: -4.6cqw; bottom: -1.2cqw; width: 8cqw; height: auto; filter: drop-shadow(0 .4cqw .8cqw rgba(0,0,0,.25)); pointer-events: none; }
 .ks-tab img.ks-tab-ico { width: 26px; height: 26px; object-fit: contain; vertical-align: -7px; margin-right: 4px; }
+
+/* 소리 잠김 배지 (TV를 켠 뒤 아무도 화면을 안 눌렀을 때) */
+.snd-lock { position: absolute; right: 1.2cqw; bottom: 4.2cqw; z-index: 3100; border: 0; border-radius: 999px; padding: .45cqw 1cqw; background: rgba(20,16,12,.72); color: #fff; font-weight: 800; font-size: max(.85cqw, 12px); box-shadow: 0 .3cqw 1cqw rgba(0,0,0,.3); animation: sndPulse 2.4s ease-in-out infinite; }
+.snd-lock[hidden] { display: none; }
+@keyframes sndPulse { 50% { opacity: .55; } }
+
+/* 상점: 내 이름 확인 안내 + 자동 닫힘 10초 전 경고 */
+.ks-notme { display: block; font-size: 13px; font-weight: 700; color: rgba(255,255,255,.72); margin-top: 3px; }
+.ks-who .ks-notme b { display: inline; font-size: inherit; color: #FFC21A; }
+.ks-warn { position: absolute; left: 50%; bottom: 44px; transform: translateX(-50%); z-index: 5; margin: 0; padding: 12px 22px; border-radius: 14px; background: #F97316; color: #fff; font-weight: 900; font-size: 18px; box-shadow: 0 6px 18px rgba(0,0,0,.3); white-space: nowrap; }
+.ks-warn[hidden] { display: none; }
+@media (orientation: landscape) and (max-height: 560px) { .ks-notme { font-size: 11px; } .ks-warn { font-size: 15px; padding: 9px 16px; bottom: 30px; } }

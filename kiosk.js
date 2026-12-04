@@ -26,7 +26,8 @@
     $('ks-close').addEventListener('click', function () { closeShop(''); });
     $('ks-buy').addEventListener('click', buyOrWear);
     ['pointerdown', 'keydown'].forEach(function (ev) { document.addEventListener(ev, function () { if (S.shop) S.shop.touched = Date.now(); }, true); });
-    setInterval(shopTick, 1000);
+    setInterval(shopTick, 500);
+    setInterval(doneLeft, 250);
     guard();
     $('menu-close').addEventListener('click', function () { $('menu').hidden = true; });
     $('menu-logout').addEventListener('click', function () { client.logout().then(function () { location.reload(); }); });
@@ -203,6 +204,8 @@
   function doneTimer() {
     clearTimeout(S.doneTimer);
     S.doneTimer = setTimeout(closeDone, DONE_MS);
+    S.doneEnd = Date.now() + DONE_MS;
+    doneLeft();
     var bar = $('done-bar');
     bar.style.transition = 'none'; bar.style.transform = 'scaleX(1)';
     void bar.offsetWidth;
@@ -217,7 +220,13 @@
     var sec = Math.ceil((b.e - now) / 1000);
     $('k-break-left').textContent = ('0' + Math.floor(sec / 60)).slice(-2) + ':' + ('0' + sec % 60).slice(-2);
   }
-  function closeDone() { clearTimeout(S.doneTimer); $('done').hidden = true; }
+  function closeDone() { clearTimeout(S.doneTimer); S.doneEnd = 0; $('done').hidden = true; }
+  /** 출석 완료 화면: 남은 초를 글자로 (진행 바만으로는 알아보기 어려움) */
+  function doneLeft() {
+    if (!S.doneEnd || $('done').hidden) return;
+    var sec = Math.max(0, Math.ceil((S.doneEnd - Date.now()) / 1000));
+    $('done-left').textContent = sec + '초 뒤 자동으로 닫혀요 · 화면을 누르면 다시 ' + DONE_MS / 1000 + '초';
+  }
 
   // ───────────────────────────── 보석 상점 ─────────────────────────────
   var C5 = A.C5;
@@ -229,7 +238,8 @@
     { k: 'pose', t: '포즈', n: 4, ico: 'shop_pose' }
   ];
   var POSE_NAMES = { idle: '기본', happy: '만세', sit: '착석', wave: '인사', walk: '걷기', peace: '✌️ 브이', heart: '🫶 하트', hero: '🦸 히어로', dance: '🎵 댄스' };
-  var SHOP_IDLE_MS = 60000;
+  var SHOP_IDLE_MS = 40000;   // 안 만지고 40초면 닫힘 (앞사람이 그냥 가도 뒷사람이 못 쓰게)
+  var SHOP_WARN_MS = 10000;   // 마지막 10초는 주황 경고
   var COLORS = Object.keys(C5.colors).filter(function (k) { return k !== '00_plain'; });
   var FACES = C5.faces.filter(function (k) { return k !== 'BASIC'; });
   var PROPS = Object.keys(C5.props);
@@ -258,6 +268,7 @@
     if (!S.shop) return;
     S.shop = null;
     $('shop').hidden = true;
+    $('ks-warn').hidden = true;
     $('ks-av').innerHTML = ''; $('ks-items').innerHTML = '';
     $('kiosk').classList.remove('blur');
     S.last = null;
@@ -269,7 +280,11 @@
     if (!sh) return;
     var now = Date.now();
     if (now > sh.until) return closeShop('상점 시간(10분)이 끝났어요. 다시 꾸미려면 이름을 눌러 주세요.');
-    if (now - sh.touched > SHOP_IDLE_MS) return closeShop('한동안 안 만져서 상점을 닫았어요.');
+    var idle = now - sh.touched;
+    if (idle > SHOP_IDLE_MS) return closeShop('한동안 안 만져서 상점을 닫았어요.');
+    var warn = $('ks-warn'), wleft = Math.ceil((SHOP_IDLE_MS - idle) / 1000);
+    warn.hidden = idle < SHOP_IDLE_MS - SHOP_WARN_MS;
+    if (!warn.hidden) warn.textContent = wleft + '초 뒤 상점이 닫혀요 · 계속하려면 화면을 눌러 주세요';
     var left = Math.max(0, Math.ceil((sh.until - now) / 1000));
     $('ks-left').textContent = '상점 남은 시간 ' + Math.floor(left / 60) + ':' + ('0' + left % 60).slice(-2);
   }
@@ -470,6 +485,18 @@
   /** 공용 태블릿 보호: 길게 눌러 저장·드래그·우클릭·인쇄 막기, 화면을 떠나면 상점 닫기 */
   function guard() {
     ['contextmenu', 'dragstart', 'selectstart'].forEach(function (ev) { document.addEventListener(ev, function (e) { e.preventDefault(); }); });
+    // 두 손가락 확대 막기 (아이패드 사파리는 user-scalable=no를 무시함)
+    ['gesturestart', 'gesturechange'].forEach(function (ev) { document.addEventListener(ev, function (e) { e.preventDefault(); }, { passive: false }); });
+    document.addEventListener('touchmove', function (e) { if (e.touches && e.touches.length > 1) e.preventDefault(); }, { passive: false });
+    // 뒤로가기(가장자리 스와이프·뒤로 버튼)로 입구 화면을 벗어나지 않게: 한 칸 쌓아 두고, 뒤로 가면 다시 쌓음
+    if (window.top === window) try {   // 테스트 페이지(iframe) 안에서는 쓰지 않음
+      history.pushState({ kiosk: 1 }, '', location.href);
+      window.addEventListener('popstate', function () {
+        history.pushState({ kiosk: 1 }, '', location.href);
+        if (S.shop) closeShop('');
+        else if (!$('pin').hidden) closePin();
+      });
+    } catch (e) { /* 무시 */ }
     document.addEventListener('visibilitychange', function () { if (document.hidden) closeShop(''); });
     window.addEventListener('keydown', function (e) {
       var k = (e.key || '').toLowerCase();
