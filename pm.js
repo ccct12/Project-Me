@@ -116,7 +116,9 @@
   var COLORS = ['00_rough', '01_garnet', '02_amethyst', '03_aquamarine', '04_diamond', '05_emerald', '06_pearl', '07_ruby', '08_peridot', '09_sapphire', '10_opal', '11_topaz', '12_turquoise'];
   var FACES = ['ENFJ', 'ENFP', 'ENTJ', 'ENTP', 'ESFJ', 'ESFP', 'ESTJ', 'ESTP', 'INFJ', 'INFP', 'INTJ', 'INTP', 'ISFJ', 'ISFP', 'ISTJ', 'ISTP'];
   var PROPS = ['e1_journal', 'e2_heartjar', 'e3_trophy', 'e4_palette', 'e5_loupe', 'e6_lantern', 'e7_gem', 'e8_mallet', 'e9_sprout'];
-  var PRICES = { color: 10, face: 10, prop: 20, lv2: 60, lv3: 120 };
+  var PRICES = { color: 10, face: 10, prop: 20 };
+  var NICKS = ['반짝별', '꼬마곰', '하늘빛', '민트초코', '햇살이', '구름빵', '토끼발', '별사탕', '초코칩', '무지개', '딸기우유'];
+  var R = global.PMRank;
   var POSE_PRICE = { peace: 30, heart: 30, hero: 35, dance: 40 };
   var SHOWS = ['peace', 'heart', 'hero', 'dance'];
   var SEASON = ['s1_star', 's2_pouch', 's3_egg', 's4_fan', 's5_cap', 's6_cake'];
@@ -125,10 +127,10 @@
     var db = raw ? JSON.parse(raw) : null;
     // ?mock&n=30 → 30명이 이미 출석한 상태로 시작 (테스트용)
     var want = Math.max(0, Math.min(NAMES.length, Number((location.search.match(/[?&]n=(\d+)/) || [])[1] || 6)));
-    if (!db || db.date !== todayKey() || !db.v6 || db.n !== want) {
-      db = { v6: 1, date: todayKey(), arrivals: [], students: NAMES.map(function (n, i) {
-        // 미리보기용으로 몇 명은 이미 꾸민 상태
-        var lv = i % 7 === 0 ? 'lv0' : ['lv1', 'lv2', 'lv3', 'lv1', 'lv2', 'lv0'][i % 6];
+    if (!db || db.date !== todayKey() || !db.v7 || db.n !== want) {
+      db = { v7: 1, date: todayKey(), arrivals: [], students: NAMES.map(function (n, i) {
+        // 미리보기용으로 몇 명은 이미 꾸민 상태 (단계는 아래 능력치 기록으로 정해짐)
+        var lv = i % 7 === 0 ? 'lv0' : 'lv1';
         var own = { c: [], f: [], p: [], s: ['lv0'], po: [] };
         var look = { stage: lv, color: i % 5 === 0 ? '00_plain' : COLORS[(i * 5) % 13], face: i % 4 === 0 ? 'BASIC' : FACES[(i * 3) % 16], prop: lv === 'lv0' ? '' : PROPS[(i * 4) % 9], pose: '' };
         // 미리보기: 몇 명은 유료 뽐내기 포즈를 가지고 장착 (처음 도착하는 사람들 포함)
@@ -136,20 +138,35 @@
         if (look.color !== '00_plain') own.c.push(look.color);
         if (look.face !== 'BASIC') own.f.push(look.face);
         if (look.prop) own.p.push(look.prop);
-        ['lv1', 'lv2', 'lv3'].forEach(function (x, k) { if (Number(lv.charAt(2)) > k) own.s.push(x); });
-        return { id: 'S' + ('00' + (i + 1)).slice(-3), name: n, look: look, own: own, gems: 15 + (i * 37) % 140, bday: i === 7 };   // 윤지호 = 오늘 생일
+        return { id: 'S' + ('00' + (i + 1)).slice(-3), name: n, nick: i % 3 === 1 ? '' : NICKS[i % NICKS.length] + (i > 10 ? i : ''), look: look, own: own, gems: 15 + (i * 37) % 140, bday: i === 7 };   // 윤지호 = 오늘 생일
       }) };
+      // 미리보기 능력치: 반 시작 = 24일 전 (지금 4주차), 사람마다 미션 몇 개씩
+      db.start = new Date(Date.now() + 9 * 3600e3 - 24 * 86400e3).toISOString().slice(0, 10);
+      db.statLog = [];
+      db.students.forEach(function (st, i) {
+        var many = [0, 3, 5, 8, 12, 2, 6, 4][i % 8];
+        for (var k = 0; k < many * 2; k++) {
+          var m = R.MISSIONS[(i + k) % R.MISSIONS.length];
+          var day = Math.min(24, Math.floor(k * 24 / Math.max(1, many * 2)) + (i % 3));
+          db.statLog.push({ id: st.id, date: new Date(Date.parse(db.start + 'T00:00:00Z') + day * 86400e3).toISOString().slice(0, 10), d: m.d.slice(), why: m.name, batch: 'seed' });
+        }
+      });
       db.n = want;
       var first = [3, 7, 1, 12, 5, 9];
       for (var k = 0; k < db.students.length && first.length < want; k++) if (first.indexOf(k) < 0) first.push(k);
       first.slice(0, want).forEach(function (k) { mockArrive(db, db.students[k]); });
       store('pm_mock_db', JSON.stringify(db));
     }
+    mockDb.cur = db;
     return db;
   }
+  /** 미리보기: 능력치 합계 → 단계 (서버와 같은 규칙) */
+  function mockStats(db, id) { return (R.totals(db.statLog.filter(function (r) { return r.id === id; }))[id] || [0, 0, 0, 0, 0]); }
+  function mockTier(db, st) { st.look.stage = 'lv' + R.tierIdx(mockStats(db, st.id)); if (st.look.stage === 'lv0') st.look.prop = ''; else if (!st.look.prop) st.look.prop = st.own.p[0] || ''; return st; }
   function mockAv(st) {
+    mockTier(mockDb.cur, st);
     var n = Number(st.look.stage.charAt(2));
-    return { id: st.id, name: st.name, look: st.look, month: Number(st.look.color.slice(0, 2)) || 0, mbti: st.look.face === 'BASIC' ? '' : st.look.face, enn: st.look.prop ? st.look.prop.charAt(1) : '', stage: n, stageName: ['스타터', 'Lv1', 'Lv2', 'Lv3'][n], bday: !!st.bday, streakWeeks: MOCK_STREAK[st.id] || 0 };
+    return { id: st.id, name: st.name, nick: R.display(st), look: st.look, month: Number(st.look.color.slice(0, 2)) || 0, mbti: st.look.face === 'BASIC' ? '' : st.look.face, enn: st.look.prop ? st.look.prop.charAt(1) : '', stage: n, stageName: R.tierName(n), bday: !!st.bday, streakWeeks: MOCK_STREAK[st.id] || 0 };
   }
   var MOCK_STREAK = { S003: 4, S005: 3 };   // 미리보기: 3·5번 학생 = 4주·3주 연속 개근
   function mockArrive(db, st) {
@@ -161,31 +178,33 @@
   }
   function mockState(st) {
     st.own.po = st.own.po || [];
-    var have = st.own.c.length + st.own.f.length + st.own.p.length + st.own.s.length - 1 + st.own.po.length;
+    mockTier(mockDb.cur, st);
+    var stats = mockStats(mockDb.cur, st.id), t = R.tierIdx(stats);
+    st.own.s = ['lv1', 'lv2', 'lv3', 'lv4', 'lv5'].slice(0, t);
+    var have = st.own.c.length + st.own.f.length + st.own.p.length + st.own.po.length;
     var price = Object.assign({}, POSE_PRICE), sale = {};
     SEASON.forEach(function (k) { sale[k] = false; price[k] = PRICES.prop; });
-    return { id: st.id, name: st.name, gems: st.gems, earned: st.gems, spent: 0, look: st.look, own: st.own, prices: PRICES, price: price, sale: sale, collect: { have: have, total: 45 } };
+    return { id: st.id, name: st.name, gems: st.gems, earned: st.gems, spent: 0, look: st.look, own: st.own, prices: PRICES, price: price, sale: sale, collect: { have: have, total: 42 }, stat: R.info(stats) };
   }
   function mockBuy(st, kind, id) {
     st.own.po = st.own.po || [];
-    var list = { color: st.own.c, face: st.own.f, prop: st.own.p, stage: st.own.s, pose: st.own.po }[kind];
-    var cost = kind === 'stage' ? PRICES[id] : kind === 'pose' ? POSE_PRICE[id] : PRICES[kind];
+    var list = { color: st.own.c, face: st.own.f, prop: st.own.p, pose: st.own.po }[kind];
+    var cost = kind === 'pose' ? POSE_PRICE[id] : PRICES[kind];
     if (SEASON.indexOf(id) >= 0) throw err('SHOP_OFF');
     if (!list || cost == null) throw err('BAD_REQUEST');
+    if (kind === 'prop' && mockTier(mockDb.cur, st).look.stage === 'lv0') throw err('SHOP_NEED', { need: 'lv1' });
     if (list.indexOf(id) >= 0) throw err('SHOP_OWNED');
-    if (kind === 'stage' && st.own.s.indexOf(id === 'lv2' ? 'lv1' : 'lv2') < 0) throw err('SHOP_NEED');
     if (st.gems < cost) throw err('SHOP_GEMS', { need: cost - st.gems });
     st.gems -= cost;
     list.push(id);
-    if (kind === 'prop' && st.own.s.indexOf('lv1') < 0) st.own.s.push('lv1');
     if (kind === 'color') st.look.color = id;
     if (kind === 'face') st.look.face = id;
-    if (kind === 'prop') { st.look.prop = id; if (st.look.stage === 'lv0') st.look.stage = st.own.s[st.own.s.length - 1]; }
-    if (kind === 'stage') { st.look.stage = id; if (!st.look.prop) st.look.prop = st.own.p[0]; }
+    if (kind === 'prop') st.look.prop = id;
     if (kind === 'pose') st.look.pose = id;
   }
   function mock(b) {
     var db = mockDb();
+    mockDb.cur = db;
     var r = { ok: true, serverDate: db.date };
     var theme = { theme: (location.search.match(/theme=([^&]+)/) || [])[1] ? decodeURIComponent(location.search.match(/theme=([^&]+)/)[1]) : '보석 공방', title: '보석 공방', phrase: '' };
     theme.title = theme.theme;
@@ -218,13 +237,14 @@
         if (b.action === 'kBuy') { mockBuy(s2, b.kind, b.id); r.bought = { kind: b.kind, id: b.id }; }
         if (b.action === 'kEquip') {
           var v = b.look || {};
-          if (!(v.stage === 'lv0' || s2.own.s.indexOf(v.stage) >= 0) || !(v.color === '00_plain' || s2.own.c.indexOf(v.color) >= 0) || !(v.face === 'BASIC' || s2.own.f.indexOf(v.face) >= 0) || (v.prop && s2.own.p.indexOf(v.prop) < 0) || (v.pose && (s2.own.po || []).indexOf(v.pose) < 0)) throw err('SHOP_NOT_OWNED');
-          s2.look = { stage: v.stage, color: v.color, face: v.face, prop: v.stage === 'lv0' ? '' : (v.prop || s2.own.p[0]), pose: v.pose || '' };
+          if (!(v.color === '00_plain' || s2.own.c.indexOf(v.color) >= 0) || !(v.face === 'BASIC' || s2.own.f.indexOf(v.face) >= 0) || (v.prop && s2.own.p.indexOf(v.prop) < 0) || (v.pose && (s2.own.po || []).indexOf(v.pose) < 0)) throw err('SHOP_NOT_OWNED');
+          s2.look = { stage: s2.look.stage, color: v.color, face: v.face, prop: v.prop || '', pose: v.pose || '' };
         }
         r.state = mockState(s2);
       } else if (b.action === 'sStage') {
-        Object.assign(r, { date: db.date, now: Date.now(), cls: cls, theme: theme, total: db.students.length,
-          arrivals: db.arrivals.map(function (a) { return Object.assign(mockAv(byId(a.id)), a); }),
+        var hide = (location.search.match(/[?&]hidden=([\d-]+)/) || [])[1] || '';
+        Object.assign(r, { date: db.date, now: Date.now(), cls: cls, theme: theme, hidden: hide,
+          arrivals: db.arrivals.map(function (a) { var av = Object.assign(mockAv(byId(a.id)), a); av.name = av.nick; delete av.nick; return av; }),
           schedule: [{ slot: '아침', name: '아침 수업', start: '10:00', end: '12:00' }, { slot: '저녁', name: '저녁 수업', start: '19:30', end: '21:30' }], live: mockLive() });
         // 미리보기: stage.html?mock&crew=홍길동 목사님,이지희 간사님,  (가운데,왼쪽,오른쪽 · 빈칸 = 끄기)
         var cq = /[?&]crew=([^&]*)/.exec(location.search);
@@ -237,7 +257,8 @@
         r.live = mockLive(); r.now = Date.now();
       } else if (b.action === 'sLive') {
         if (b.op === 'bonus' && !b.arrived) b.arrived = db.arrivals.map(function (a) { return a.id; });
-        r.live = mockLiveAct(b, function (id) { var st3 = byId(id); return st3 && { id: id, name: st3.name, gem: function (n) { st3.gems += n; } }; });
+        if (b.op === 'rank') { db.students.forEach(function (s) { mockTier(db, s); }); b.rankData = R.rankOf(db.students, db.statLog, db.start, b.week === 'now' ? Math.max(1, R.weekNo(db.start, db.date)) : Math.max(0, Number(b.week) || 0), cls); }
+        r.live = mockLiveAct(b, function (id) { var st3 = byId(id); return st3 && { id: id, name: st3.name, nick: R.display(st3), gem: function (n) { st3.gems += n; } }; });
         if (b.op === 'spot') r.gems = r.live.spot.gems;
       }
     } catch (e) { return delay(Promise.reject(e)); }
@@ -271,7 +292,7 @@
       var ids = (b.ids || []).slice(0, 4), names = [], gems = [];
       ids.forEach(function (id) {
         var w = who(id) || { name: b.names && b.names[ids.indexOf(id)] || id, gem: function () {} };
-        names.push(w.name);
+        names.push(w.nick || w.name);
         var got = o.bdayGot[id];
         gems.push(got ? 0 : 20);
         if (!got) { o.bdayGot[id] = 1; w.gem(20); }
@@ -283,6 +304,10 @@
       if (!text) throw err('BAD_REQUEST');
       o.notice = { text: text, at: now, until: mn ? now + mn * 60000 : now + 12 * 3600e3 };
     } else if (b.op === 'noticeEnd') { if (o.notice) o.notice.until = now; }
+    else if (b.op === 'rank') {
+      o.rank = { at: now, until: now + Math.max(1, Math.min(30, Number(b.min) || 3)) * 60000, data: b.rankData || (b.rank || null) };
+      if (o.spot && now < o.spot.until) o.spot.until = now;
+    } else if (b.op === 'rankEnd') { if (o.rank) o.rank.until = Math.min(o.rank.until, now); }
     else if (b.op === 'bonus') {
       var ids = (b.arrived || []);
       ids.forEach(function (id) { var w2 = who(id); if (w2) w2.gem(Number(b.amount)); });

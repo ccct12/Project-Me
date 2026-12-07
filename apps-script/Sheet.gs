@@ -11,7 +11,7 @@
  */
 
 const OLD_ST = { ID: 0, NAME: 1, BIRTH: 2, PIN: 3, STATUS: 4, LAST: 7, FAIL: 8, LOCK: 9, CLASS: 10, MBTI: 11, ENN: 12, LOOK: 13, OWN: 14, N: 15 };
-const TAB_ORDER = ['사용법', '대시보드', '수강생', '출석', '보석기록', '상점', '대사', '강사진', '반', '주간테마', '설정', '강사', '변경기록', '접속기록'];
+const TAB_ORDER = ['사용법', '대시보드', '수강생', '출석', '보석기록', '능력치기록', '미션목록', '상점', '대사', '강사진', '반', '주간테마', '설정', '강사', '변경기록', '접속기록'];
 const OLD_TABS = ['보석함', '일별현황', '미션', '제출기록', '꾸미기', '성장단계'];
 const C_EDIT = '#FFE38A', C_AUTO = '#E3E0DA', C_HEAD_TEXT = '#2B2620';
 
@@ -26,6 +26,7 @@ function setupSheets() {
 function setupSheets_() {
   const out = [];
   return withLock_(function () {
+    out.push(setupStats_());
     out.push(setupStudents_());
     out.push(setupAttend_());
     out.push(setupGems_());
@@ -67,6 +68,7 @@ function setupStudents_() {
         itemName_('stage', look.stage), itemName_('color', look.color), itemName_('face', look.face), look.prop ? itemName_('prop', look.prop) : '',
         listNames_('color', own.c), listNames_('face', own.f), listNames_('prop', own.p), listNames_('stage', own.s),
         mbtiOf_(r[OLD_ST.MBTI]), ennOf_(r[OLD_ST.ENN]), '', pinText_(r[OLD_ST.PIN]), Number(r[OLD_ST.FAIL]) || 0, r[OLD_ST.LOCK] || '', '', '',
+        '', '', '', '', '', '',
       ];
     });
     if (sh.getMaxColumns() < ST.N) sh.insertColumnsAfter(sh.getMaxColumns(), ST.N - sh.getMaxColumns());
@@ -90,14 +92,14 @@ function setupStudents_() {
   notes[ST.GEMS] = '자동 계산: 출석 탭 보석 + 보석기록 탭 변동. 고치려면 보석기록 탭에 줄을 넣거나 관리자 화면 → 보석 지급·차감';
   notes[ST.DAYS] = '자동 계산: 출석 탭에 있는 줄 수';
   notes[ST.LAST] = '자동 기록';
-  notes[ST.STAGE] = '지금 입은 모습 (스타터 / Lv1 / Lv2 / Lv3). 가진 단계만 입을 수 있어요';
+  notes[ST.STAGE] = '자동 계산: 인성·신성·지성·성실성·정신력이 모두 3 / 11 / 23 / 38 / 53 이상이면 원석 / 연마 / 세공 / 광채 / 왕관 (무료). 기록이 줄면 내려감';
   notes[ST.COLOR] = '지금 쓴 모자 색. 가진 모자 색 중에서 (기본: 베이지)';
   notes[ST.FACE] = '지금 표정. 가진 표정 중에서 (기본: 기본)';
   notes[ST.PROP] = '지금 손에 든 소품 (스타터는 빈손)';
   notes[ST.OWN_C] = '산 모자 색, 쉼표로 (예: 가넷, 루비)';
   notes[ST.OWN_F] = '산 표정, 쉼표로 (예: ENFP, ISTJ)';
   notes[ST.OWN_P] = '산 손 소품, 쉼표로 (예: 황동 보석 루페). 하나라도 있으면 Lv1';
-  notes[ST.OWN_S] = '연 단계, 쉼표로 (Lv1, Lv2, Lv3)';
+  notes[ST.OWN_S] = '예전에 보석으로 산 단계 (지금은 안 씀 — 단계는 능력치로 자동)';
   notes[ST.MBTI] = '상담·참고용. 캐릭터와 관계없음';
   notes[ST.ENN] = '상담·참고용. 캐릭터와 관계없음';
   notes[ST.PIN] = '예전 4자리 인증번호(지금은 생년월일을 씀). 기록용';
@@ -105,8 +107,10 @@ function setupStudents_() {
   notes[ST.LOCK] = '여러 번 틀려 잠긴 경우 풀리는 시각 (자동). 지우면 바로 풀림';
   notes[ST.POSE] = '수업 전·후 로비에서 뽐내는 포즈. 가진 포즈 중에서 (빈칸 = 기본)';
   notes[ST.OWN_PO] = '산 유료 포즈, 쉼표로 (예: 브이 포즈, 신나는 댄스)';
+  notes[ST.NICK] = '모니터·랭킹에 실명 대신 나오는 별명 (최대 12자). 비우면 가운데를 가린 이름(최*우)으로 나옴. 입구 태블릿은 실명';
+  STATS.forEach(function (x, k) { notes[ST.S0 + k] = '자동 계산: 능력치기록 탭의 ' + x[1] + ' 합계. 고치려면 능력치기록 탭 줄을 고치거나 관리자 화면 → 미션'; });
   sh.getRange(1, 1, 1, ST.N).setNotes([ST_HEADERS.map(function (h, i) { return notes[i] || ''; })]);
-  styleHeader_(sh, ST.N, [ST.ID, ST.GEMS, ST.DAYS, ST.LAST, ST.FAIL, ST.LOCK]);
+  styleHeader_(sh, ST.N, [ST.ID, ST.GEMS, ST.DAYS, ST.LAST, ST.STAGE, ST.FAIL, ST.LOCK, ST.S0, ST.S0 + 1, ST.S0 + 2, ST.S0 + 3, ST.S0 + 4]);
   // 자동 계산 수식 (데이터가 있는 줄만)
   const n = Math.max(0, sh.getLastRow() - 1);
   if (n) {
@@ -114,6 +118,10 @@ function setupStudents_() {
     for (let i = 0; i < n; i++) f.push(studentFormulas_(i + 2));
     sh.getRange(2, ST.GEMS + 1, n, 2).setFormulas(f);
     sh.getRange(2, ST.GEMS + 1, n, 2).setBackground('#F6F4F0');
+    const sf = [], tf = [];
+    for (let i = 0; i < n; i++) { sf.push(statFormulas_(i + 2)); tf.push([tierFormula_(i + 2)]); }
+    sh.getRange(2, ST.S0 + 1, n, 5).setFormulas(sf).setBackground('#F6F4F0').setNumberFormat('0');
+    sh.getRange(2, ST.STAGE + 1, n, 1).clearDataValidations().setFormulas(tf).setBackground('#F6F4F0');
   }
   if (sh.getMaxRows() > 1) {
     sh.getRange(2, ST.GEMS + 1, sh.getMaxRows() - 1, 2).setNumberFormat('0');
@@ -125,7 +133,6 @@ function setupStudents_() {
     sh.getRange(2, col + 1, rows, 1).setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(values, true).setAllowInvalid(false).build());
   };
   list(ST.STATUS, ['활성', '중지']);
-  list(ST.STAGE, STAGE_NAMES);
   list(ST.COLOR, [BASE_ITEM.color[1]].concat(CATALOG.color.map(function (x) { return x[1]; })));
   list(ST.FACE, [BASE_ITEM.face[1]].concat(SHOP_FACES));
   list(ST.PROP, CATALOG.prop.map(function (x) { return x[1]; }));
@@ -137,7 +144,9 @@ function setupStudents_() {
   sh.getRange(2, ST.LOCK + 1, rows, 1).setNumberFormat('yyyy-mm-dd hh:mm');
   // 자동 열은 실수로 고치면 경고
   protectWarn_(sh, ST.GEMS + 1, 2, '보유 보석·출석 일수는 자동 계산입니다');
-  const widths = [60, 80, 110, 55, 50, 70, 70, 120, 60, 80, 60, 130, 160, 160, 200, 110, 80, 90, 160, 90, 70, 120, 100, 180];
+  protectWarn_(sh, ST.STAGE + 1, 1, '단계는 능력치로 자동 계산됩니다');
+  protectWarn_(sh, ST.S0 + 1, 5, '능력치는 능력치기록 탭 합계로 자동 계산됩니다');
+  const widths = [60, 80, 110, 55, 50, 70, 70, 120, 70, 80, 60, 130, 160, 160, 200, 110, 80, 90, 160, 90, 70, 120, 100, 180, 110, 52, 52, 52, 56, 56];
   widths.forEach(function (w, i) { sh.setColumnWidth(i + 1, w); });
   sh.setFrozenRows(1);
   sh.setFrozenColumns(2);
@@ -205,13 +214,15 @@ function setupShop_() {
     CATALOG.face.forEach(function (x) { rows.push(['표정', x[0], x[1], p('가격_표정', DEFAULT_PRICE.face), true, '']); });
     CATALOG.prop.filter(function (x) { return SEASON_PROPS.indexOf(x[0]) < 0; })
       .forEach(function (x) { rows.push(['손 소품', x[0], x[1], p('가격_소품', DEFAULT_PRICE.prop), true, '']); });
-    rows.push(['단계', 'lv1', 'Lv1', 0, true, '손 소품을 처음 사면 자동으로 열림 (가격 안 씀)']);
-    rows.push(['단계', 'lv2', 'Lv2', p('가격_Lv2', DEFAULT_PRICE.lv2), true, 'Lv1이 있어야 살 수 있음 · 스카프·가방']);
-    rows.push(['단계', 'lv3', 'Lv3', p('가격_Lv3', DEFAULT_PRICE.lv3), true, 'Lv2가 있어야 살 수 있음 · 망토·고글']);
     sh.getRange(1, 1, 1, SP.N).setValues([['종류', '코드', '이름', '가격 (보석)', '판매', '설명']]);
     sh.getRange(2, 1, rows.length, SP.N).setValues(rows);
     msg = '· 상점: 물건 ' + rows.length + '개 목록 만듦 (설정 탭의 가격을 옮겨 옴)';
   }
+  // 단계는 이제 능력치로 무료 → 옛 '단계' 줄 지우기
+  const oldRows = readRows_(sh, SP.N);
+  let removedStage = 0;
+  for (let i = oldRows.length - 1; i >= 0; i--) if (String(oldRows[i][SP.KIND]).trim() === '단계') { sh.deleteRow(i + 2); removedStage++; }
+  if (removedStage) { forget_(SHEETS.SHOP); msg += ' · 단계 줄 ' + removedStage + '개 지움 (단계는 능력치로 무료)'; }
   // 새로 생긴 물건(유료 포즈 · 시즌 소품)이 목록에 없으면 맨 아래에 추가 — 이미 있는 줄은 건드리지 않음
   const have = {};
   readRows_(sh, SP.N).forEach(function (r) { have[String(r[SP.CODE]).trim()] = 1; });
@@ -304,6 +315,7 @@ function setupSettings_() {
     '잠금분': '잠금 유지 시간(분)',
     '아침수업': '아침 수업 시간 (예: 10:00~12:00) — 관리자 화면 설정에서도 바꿀 수 있음',
     '저녁수업': '저녁 수업 시간 (예: 19:30~21:30)',
+    '모니터공개일': '이 날짜(예: 2027-04-01)부터 교육장 모니터에 캐릭터가 나옵니다. 그 전에는 로고 화면만 (첫 달 적응 기간). 비우면 바로 공개',
   };
   const now = readRows_(sh, 3);
   const have = {};
@@ -312,7 +324,7 @@ function setupSettings_() {
     have[k] = true;
     if (DESC[k] && String(r[2]).trim() !== DESC[k]) sh.getRange(i + 2, 3).setValue(DESC[k]);
   });
-  [['출석보석', 10], ['첫출석보석', 10], ['생일보석', 20], ['개근보석', 5], ['아침수업', DEFAULT_SCHEDULE['아침수업']], ['저녁수업', DEFAULT_SCHEDULE['저녁수업']]].forEach(function (x) {
+  [['출석보석', 10], ['첫출석보석', 10], ['생일보석', 20], ['개근보석', 5], ['아침수업', DEFAULT_SCHEDULE['아침수업']], ['저녁수업', DEFAULT_SCHEDULE['저녁수업']], ['모니터공개일', '']].forEach(function (x) {
     if (!have[x[0]]) sh.appendRow([x[0], x[1], DESC[x[0]]]);
   });
   sh.getRange(1, 1, 1, 3).setValues([['항목', '값', '설명']]);
@@ -459,4 +471,27 @@ function sheetLinks_() {
     if (sh) o[n] = url + '#gid=' + sh.getSheetId();
   });
   return o;
+}
+
+// ───────────────────────────── 능력치기록 · 미션목록 ─────────────────────────────
+function setupStats_() {
+  const sh = statSheet_();
+  sh.getRange(1, 1, 1, SL.N).setValues([SL_HEADERS]);
+  sh.getRange(1, 1, 1, SL.N).setNotes([['', '이 날짜로 주차가 정해짐 (반 시작일 = 1주차)', '반ID', '수강생 개인ID', '이름(기록용)', '미션 이름 또는 사유',
+    '+면 받음, -면 뺌', '', '', '', '', '기록한 강사 아이디', '한 번에 지급한 묶음 (되돌리기에 씀)']]);
+  styleHeader_(sh, SL.N, [SL.BATCH]);
+  sh.getRange(2, 1, Math.max(sh.getMaxRows() - 1, 1), 1).setNumberFormat('yyyy-mm-dd hh:mm');
+  sh.getRange(2, 2, Math.max(sh.getMaxRows() - 1, 1), 1).setNumberFormat('yyyy-mm-dd');
+  [132, 104, 56, 64, 84, 200, 48, 48, 48, 56, 56, 100, 150].forEach(function (w, i) { sh.setColumnWidth(i + 1, w); });
+  sh.setFrozenRows(1);
+  sh.setTabColor('#1E8E3E');
+  const ms = missionSheet_();
+  ms.getRange(1, 1, 1, MS.N).setValues([MS_HEADERS]);
+  ms.getRange(1, 1, 1, MS.N).setNotes([['관리자 화면 미션 탭에 나오는 이름', '이 미션을 하면 받는 인성', '신성', '지성', '성실성', '정신력', '같이 주는 보석 (0이면 안 줌)', '체크를 끄면 목록에서 숨김', '']]);
+  styleHeader_(ms, MS.N, []);
+  ms.getRange(2, MS.ON + 1, Math.max(ms.getLastRow() - 1, 1), 1).insertCheckboxes();
+  [200, 52, 52, 52, 56, 56, 80, 52, 260].forEach(function (w, i) { ms.setColumnWidth(i + 1, w); });
+  ms.setFrozenRows(1);
+  ms.setTabColor('#1E8E3E');
+  return '· 능력치기록·미션목록 탭 정리 (미션은 미션목록 탭에 줄을 추가하면 관리자 화면에 바로 나옴)';
 }

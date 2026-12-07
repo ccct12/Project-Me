@@ -12,6 +12,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+  <link rel="stylesheet" href="rank.css">
   <link rel="stylesheet" href="screens.css">
 </head>
 <body class="stage-body" data-fit="landscape">
@@ -37,7 +38,7 @@
           <div class="t-value" id="t-value">--:--</div>
           <div class="t-bar"><i id="t-bar"></i></div>
         </div>
-        <div class="stage-count"><span class="lbl">출석</span><b id="count">0</b><span id="total">/ 0명</span></div>
+        <div class="stage-count"><span class="lbl">출석</span><b id="count">0</b><span id="total">명</span></div>
       </div>
     </header>
 
@@ -60,6 +61,15 @@
     <div class="stage-banner" id="banner" hidden><b id="banner-t"></b><span id="banner-s"></span></div>
     <div class="stage-wipe" id="wipe" hidden></div>
 
+    <div class="rank-ov" id="rank-ov" hidden>
+      <div class="rank-wrap" id="rank-box"></div>
+      <button type="button" class="rank-x" id="rank-x" aria-label="랭킹 닫기">✕</button>
+    </div>
+    <div class="stage-veil" id="veil" hidden>
+      <p class="veil-brand">PROJECT ME</p>
+      <p class="veil-slogan">Slowly but surely.</p>
+      <p class="veil-date" id="veil-date"></p>
+    </div>
     <footer class="stage-foot">PROJECT ME · NOWON <span>Slowly but surely.</span></footer>
 
     <nav class="stage-dock" id="dock" aria-label="강사용 버튼">
@@ -69,6 +79,7 @@
       <button type="button" id="dock-break" hidden title="쉬는 시간 (B)">☕ 쉬는 시간</button>
       <button type="button" id="dock-bday" title="생일 축하 (H)"><span id="dock-bday-t">🎂 생일 축하</span><i class="dot" id="dock-bday-dot" hidden></i></button>
       <button type="button" id="dock-notice" title="한 줄 공지 (N)">📢 공지</button>
+      <button type="button" id="dock-rank" title="이번 주 랭킹 (R)">🏆 랭킹</button>
       <button type="button" id="dock-sound" title="소리 (M)">🔊 소리</button>
       <button type="button" id="dock-full" title="전체 화면 (F)">⛶ 전체 화면</button>
       <button type="button" id="dock-menu" title="설정 (Esc)">⚙ 설정</button>
@@ -132,6 +143,7 @@
   <script src="config.js"></script>
   <script src="img/char5616.js"></script>
   <script src="avatar.js"></script>
+  <script src="rank.js"></script>
   <script src="ui-icons.js"></script>
   <script src="talk-data.js"></script>
   <script src="talk.js"></script>

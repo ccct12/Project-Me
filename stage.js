@@ -47,6 +47,7 @@
       if (k === 'h') bdayKey();
       if (k === 'm') toggleSound();
       if (k === 'n') noticeKey();
+      if (k === 'r') rankKey();
       if (!PM.MOCK) return;
       if (k === 'u') noticeKey();
       if (k === 'g') live({ op: 'bonus', amount: 5 });
@@ -75,6 +76,8 @@
     $('brk-close').addEventListener('click', function () { $('brk-pop').hidden = true; });
     document.querySelectorAll('#brk [data-add]').forEach(function (b) { b.addEventListener('click', function () { live({ op: 'breakAdd', min: Number(b.getAttribute('data-add')) }); }); });
     $('brk-now').addEventListener('click', resumeNow);
+    $('dock-rank').addEventListener('click', rankKey);
+    $('rank-x').addEventListener('click', function () { live({ op: 'rankEnd' }); $('rank-ov').hidden = true; });
     $('spot-stop').addEventListener('click', function () { live({ op: 'spotEnd' }); });
     // 브라우저는 화면을 한 번 누르기 전에는 소리를 막음 → 처음 누를 때 소리 장치를 깨움
     ['pointerdown', 'keydown'].forEach(function (ev) { document.addEventListener(ev, unlockSound, true); });
@@ -139,6 +142,9 @@
       if (S.data && (S.data.date !== d.date || S.data.cls.id !== d.cls.id)) resetAll(); // 자정·반 변경
       S.data = d;
       if (d.live) S.live = keepResume(d.live);
+      // 모니터 공개일 전(첫 달 적응 기간): 로고 화면만
+      $('veil').hidden = !d.hidden;
+      if (d.hidden) $('veil-date').textContent = PM.kDate(d.hidden).replace(/ \(.\)$/, '') + '부터 만나요';
       drawHeader(d);
       if (!S.theme || S.theme.theme !== d.theme.theme || S.theme.title !== d.theme.title || S.theme.phrase !== d.theme.phrase) { S.theme = d.theme; drawRoom(); }
       S.crowdK = d.arrivals.length > 26 ? 0.82 : d.arrivals.length > 16 ? 0.9 : 1;
@@ -174,7 +180,7 @@
     $('kicker').textContent = d.cls.name + (inClass ? ' · 수업 중' : S.inBreak ? ' · ☕ 쉬는 시간' : ' · 이번 주 방');
     $('date').textContent = PM.kDate(d.date);
     $('count').textContent = d.arrivals.length;
-    $('total').textContent = '/ ' + d.total + '명';
+    // 반 정원(전체 인원)은 보여 주지 않음 — 온 사람 수만
   }
 
   function drawRoom() {
@@ -797,6 +803,23 @@
     if (!list.length) { toast('오늘 생일인 출석자가 없어요 · 다른 날 생일은 관리자 화면에서 주인공을 골라 주세요'); return; }
     live({ op: 'spot', ids: list.map(function (a) { return a.id; }) });
   }
+  // ───────────── 주간 랭킹 시상식 (관리자·퀵 독에서 열고 닫음 · 모니터 전체 화면) ─────────────
+  function rankKey() {
+    if (!$('rank-ov').hidden) { live({ op: 'rankEnd' }); $('rank-ov').hidden = true; return; }
+    live({ op: 'rank', week: 'now', min: 3 });
+  }
+  function syncRank(now) {
+    var rk = S.live && S.live.rank;
+    var on = !!(rk && rk.data && now < rk.until);
+    if (on && S.rankAt !== rk.at) {
+      S.rankAt = rk.at;
+      $('rank-box').innerHTML = window.PMRank.board(rk.data);
+      $('rank-ov').hidden = false;
+      chime('cheer');
+      confetti(80);
+    } else if (!on && !$('rank-ov').hidden) $('rank-ov').hidden = true;
+    $('dock-rank').classList.toggle('on', on);
+  }
   /** 서버 상태와 화면 맞추기 (시작·연장·끝) */
   function syncSpot(now) {
     var sp = S.live && S.live.spot;
@@ -1096,6 +1119,7 @@
     $('dock-break').hidden = phase !== 'class';
     drawBreak(brk, now);
     syncSpot(now);
+    syncRank(now);
     drawNotice(now);
     syncCheer(now);
     S.inBreak = !!brk;
@@ -1281,7 +1305,7 @@
     return out.slice(0, Math.max(n, 1));
   }
   function classScale(y) { return (0.78 + (y - 72) / 21 * 0.2) * S.classK * SIT_K; }
-  function seatCount() { var d = S.data || { total: 0, arrivals: [] }; return Math.max(12, Math.min(37, Math.max(d.total || 0, d.arrivals.length))); }
+  function seatCount() { var d = S.data || { arrivals: [] }; return Math.max(12, Math.min(37, d.arrivals.length)); }   // 빈 책상 수로 안 온 사람이 드러나지 않게
   function seatOf(m) {
     var all = seats(seatCount());
     var k = S.order.indexOf(m.a.id);

@@ -32,15 +32,19 @@ const SHEETS = {
   TALK: '대사',
   CREW: '강사진',
   GUIDE: '사용법',
+  STAT: '능력치기록',
+  MISSION: '미션목록',
 };
 
 // 수강생 (사람이 읽고 고칠 수 있게 한글 이름으로 저장)
 //   A 개인ID | B 이름(=아이디) | C 생년월일(=비밀번호 6자리) | D 반ID | E 상태 | F 보유 보석(수식) | G 출석 일수(수식) | H 최근 출석
 //   I 단계 | J 모자 색 | K 표정 | L 손 소품                     ← 지금 입은 모습
 //   M 가진 모자 색 | N 가진 표정 | O 가진 손 소품 | P 가진 단계   ← 산 물건 (쉼표로 구분)
-//   Q MBTI(참고) | R 애니어그램(참고) | S 메모 | T (옛)인증번호 | U 실패 횟수 | V 잠금 해제 시각
-const ST = { ID: 0, NAME: 1, BIRTH: 2, CLASS: 3, STATUS: 4, GEMS: 5, DAYS: 6, LAST: 7, STAGE: 8, COLOR: 9, FACE: 10, PROP: 11, OWN_C: 12, OWN_F: 13, OWN_P: 14, OWN_S: 15, MBTI: 16, ENN: 17, MEMO: 18, PIN: 19, FAIL: 20, LOCK: 21, POSE: 22, OWN_PO: 23, N: 24 };
-const ST_HEADERS = ['개인ID', '이름 (아이디)', '생년월일 (비밀번호)', '반ID', '상태', '보유 보석', '출석 일수', '최근 출석', '단계', '모자 색', '표정', '손 소품', '가진 모자 색', '가진 표정', '가진 손 소품', '가진 단계', 'MBTI (참고)', '애니어그램 (참고)', '메모', '(옛) 인증번호', '실패 횟수', '잠금 해제 시각', '대표 포즈', '가진 포즈'];
+//   Q MBTI(참고) | R 애니어그램(참고) | S 메모 | T (옛)인증번호 | U 실패 횟수 | V 잠금 해제 시각 | W 대표 포즈 | X 가진 포즈
+//   Y 별명(모니터·랭킹에 이름 대신) | Z~AD 인성·신성·지성·성실성·정신력(수식: 능력치기록 탭 합계)
+//   I 단계는 수식(능력치 5가지 중 가장 낮은 값으로 원석~왕관), P 가진 단계는 안 씀
+const ST = { ID: 0, NAME: 1, BIRTH: 2, CLASS: 3, STATUS: 4, GEMS: 5, DAYS: 6, LAST: 7, STAGE: 8, COLOR: 9, FACE: 10, PROP: 11, OWN_C: 12, OWN_F: 13, OWN_P: 14, OWN_S: 15, MBTI: 16, ENN: 17, MEMO: 18, PIN: 19, FAIL: 20, LOCK: 21, POSE: 22, OWN_PO: 23, NICK: 24, S0: 25, N: 30 };
+const ST_HEADERS = ['개인ID', '이름 (아이디)', '생년월일 (비밀번호)', '반ID', '상태', '보유 보석', '출석 일수', '최근 출석', '단계 (자동)', '모자 색', '표정', '손 소품', '가진 모자 색', '가진 표정', '가진 손 소품', '(안 씀) 가진 단계', 'MBTI (참고)', '애니어그램 (참고)', '메모', '(옛) 인증번호', '실패 횟수', '잠금 해제 시각', '대표 포즈', '가진 포즈', '별명 (모니터 표시)', '인성', '신성', '지성', '성실성', '정신력'];
 // 반: 반ID | 반이름 | 가입코드(미사용) | 시작일 | 종료일 | 수업요일 | 정원 | 가입허용(미사용) | 승인필요(미사용) | 메모 | 수업시간(아침/저녁/둘 다)
 const CL = { ID: 0, NAME: 1, CODE: 2, START: 3, END: 4, DAYS: 5, CAP: 6, OPEN: 7, APPROVE: 8, MEMO: 9, SLOT: 10, N: 11 };
 const SLOTS = ['아침', '저녁', '둘 다'];
@@ -213,14 +217,15 @@ function sStage_(req) {
   const me = staffAuth_(req, true);
   const cls = pickClass_(me, req.classId);
   const date = todayKST_();
-  const arrived = todayArrivals_(cls.id, date);
-  const total = classStudents_(cls.id).filter(function (r) { return String(r[ST.STATUS]).trim() === '활성'; }).length;
+  // 모니터에는 실명 대신 별명(없으면 가운데를 가린 이름) · 반 정원(전체 인원)은 보내지 않음
+  const arrived = todayArrivals_(cls.id, date).map(function (a) { a.name = a.nick || maskName_(a.name); delete a.nick; return a; });
+  const open = String(getSettings_()['모니터공개일'] || '').trim();
   const out = {
     date: date,
     now: Date.now(),
     cls: { id: cls.id, name: cls.name, daysText: cls.daysText, isClassDay: isClassDay_(cls, date) },
     theme: themeFor_(cls.id, date),
-    total: total,
+    hidden: /^\d{4}-\d{2}-\d{2}$/.test(open) && date < open ? open : '',
     arrivals: arrived,
     schedule: classSchedule_(cls),
     live: liveOf_(cls.id),
@@ -331,7 +336,7 @@ function sLive_(req, s) {
       const rows = {};
       classStudents_(cls.id).forEach(function (r) { rows[String(r[ST.ID]).trim()] = r; });
       if (!ids.every(function (id) { return rows[id]; })) fail_('NOT_FOUND');
-      o.spot = { at: now, until: now + SPOT_MS, ids: ids, names: ids.map(function (id) { return String(rows[id][ST.NAME]).trim(); }) };
+      o.spot = { at: now, until: now + SPOT_MS, ids: ids, names: ids.map(function (id) { return displayName_(rows[id]); }) };
       res.gems = ids.map(function (id) { return bdayGems_(rows[id], s, me); });
       o.spot.gems = res.gems;
     } else if (req.op === 'spotEnd') {
@@ -342,6 +347,14 @@ function sLive_(req, s) {
       const min = Math.round(Number(req.min) || 0);
       if (!text || min < 0 || min > 180) fail_('BAD_REQUEST');
       o.notice = { text: text, at: now, until: min ? now + min * 60000 : kstDate_(addDays_(todayKST_(), 1)).getTime() };
+    } else if (req.op === 'rank') {
+      // 주간 랭킹 시상식: week 0 = 전체 누적. min 동안 모니터 전체 화면 (기본 3분, ✕로 닫음)
+      const week = req.week === 'now' ? Math.max(1, weekNo_(cls, todayKST_())) : Math.max(0, Math.min(60, Math.round(Number(req.week) || 0)));
+      const min = Math.max(1, Math.min(30, Math.round(Number(req.min) || 3)));
+      o.rank = { at: now, until: now + min * 60000, data: rankData_(cls, week) };
+      if (o.spot && now < o.spot.until) o.spot.until = now;
+    } else if (req.op === 'rankEnd') {
+      if (o.rank) o.rank.until = Math.min(o.rank.until, now);
     } else if (req.op === 'noticeEnd') {
       if (o.notice) o.notice.until = now;
     } else if (req.op === 'bonus') {
@@ -438,6 +451,7 @@ function avatarOf_(row) {
     enn: look.prop ? look.prop.charAt(1) : '',
     stage: n,
     stageName: STAGE_NAMES[n],
+    nick: displayName_(row),
     seed: seedOf_(String(row[ST.ID]).trim() + '|' + String(row[ST.NAME])),
     bday: isBirthday_(row),
   };

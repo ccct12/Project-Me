@@ -22,9 +22,11 @@ const DZ = {
 
 // 탭별 디자인 (열 번호는 0부터). 다른 파일의 SHEETS를 쓰므로 함수로 (파일 순서와 무관하게)
 function dzTabs_() { return [
-  { n: SHEETS.STUDENT, g: 'daily', nc: 24, auto: [0, 5, 6, 7, 19, 20, 21],
-    heads: { '#FFC21A': [1, 2, 3, 4], '#B79BEA': [8, 9, 10, 11, 22], '#DCCDF6': [12, 13, 14, 15, 23], '#BFD9F2': [16, 17, 18] },
-    center: [0, 2, 3, 4, 5, 6, 8, 16, 17, 19, 20, 22], dates: { 7: 'm/d (ddd) hh:mm', 21: 'm/d (ddd) hh:mm' }, sections: [5, 8, 12, 16, 19, 22] },
+  { n: SHEETS.STUDENT, g: 'daily', nc: 30, auto: [0, 5, 6, 7, 8, 19, 20, 21, 25, 26, 27, 28, 29],
+    heads: { '#FFC21A': [1, 2, 3, 4, 24], '#B79BEA': [9, 10, 11, 22], '#DCCDF6': [12, 13, 14, 15, 23], '#BFD9F2': [16, 17, 18], '#9ED9A8': [8, 25, 26, 27, 28, 29] },
+    center: [0, 2, 3, 4, 5, 6, 8, 16, 17, 19, 20, 22, 25, 26, 27, 28, 29], dates: { 7: 'm/d (ddd) hh:mm', 21: 'm/d (ddd) hh:mm' }, sections: [5, 8, 12, 16, 19, 22, 24, 25] },
+  { n: SHEETS.STAT, g: 'daily', nc: 13, auto: [12], w: [132, 104, 56, 64, 84, 200, 48, 48, 48, 56, 56, 100, 150], center: [1, 2, 3, 6, 7, 8, 9, 10], dates: { 0: 'm/d (ddd) hh:mm', 1: 'yyyy-mm-dd (ddd)' }, nums: { 6: '+0;-0;0', 7: '+0;-0;0', 8: '+0;-0;0', 9: '+0;-0;0', 10: '+0;-0;0' } },
+  { n: SHEETS.MISSION, g: 'screen', nc: 9, auto: [], w: [200, 52, 52, 52, 56, 56, 80, 52, 260], center: [1, 2, 3, 4, 5, 6, 7] },
   { n: SHEETS.ATTEND, g: 'daily', nc: 8, auto: [], w: [132, 104, 64, 84, 56, 52, 56, 140], center: [1, 2, 4, 5, 6], dates: { 0: 'm/d (ddd) hh:mm', 1: 'yyyy-mm-dd (ddd)' } },
   { n: SHEETS.GEM, g: 'daily', nc: 7, auto: [], w: [132, 104, 64, 84, 64, 320, 110], center: [1, 2, 4], dates: { 0: 'm/d (ddd) hh:mm', 1: 'yyyy-mm-dd (ddd)' }, nums: { 4: '+0;-0;0' } },
   { n: SHEETS.SHOP, g: 'screen', nc: 6, auto: [0, 1, 2], center: [0, 1, 3, 4] },

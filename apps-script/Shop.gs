@@ -23,7 +23,8 @@ const CATALOG = {
     // 시즌 한정 (처음엔 판매 꺼짐 — '상점' 탭 판매 칸을 TRUE로 바꾸면 그날부터 팝니다)
     ['s1_star', '별 요술봉'], ['s2_pouch', '복주머니'], ['s3_egg', '부활절 달걀'], ['s4_fan', '여름 부채'], ['s5_cap', '졸업 학사모'], ['s6_cake', '생일 컵케이크'],
   ],
-  stage: [['lv1', 'Lv1'], ['lv2', 'Lv2'], ['lv3', 'Lv3']],
+  // 단계는 상점에서 팔지 않음 — 능력치 5가지가 모두 기준치를 넘으면 무료로 (Stat.gs TIERS). 이름 변환용
+  stage: [['lv1', '원석'], ['lv2', '연마'], ['lv3', '세공'], ['lv4', '광채'], ['lv5', '왕관'], ['lv1', 'Lv1'], ['lv2', 'Lv2'], ['lv3', 'Lv3']],
   // 유료 뽐내기 포즈 (기본 5자세 idle·happy·sit·wave·walk는 모두 무료라 상점에 없음)
   pose: [['peace', '브이 포즈'], ['heart', '머리 위 하트'], ['hero', '당당 히어로'], ['dance', '신나는 댄스']],
 };
@@ -35,8 +36,8 @@ const SHOP_COLORS = CATALOG.color.map(function (x) { return x[0]; });
 const SHOP_FACES = CATALOG.face.map(function (x) { return x[0]; });
 const SHOP_PROPS = CATALOG.prop.map(function (x) { return x[0]; });
 const SHOP_POSES = CATALOG.pose.map(function (x) { return x[0]; });
-const SHOP_STAGES = ['lv0', 'lv1', 'lv2', 'lv3'];
-const STAGE_NAMES = ['스타터', 'Lv1', 'Lv2', 'Lv3'];
+const SHOP_STAGES = ['lv0', 'lv1', 'lv2', 'lv3', 'lv4', 'lv5'];
+const STAGE_NAMES = ['스타터', '원석', '연마', '세공', '광채', '왕관'];
 const STARTER_LOOK = { stage: 'lv0', color: '00_plain', face: 'BASIC', prop: '', pose: '' };
 const SHOP_MINUTES = 10;
 const GEM_DEFAULTS = { '출석보석': 10, '첫출석보석': 10, '생일보석': 20, '개근보석': 5 };
@@ -73,20 +74,16 @@ function ownOf_(row) {
     c: listCodes_('color', row[ST.OWN_C]).filter(function (x) { return x !== '00_plain'; }),
     f: listCodes_('face', row[ST.OWN_F]).filter(function (x) { return x !== 'BASIC'; }),
     p: listCodes_('prop', row[ST.OWN_P]),
-    s: listCodes_('stage', row[ST.OWN_S]).filter(function (x) { return x !== 'lv0'; }),
+    s: SHOP_STAGES.slice(1, tierOfId_(String(row[ST.ID]).trim()) + 1),   // 단계 = 능력치로 자동 (기록이 줄면 내려감)
     po: listCodes_('pose', row[ST.OWN_PO]),
   };
-  if (own.s.indexOf('lv3') >= 0 && own.s.indexOf('lv2') < 0) own.s.push('lv2');   // 위 단계가 있으면 아래도
-  if (own.s.indexOf('lv2') >= 0 && own.s.indexOf('lv1') < 0) own.s.push('lv1');
-  if (own.p.length && own.s.indexOf('lv1') < 0) own.s.push('lv1');               // 손 소품이 있으면 Lv1
-  own.s.sort();
   return own;
 }
 
 /** 입고 있는 모습 (가진 것만 입을 수 있게 다시 확인) */
 function lookOf_(row) {
   const own = ownOf_(row);
-  const st = itemCode_('stage', row[ST.STAGE]) || 'lv0';
+  const st = topStage_(own);   // 늘 지금 단계 모습
   const co = itemCode_('color', row[ST.COLOR]) || '00_plain';
   const fa = itemCode_('face', row[ST.FACE]) || 'BASIC';
   const pr = itemCode_('prop', row[ST.PROP]);
@@ -103,14 +100,14 @@ function lookOf_(row) {
   return look;
 }
 
-/** '수강생' 탭 I~P열(입은 모습 4칸 + 가진 물건 4칸)에 한글로 씀 */
+/** '수강생' 탭 J~O열(입은 모습 3칸 + 가진 물건 3칸)에 한글로 씀 — I 단계는 수식이라 건드리지 않음 */
 function saveLook_(st, look, own) {
   const vals = [
-    itemName_('stage', look.stage), itemName_('color', look.color), itemName_('face', look.face), look.prop ? itemName_('prop', look.prop) : '',
-    listNames_('color', own.c), listNames_('face', own.f), listNames_('prop', own.p), listNames_('stage', own.s),
+    itemName_('color', look.color), itemName_('face', look.face), look.prop ? itemName_('prop', look.prop) : '',
+    listNames_('color', own.c), listNames_('face', own.f), listNames_('prop', own.p),
   ];
-  st.sh.getRange(st.rowNum, ST.STAGE + 1, 1, 8).setValues([vals]);
-  for (let i = 0; i < 8; i++) st.row[ST.STAGE + i] = vals[i];
+  st.sh.getRange(st.rowNum, ST.COLOR + 1, 1, 6).setValues([vals]);
+  for (let i = 0; i < 6; i++) st.row[ST.COLOR + i] = vals[i];
   // 대표 포즈 · 가진 포즈 (맨 뒤 W·X열)
   const pv = [look.pose ? itemName_('pose', look.pose) : '', listNames_('pose', own.po || [])];
   st.sh.getRange(st.rowNum, ST.POSE + 1, 1, 2).setValues([pv]);
@@ -123,7 +120,7 @@ function saveLook_(st, look, own) {
 function shopItems_() {
   if (MEMO.__shop) return MEMO.__shop;
   const o = {};
-  ['color', 'face', 'prop', 'stage', 'pose'].forEach(function (k) {
+  ['color', 'face', 'prop', 'pose'].forEach(function (k) {
     CATALOG[k].forEach(function (x) {
       o[x[0]] = { kind: k, price: DEFAULT_PRICE[k] != null ? DEFAULT_PRICE[k] : DEFAULT_PRICE[x[0]], sale: SEASON_PROPS.indexOf(x[0]) < 0 };
     });
@@ -187,14 +184,15 @@ function shopState_(row, s) {
     id: id, name: String(row[ST.NAME]).trim(),
     gems: g.gems, earned: g.earned, spent: g.spent,
     look: lookOf_(row), own: own, price: price, sale: sale,
-    prices: { color: DEFAULT_PRICE.color, face: DEFAULT_PRICE.face, prop: DEFAULT_PRICE.prop, lv2: price.lv2, lv3: price.lv3 },
+    prices: { color: DEFAULT_PRICE.color, face: DEFAULT_PRICE.face, prop: DEFAULT_PRICE.prop },
+    stat: statInfo_(id),
     collect: collectOf_(own, items),
   };
 }
 
 /** 수집률: 지금 파는 물건 + 이미 가진 물건(판매 끝난 시즌 소품 포함) 중 가진 개수 */
 function collectOf_(own, items) {
-  const mine = [].concat(own.c, own.f, own.p, own.s, own.po || []);
+  const mine = [].concat(own.c, own.f, own.p, own.po || []);
   let total = 0;
   Object.keys(items).forEach(function (k) { if (items[k].sale || mine.indexOf(k) >= 0) total++; });
   return { have: mine.length, total: total };
@@ -232,23 +230,18 @@ function kBuy_(req, s) {
     const own = ownOf_(st.row);
     const look = lookOf_(st.row);
     const item = shopItems_()[id];
-    const list = { color: own.c, face: own.f, prop: own.p, stage: own.s, pose: own.po }[kind];
-    if (!item || item.kind !== kind || !list || id === 'lv1') fail_('BAD_REQUEST');
+    const list = { color: own.c, face: own.f, prop: own.p, pose: own.po }[kind];
+    if (!item || item.kind !== kind || !list) fail_('BAD_REQUEST');
     if (!item.sale) fail_('SHOP_OFF');
-    if (kind === 'stage') {
-      const need = id === 'lv2' ? 'lv1' : 'lv2';
-      if (own.s.indexOf(need) < 0) fail_('SHOP_NEED', { need: need });
-    }
+    if (kind === 'prop' && !own.s.length) fail_('SHOP_NEED', { need: 'lv1' });   // 손 소품은 원석 단계부터 (스타터는 빈손)
     if (list.indexOf(id) >= 0) fail_('SHOP_OWNED');
     const cost = item.price;
     const g = gemsOf_(st.id);
     if (g.gems < cost) fail_('SHOP_GEMS', { need: cost - g.gems });
     list.push(id);
-    if (kind === 'prop' && own.s.indexOf('lv1') < 0) own.s.push('lv1');   // 첫 손 소품 = Lv1 승급
     if (kind === 'color') look.color = id;
     if (kind === 'face') look.face = id;
-    if (kind === 'prop') { look.prop = id; if (look.stage === 'lv0') look.stage = topStage_(own); }
-    if (kind === 'stage') { look.stage = id; if (!look.prop) look.prop = own.p[0] || ''; }
+    if (kind === 'prop') look.prop = id;
     if (kind === 'pose') look.pose = id;   // 사면 바로 대표 포즈로
     if (cost) addGems_(st.id, String(st.row[ST.NAME]), -cost, '상점: ' + KIND_KO[kind] + ' ' + itemName_(kind, id), x.me.info.id);
     saveLook_(st, look, own);
@@ -272,7 +265,7 @@ function kEquip_(req, s) {
 /** 입으려는 모습이 가진 것인지 확인 → 고친 모습 또는 null */
 function checkLook_(v, own) {
   const look = {
-    stage: v.stage === 'lv0' || own.s.indexOf(v.stage) >= 0 ? v.stage : null,
+    stage: topStage_(own),   // 단계는 고를 수 없음 (늘 지금 단계)
     color: v.color === '00_plain' || own.c.indexOf(v.color) >= 0 ? v.color : null,
     face: v.face === 'BASIC' || own.f.indexOf(v.face) >= 0 ? v.face : null,
     prop: !v.prop || own.p.indexOf(v.prop) >= 0 ? (v.prop || '') : null,
@@ -334,14 +327,11 @@ function aOwnSave_(req) {
   const me = staffAuth_(req);
   const o = req.own || {};
   const keep = function (list, allow) { return (Array.isArray(list) ? list : []).filter(function (x, i, a) { return allow.indexOf(x) >= 0 && a.indexOf(x) === i; }); };
-  const own = { c: keep(o.c, SHOP_COLORS), f: keep(o.f, SHOP_FACES), p: keep(o.p, SHOP_PROPS), s: keep(o.s, ['lv1', 'lv2', 'lv3']), po: keep(o.po, SHOP_POSES) };
-  if (own.s.indexOf('lv3') >= 0 && own.s.indexOf('lv2') < 0) own.s.push('lv2');
-  if (own.s.indexOf('lv2') >= 0 && own.s.indexOf('lv1') < 0) own.s.push('lv1');
-  if (own.p.length && own.s.indexOf('lv1') < 0) own.s.push('lv1');
-  own.s.sort();
-  const look = checkLook_(req.look || STARTER_LOOK, own) || STARTER_LOOK;
+  const own = { c: keep(o.c, SHOP_COLORS), f: keep(o.f, SHOP_FACES), p: keep(o.p, SHOP_PROPS), s: [], po: keep(o.po, SHOP_POSES) };
   return withLock_(function () {
     const st = findStudent_(me, req.sid);
+    own.s = ownOf_(st.row).s;   // 단계는 능력치로만
+    const look = checkLook_(req.look || STARTER_LOOK, own) || checkLook_(STARTER_LOOK, own);
     const before = [st.row[ST.STAGE], st.row[ST.COLOR], st.row[ST.FACE], st.row[ST.PROP], st.row[ST.POSE]].join('/');
     saveLook_(st, look, own);
     staffLog_(me, '물건·모습 수정', st.id, before, [st.row[ST.STAGE], st.row[ST.COLOR], st.row[ST.FACE], st.row[ST.PROP], st.row[ST.POSE]].join('/'), '관리자 화면');

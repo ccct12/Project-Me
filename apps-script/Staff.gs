@@ -165,6 +165,8 @@ function aStudents_(req) {
         av.locked = r[ST.LOCK] instanceof Date && r[ST.LOCK] > now;
         av.days = days[id] || 0;
         av.last = timeOf_(r[ST.LAST]);
+        av.nickRaw = String(r[ST.NICK] || '').trim();
+        av.stats = statsOf_(id);
         return av;
       }),
   };
@@ -200,6 +202,7 @@ function aStudentSave_(req) {
   const enn = v.enn ? ennOf_(v.enn) : '';
   if (v.enn && !enn) fail_('BAD_INPUT', { field: '애니어그램(1~9, 예: 4 또는 4w5)' });
   const status = ['활성', '중지'].indexOf(v.status) >= 0 ? v.status : '활성';
+  const nick = String(v.nick == null ? '' : v.nick).replace(/\s+/g, ' ').trim().slice(0, 12);
 
   return withLock_(function () {
     const sh = sheet_(SHEETS.STUDENT);
@@ -214,6 +217,7 @@ function aStudentSave_(req) {
       sh.getRange(st.rowNum, ST.BIRTH + 1).setNumberFormat('@');
       sh.getRange(st.rowNum, 1, 1, 5).setValues([[st.id, name, birth, cls.id, status]]);
       sh.getRange(st.rowNum, ST.MBTI + 1, 1, 2).setValues([[mbti, enn]]);
+      if (v.nick !== undefined) sh.getRange(st.rowNum, ST.NICK + 1).setValue(safeText_(nick));
       forget_(SHEETS.STUDENT);
       staffLog_(me, '수강생 수정', st.id, String(old[ST.NAME]) + ' ' + String(old[ST.CLASS]) + ' ' + String(old[ST.MBTI]) + ' ' + String(old[ST.ENN]), name + ' ' + cls.id + ' ' + mbti + ' ' + enn + ' ' + status, '관리자 화면');
       return { id: st.id };
@@ -225,9 +229,11 @@ function aStudentSave_(req) {
     sh.getRange(rowNum, ST.BIRTH + 1).setNumberFormat('@');
     sh.getRange(rowNum, 1, 1, 5).setValues([[id, name, birth, cls.id, status]]);
     sh.getRange(rowNum, ST.GEMS + 1, 1, 2).setFormulas([studentFormulas_(rowNum)]);
-    sh.getRange(rowNum, ST.STAGE + 1, 1, 4).setValues([['스타터', '베이지', '기본', '']]);
+    sh.getRange(rowNum, ST.COLOR + 1, 1, 3).setValues([['베이지', '기본', '']]);
+    setStatFormulas_(sh, rowNum);
     sh.getRange(rowNum, ST.MBTI + 1, 1, 2).setValues([[mbti, enn]]);
     sh.getRange(rowNum, ST.FAIL + 1).setValue(0);
+    if (nick) sh.getRange(rowNum, ST.NICK + 1).setValue(safeText_(nick));
     forget_(SHEETS.STUDENT);
     staffLog_(me, '수강생 추가', id, '', name + ' ' + cls.id + ' ' + mbti + ' ' + enn, '관리자 화면');
     return { id: id };

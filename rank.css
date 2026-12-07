@@ -1,0 +1,36 @@
+/* PROJECT ME — 주간 랭킹 시상식 보드 (rank.js board). 크기는 .rank-wrap 너비 기준 cqw */
+.rank-wrap { container-type: inline-size; width: 100%; }
+.rank-board { --gold: #F4C430; --silver: #C9D1DA; --bronze: #D99A5B; position: relative; padding: 2.2cqw 3cqw 1.6cqw; color: #fff;
+  background: radial-gradient(120% 90% at 50% 0%, #4B3A86 0%, #2A2050 55%, #181232 100%); border-radius: 1.6cqw; overflow: hidden; font-family: inherit; }
+.rank-board::before { content: ''; position: absolute; inset: 0; background: radial-gradient(circle at 15% 20%, rgba(255,215,90,.18), transparent 30%), radial-gradient(circle at 85% 15%, rgba(255,140,200,.14), transparent 28%); pointer-events: none; }
+.rk-head { position: relative; text-align: center; margin-bottom: 1.4cqw; }
+.rk-head h2 { margin: 0; font-size: 5.2cqw; line-height: 1; letter-spacing: .5cqw; font-weight: 900; color: var(--gold); text-shadow: 0 .3cqw 0 #8A5A00, 0 .6cqw 1.6cqw rgba(0,0,0,.45); }
+.rk-head p { display: inline-block; margin: .9cqw 0 0; padding: .35cqw 1.4cqw; border-radius: 999px; background: rgba(255,255,255,.14); font-size: 1.35cqw; font-weight: 700; }
+.rk-head p b { color: var(--gold); }
+.rk-grid { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(2, auto); gap: 1.3cqw; }
+.rk-card { background: rgba(255,255,255,.96); color: #2B2620; border-radius: 1.2cqw; padding: 1cqw 1.1cqw 1.1cqw; box-shadow: 0 .5cqw 1.4cqw rgba(0,0,0,.35);
+  animation: rkIn .5s cubic-bezier(.2,.9,.3,1.2) both; animation-delay: calc(var(--i) * 90ms); }
+.rk-card.rk-mvp { background: linear-gradient(160deg, #FFF6D6, #FFE79A); outline: .25cqw solid var(--gold); }
+@keyframes rkIn { from { opacity: 0; transform: translateY(1.5cqw) scale(.96); } }
+.rk-card h3 { margin: 0 0 .7cqw; display: flex; align-items: baseline; gap: .6cqw; }
+.rk-card h3 span { font-size: 1.75cqw; font-weight: 900; }
+.rk-card h3 small { font-size: .95cqw; font-weight: 700; color: #8A8175; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rk-row { display: flex; align-items: center; gap: .6cqw; margin-top: .5cqw; min-height: 2.7cqw; }
+.rk-r1 { min-height: 5.6cqw; }
+.rk-medal { flex: none; display: grid; place-items: center; width: 2.4cqw; height: 2.4cqw; border-radius: 50%; font-style: normal; font-weight: 900; font-size: 1.3cqw; color: #fff; box-shadow: inset 0 -.2cqw 0 rgba(0,0,0,.2); }
+.rk-m1 { background: radial-gradient(circle at 35% 30%, #FFE680, #E2A400); width: 3cqw; height: 3cqw; font-size: 1.6cqw; }
+.rk-m2 { background: radial-gradient(circle at 35% 30%, #F4F7FA, #9AA5B1); }
+.rk-m3 { background: radial-gradient(circle at 35% 30%, #F2C49A, #B06B2E); }
+.rk-av { flex: none; width: 5.4cqw; height: 5.4cqw; border-radius: 50%; overflow: hidden; background: radial-gradient(circle at 50% 35%, #FFF7D6, #FFD66B); border: .25cqw solid var(--gold); position: relative; }
+.rk-av .pmc { position: absolute; left: 50%; top: 6%; width: 120%; transform: translateX(-50%); }
+.rk-av .pmc-shadow { display: none; }
+.rk-av canvas, .rk-av img { width: 100%; height: auto; display: block; }
+.rk-bar { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: space-between; gap: .5cqw; padding: .45cqw .9cqw; border-radius: 999px; font-size: 1.25cqw; }
+.rk-bar b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 800; }
+.rk-bar em { flex: none; font-style: normal; font-weight: 900; }
+.rk-r1 .rk-bar { background: linear-gradient(90deg, #FFE27A, #F4C430); font-size: 1.5cqw; padding: .6cqw 1cqw; }
+.rk-r2 .rk-bar { background: linear-gradient(90deg, #EEF2F6, #C9D1DA); }
+.rk-r3 .rk-bar { background: linear-gradient(90deg, #F6DCC2, #D99A5B); }
+.rk-empty .rk-bar { background: #F1EEE8; color: #B5ADA2; }
+.rk-none { margin: 1.5cqw 0; text-align: center; color: #A49B8F; font-weight: 700; font-size: 1.2cqw; }
+.rk-foot { position: relative; margin: 1.1cqw 0 0; text-align: center; font-size: 1cqw; color: rgba(255,255,255,.7); }

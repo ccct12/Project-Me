@@ -183,7 +183,7 @@
   }
 
   // ───────────────────────────── 탭 ─────────────────────────────
-  var TABS = { dash: renderDash, students: renderStudents, themes: renderThemes, settings: renderSettings };
+  var TABS = { dash: renderDash, students: renderStudents, mission: renderMission, themes: renderThemes, settings: renderSettings };
   function go(tab, noPush) {
     if (!TABS[tab]) tab = 'dash';
     S.tab = tab;
@@ -561,6 +561,8 @@
       h('dl', { class: 'kv' },
         h('dt', null, '반'), h('dd', null, className(s.classId)),
         h('dt', null, '아이디 / 비밀번호'), h('dd', null, s.name + ' / ' + s.birth + ' (생년월일)'),
+        h('dt', null, '별명 (모니터)'), h('dd', null, s.nickRaw || ('없음 → ' + RK.mask(s.name))),
+        h('dt', null, '단계 · 능력치'), h('dd', null, statLine(s)),
         h('dt', null, 'MBTI (참고)'), h('dd', null, s.realMbti || '미입력'),
         h('dt', null, '애니어그램 (참고)'), h('dd', null, s.realEnn ? s.realEnn + ' ' + (ENN_NAME[s.realEnn.charAt(0)] || '') : '미입력'),
         h('dt', null, '상태'), h('dd', null, s.status + (s.locked ? ' · 잠김' : '')),
@@ -829,8 +831,8 @@
   /** 수강생 추가·수정 (캐릭터 모습은 학생이 입구 태블릿 상점에서 꾸밈) */
   function studentForm(s) {
     var isNew = !s;
-    var v = s ? { id: s.id, name: s.name, birth: s.birth, classId: s.classId, mbti: s.realMbti || '', enn: s.realEnn || '', status: s.status }
-      : { name: '', birth: '', classId: (S.classes[0] || {}).id || '', mbti: '', enn: '', status: '활성' };
+    var v = s ? { id: s.id, name: s.name, birth: s.birth, classId: s.classId, mbti: s.realMbti || '', enn: s.realEnn || '', status: s.status, nick: s.nickRaw || '' }
+      : { name: '', birth: '', classId: (S.classes[0] || {}).id || '', mbti: '', enn: '', status: '활성', nick: '' };
     var preview = h('div', { class: 'ava-svg', style: 'width:130px;margin:0 auto' });
     var desc = h('p', { class: 'small muted', style: 'text-align:center;margin:4px 0 12px' });
     function paint() {
@@ -873,6 +875,7 @@
         h('label', { class: 'field' }, h('span', null, '이름'), h('input', { value: v.name, maxlength: 10, oninput: function (e) { v.name = e.target.value.replace(/\s/g, ''); paint(); } })),
         h('label', { class: 'field' }, h('span', null, '생년월일 6자리 (비밀번호)'), h('input', { value: v.birth, inputmode: 'numeric', maxlength: 6, placeholder: '990126', oninput: function (e) { e.target.value = e.target.value.replace(/\D/g, '').slice(0, 6); v.birth = e.target.value; paint(); } }))),
       h('label', { class: 'field' }, h('span', null, '반'), h('select', { onchange: function (e) { v.classId = e.target.value; } }, S.classes.map(function (k) { return h('option', { value: k.id, selected: k.id === v.classId }, k.name + ' (' + k.daysText + ')'); }))),
+      h('label', { class: 'field' }, h('span', null, '별명 (교육장 모니터·랭킹에 이름 대신 · 비우면 가운데를 가린 이름)'), h('input', { value: v.nick, maxlength: 12, placeholder: '예: 반짝별', oninput: function (e) { v.nick = e.target.value; } })),
       h('p', { class: 'small muted', style: 'margin:14px 0 4px' }, 'MBTI·애니어그램은 상담·참고용 기록이에요. 캐릭터 모습과는 관계없어요.'),
       h('div', { class: 'field' }, h('span', null, 'MBTI (참고)'), mbBox, h('button', { type: 'button', class: 'btn sm', style: 'margin-top:6px', onclick: function () { mb = '____'.split(''); v.mbti = ''; Array.prototype.forEach.call(mbBox.querySelectorAll('button'), function (b) { b.classList.remove('on'); }); paint(); } }, 'MBTI 지우기')),
       h('div', { class: 'field' }, h('span', null, '애니어그램 (참고)'), segOf([['', '모름']].concat([1, 2, 3, 4, 5, 6, 7, 8, 9].map(function (n) { return [String(n), n + ' ' + ENN_NAME[n]]; })), ennMain, function (x) { ennMain = x; ennWing = ''; drawWing(); syncEnn(); })),
@@ -973,6 +976,165 @@
     var add = (8 - d.getUTCDay()) % 7 || 7;
     if (d.getUTCDay() === 1) add = 0;
     return new Date(d.getTime() + add * 86400e3).toISOString().slice(0, 10);
+  }
+
+  // ───────────────────────────── 미션 · 능력치 · 랭킹 ─────────────────────────────
+  var RK = window.PMRank;
+  function statLine(s) {
+    var st = s.stats || [0, 0, 0, 0, 0], t = RK.tierIdx(st);
+    return RK.tierName(t) + ' · ' + RK.STATS.map(function (n, k) { return n + ' ' + st[k]; }).join(' · ');
+  }
+  function deltaText(d) { return RK.STATS.map(function (n, k) { return d[k] ? n + (d[k] > 0 ? ' +' : ' ') + d[k] : ''; }).filter(Boolean).join(' · '); }
+  function todayStart() { var t = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10); return new Date(t + 'T00:00:00+09:00').getTime(); }
+
+  function renderMission(c) {
+    S.ms = S.ms || { cls: (S.classes[0] || {}).id || '', mission: null, custom: [0, 0, 0, 0, 0], why: '', sel: {}, week: 'now' };
+    var M = S.ms;
+    var top = h('div'), rankBox = h('div');
+    add(c, [
+      h('div', { class: 'toolbar' }, h('div', { class: 'h1', style: 'margin:0;flex:1' }, '미션 · 랭킹')),
+      h('p', { class: 'small muted', style: 'margin:0 2px 12px' }, '미션을 고르고 한 아이들을 체크해 한 번에 능력치를 줘요. 5가지 능력치가 모두 기준치를 넘으면 단계(원석 → 연마 → 세공 → 광채 → 왕관)가 무료로 올라가요. 미션 목록은 시트 "미션목록" 탭에서 고쳐요.'),
+      top, h('div', { class: 'h2', style: 'margin-top:22px' }, '🏆 주간 랭킹'), rankBox]);
+    Promise.all([
+      S.cache.missions ? Promise.resolve(S.cache.missions) : api('aMissions', {}, true).then(function (r) { S.cache.missions = r; return r; }),
+      S.cache.students ? Promise.resolve(S.cache.students) : api('aStudents', {}, true).then(function (r) { S.cache.students = r; return r; })
+    ]).then(function (res) { if (c.isConnected) drawMission(top, res[0].missions || [], res[1].students || []); })
+      .catch(function (e) { top.appendChild(h('div', { class: 'empty-box' }, errText(e))); });
+    drawRank(rankBox);
+  }
+
+  function drawMission(box, missions, students) {
+    var M = S.ms;
+    clear(box);
+    var list = missions.filter(function (m) { return m.on; });
+    if (!M.mission && list.length) M.mission = list[0].name;
+    var cur = list.filter(function (m) { return m.name === M.mission; })[0];
+    var d = cur ? cur.d : M.custom;
+    // 반
+    var clsSeg = h('div', { class: 'seg' }, S.classes.map(function (k) {
+      return h('button', { type: 'button', class: M.cls === k.id ? 'on' : '', onclick: function () { M.cls = k.id; M.sel = {}; drawMission(box, missions, students); drawRank(box.parentNode.lastChild); } }, k.name);
+    }));
+    // 미션 프리셋
+    var msSeg = h('div', { class: 'seg ms-seg' }, list.map(function (m) {
+      return h('button', { type: 'button', class: M.mission === m.name ? 'on' : '', onclick: function () { M.mission = m.name; drawMission(box, missions, students); } },
+        h('b', null, m.name), h('small', null, deltaText(m.d) + (m.gem ? ' · 💎' + m.gem : '')));
+    }).concat([h('button', { type: 'button', class: M.mission === '' ? 'on' : '', onclick: function () { M.mission = ''; drawMission(box, missions, students); } }, h('b', null, '직접 입력'), h('small', null, '능력치를 직접'))]));
+    var customBox = null;
+    if (!cur) {
+      customBox = h('div', { class: 'card', style: 'margin-top:10px' },
+        h('div', { class: 'ms-custom' }, RK.STATS.map(function (n, k) {
+          return h('label', { class: 'field' }, h('span', null, n), h('input', { type: 'number', min: -20, max: 20, step: 1, value: M.custom[k] || 0, oninput: function (e) { M.custom[k] = Math.round(Number(e.target.value) || 0); } }));
+        })),
+        h('label', { class: 'field' }, h('span', null, '사유 (예: 특별 미션 · 정정)'), h('input', { maxlength: 60, value: M.why, oninput: function (e) { M.why = e.target.value; } })),
+        h('p', { class: 'small muted', style: 'margin:0' }, '빼려면 -2처럼 적어요. 기록을 줄이면 단계도 내려갈 수 있어요.'));
+    }
+    // 학생 (오늘 온 사람 먼저)
+    var t0 = todayStart();
+    var mine = students.filter(function (s) { return s.classId === M.cls && s.status === '활성'; })
+      .map(function (s) { return { s: s, today: (s.last || 0) >= t0 }; })
+      .sort(function (a, b) { return (b.today - a.today) || a.s.name.localeCompare(b.s.name, 'ko'); });
+    var countEl = h('b');
+    var goBtn = h('button', { class: 'btn primary', type: 'button' });
+    function sync() {
+      var n = Object.keys(M.sel).filter(function (k) { return M.sel[k]; }).length;
+      countEl.textContent = n + '명';
+      goBtn.disabled = !n;
+      goBtn.textContent = n ? n + '명에게 ' + (cur ? cur.name : '직접 입력') + ' 지급' : '아이들을 골라 주세요';
+    }
+    var grid = h('div', { class: 'ms-kids' }, mine.map(function (x) {
+      var s = x.s, st = s.stats || [0, 0, 0, 0, 0], t = RK.tierIdx(st);
+      var b = h('button', { type: 'button', class: 'ms-kid' + (M.sel[s.id] ? ' on' : '') + (x.today ? ' today' : ''), onclick: function () { M.sel[s.id] = !M.sel[s.id]; b.classList.toggle('on', !!M.sel[s.id]); sync(); } },
+        h('b', null, s.name), h('small', null, RK.tierName(t) + (x.today ? ' · 오늘 출석' : '')),
+        h('i', { class: 'ms-mini' }, st.map(function (v) { return h('span', { style: 'height:' + Math.min(100, Math.round(v / Math.max(3, RK.TIERS[Math.min(5, t + 1)][2]) * 100)) + '%' }); })));
+      return b;
+    }));
+    function pick(fn) { M.sel = {}; mine.forEach(function (x) { if (fn(x)) M.sel[x.s.id] = true; }); drawMission(box, missions, students); }
+    goBtn.onclick = function () {
+      var ids = Object.keys(M.sel).filter(function (k) { return M.sel[k]; });
+      var dd = cur ? cur.d : M.custom.slice();
+      if (!cur && !dd.some(function (v) { return v; })) { toast('능력치를 하나 이상 적어 주세요', true); return; }
+      if (!cur && !M.why.trim()) { toast('사유를 적어 주세요', true); return; }
+      var names = ids.map(function (id) { var s = students.find(function (x) { return x.id === id; }); return s ? s.name : id; });
+      confirmBox((cur ? cur.name : '직접 입력') + ' 지급', names.length + '명(' + names.slice(0, 3).join(', ') + (names.length > 3 ? ' 외 ' + (names.length - 3) + '명' : '') + ')에게 ' + deltaText(dd) + (cur && cur.gem ? ' · 보석 +' + cur.gem : '') + ' 를 기록해요.', '지급하기', function () {
+        var rid = newReqId();
+        var body = { sids: ids, reqId: rid };
+        if (cur) body.mission = cur.name; else { body.d = dd; body.reason = M.why.trim(); }
+        return api('aStatGive', body).then(function (r) {
+          // 화면 숫자 바로 갱신 (다음에 탭을 열면 서버 값으로)
+          ids.forEach(function (id) { var s = students.find(function (x) { return x.id === id; }); if (s) { s.stats = (s.stats || [0, 0, 0, 0, 0]).map(function (v, k) { return v + (dd[k] || 0); }); } });
+          var up = (r.tiers || []).filter(function (x) { var s = students.find(function (y) { return y.id === x.id; }); return s && x.tier > RK.tierIdx((s.stats || []).map(function (v, k) { return v - (dd[k] || 0); })); });
+          M.sel = {};
+          invalidate('students', 'rank');
+          drawMission(box, missions, students);
+          drawRank(box.parentNode.lastChild);
+          statUndoBar(rid, ids.length, cur ? cur.name : M.why, function () { invalidate('students', 'rank'); refresh(); });
+          if (up.length) toast('🎉 단계가 올라간 아이 ' + up.length + '명!');
+        });
+      });
+    };
+    add(box, [
+      h('div', { class: 'card' },
+        h('div', { class: 'field' }, h('span', null, '반'), clsSeg),
+        h('div', { class: 'field' }, h('span', null, '미션'), list.length ? msSeg : h('p', { class: 'small muted' }, '시트 "미션목록" 탭에 미션을 넣어 주세요. (아래 "직접 입력"은 바로 쓸 수 있어요)'), list.length ? null : msSeg),
+        customBox),
+      h('div', { class: 'toolbar', style: 'margin-top:14px' },
+        h('div', { class: 'h2', style: 'margin:0;flex:1' }, '받을 아이 ', countEl),
+        h('button', { class: 'btn sm', onclick: function () { pick(function (x) { return x.today; }); } }, '오늘 온 아이 전부'),
+        h('button', { class: 'btn sm', onclick: function () { pick(function () { return true; }); } }, '전체'),
+        h('button', { class: 'btn sm', onclick: function () { pick(function () { return false; }); } }, '해제')),
+      mine.length ? grid : h('div', { class: 'card empty-box' }, '이 반에 활성 수강생이 없어요.'),
+      h('div', { class: 'ms-go' }, goBtn)]);
+    sync();
+  }
+
+  /** 지급 직후 8초 '방금 지급 되돌리기' (같은 묶음을 반대 수로 기록 · 보너스 보석도) */
+  function statUndoBar(batch, n, label, done) {
+    var old = $('undo-bar'); if (old) old.remove();
+    var left = 8, txt = h('span'), btn = h('button', { class: 'btn sm', type: 'button' }, '방금 지급 되돌리기');
+    var bar = h('div', { class: 'undo-bar', id: 'undo-bar', role: 'status' }, txt, btn);
+    function label_() { txt.textContent = n + '명에게 ' + label + ' 기록했어요 · ' + left + '초'; }
+    label_();
+    document.body.appendChild(bar);
+    var iv = setInterval(function () { left--; if (left <= 0) { clearInterval(iv); bar.remove(); } else label_(); }, 1000);
+    btn.onclick = function () {
+      clearInterval(iv); btn.disabled = true; txt.textContent = '되돌리는 중…';
+      api('aStatUndo', { batch: batch }).then(function () { bar.remove(); toast('되돌렸어요 (능력치기록 탭에 "되돌림" 줄이 남아요)'); done(); })
+        .catch(function (e) { bar.remove(); toast(errText(e), true); });
+    };
+  }
+
+  function drawRank(box) {
+    var M = S.ms;
+    clear(box);
+    var board = h('div', { class: 'rank-wrap' }, h('div', { class: 'skel' }));
+    var wkSeg = h('div', { class: 'seg' });
+    var tvOn = h('button', { class: 'btn primary', type: 'button' }, '📺 모니터에 띄우기 (3분)');
+    var tvOff = h('button', { class: 'btn', type: 'button' }, '모니터에서 내리기');
+    add(box, h('div', { class: 'card' },
+      h('div', { class: 'field' }, h('span', null, '기간'), wkSeg),
+      board,
+      h('div', { class: 'row wrap', style: 'margin-top:12px;gap:8px' }, tvOn, tvOff,
+        h('span', { class: 'small muted' }, '모니터에는 실명 대신 별명이 나와요. 모니터 공개일(설정 탭) 전에는 띄워도 안 보여요.'))));
+    var week = M.week;
+    api('aRank', { classId: M.cls, week: week === 'now' ? 0 : week }, true).then(function (r0) {
+      // 처음엔 '이번 주' → 서버가 알려 준 현재 주차로 다시
+      var nowW = r0.rank.nowWeek;
+      if (week === 'now') { week = nowW; M.week = nowW; }
+      clear(wkSeg);
+      var opts = [];
+      for (var w = nowW; w >= Math.max(1, nowW - 5); w--) opts.push([w, w + '주차' + (w === nowW ? ' (이번 주)' : '')]);
+      opts.push([0, '전체 누적']);
+      opts.forEach(function (o) { wkSeg.appendChild(h('button', { type: 'button', class: o[0] === week ? 'on' : '', onclick: function () { M.week = o[0]; drawRank(box); } }, o[1])); });
+      return r0.rank.week === week ? r0 : api('aRank', { classId: M.cls, week: week }, true);
+    }).then(function (r) {
+      board.innerHTML = RK.board(r.rank, { small: true });
+    }).catch(function (e) { board.innerHTML = ''; board.appendChild(h('div', { class: 'empty-box' }, errText(e))); });
+    tvOn.onclick = function () {
+      tvOn.disabled = true;
+      api('sLive', { classId: M.cls, op: 'rank', week: M.week === 'now' ? 'now' : M.week, min: 3 }).then(function () { toast('모니터에 랭킹을 띄웠어요 (3분 뒤 자동으로 내려가요)'); })
+        .catch(function (e) { toast(errText(e), true); }).then(function () { tvOn.disabled = false; });
+    };
+    tvOff.onclick = function () { api('sLive', { classId: M.cls, op: 'rankEnd' }).then(function () { toast('내렸어요'); }).catch(function (e) { toast(errText(e), true); }); };
   }
 
   // ───────────────────────────── 설정 ─────────────────────────────
@@ -1246,8 +1408,8 @@
     M = {
       me: { id: 'nowon', name: '최진우', role: '총괄', classes: [] },
       classes: [
-        { id: 'C01', name: '월수반', start: addD(-3), end: addD(240), days: [1, 3], daysText: '월·수', cap: 0, memo: '' },
-        { id: 'C02', name: '화목반', start: addD(-3), end: addD(240), days: [2, 4], daysText: '화·목', cap: 0, memo: '' }
+        { id: 'C01', name: '월수반', start: addD(-24), end: addD(240), days: [1, 3], daysText: '월·수', cap: 0, memo: '' },
+        { id: 'C02', name: '화목반', start: addD(-24), end: addD(240), days: [2, 4], daysText: '화·목', cap: 0, memo: '' }
       ],
       prices: { color: 10, face: 10, prop: 20, lv2: 60, lv3: 120 }, gemRule: { attend: 10, first: 10, early: '3,2,1' },
       schedule: [{ slot: '아침', name: '아침 수업', start: '10:00', end: '12:00' }, { slot: '저녁', name: '저녁 수업', start: '19:30', end: '21:30' }],
@@ -1259,10 +1421,29 @@
         var look = { stage: lv, color: i % 3 ? COL[i % 6] : '00_plain', face: i % 4 ? MB[i] : 'BASIC', prop: lv === 'lv0' ? '' : ['e1_journal', 'e5_loupe', 'e7_gem', 'e9_sprout'][i % 4] };
         var own = { c: look.color === '00_plain' ? [] : [look.color], f: look.face === 'BASIC' ? [] : [look.face], p: look.prop ? [look.prop] : [], s: ['lv0', 'lv1', 'lv2', 'lv3'].slice(0, Number(lv.charAt(2)) + 1) };
         var gems = 12 + (i * 23) % 90;
-        return { id: 'S' + ('00' + (i + 1)).slice(-3), name: n, birth: String(990000 + ((i % 12) + 1) * 100 + 10 + i).slice(-6), realMbti: i === 4 ? '' : MB[i], realEnn: i === 4 ? '' : String((i % 9) + 1), look: look, own: own, gems: gems, earned: gems + 40, spent: 40, status: i === 9 ? '중지' : '활성', classId: i % 2 ? 'C02' : 'C01', locked: i === 5, days: 3 + i % 5, last: Date.now() - i * 3600e3 };
+        return { id: 'S' + ('00' + (i + 1)).slice(-3), nickRaw: i % 3 === 1 ? '' : ['반짝별', '꼬마곰', '하늘빛', '민트초코', '햇살이', '구름빵'][i % 6], name: n, birth: String(990000 + ((i % 12) + 1) * 100 + 10 + i).slice(-6), realMbti: i === 4 ? '' : MB[i], realEnn: i === 4 ? '' : String((i % 9) + 1), look: look, own: own, gems: gems, earned: gems + 40, spent: 40, status: i === 9 ? '중지' : '활성', classId: i % 2 ? 'C02' : 'C01', locked: i === 5, days: 3 + i % 5, last: Date.now() - i * 3600e3 };
       }),
       arrived: ['S003', 'S001', 'S007']
     };
+    // 미리보기 능력치 기록 (반 시작 = 24일 전 → 4주차)
+    M.statLog = [];
+    M.students.forEach(function (st, i) {
+      var many = [0, 3, 5, 8, 12, 2][i % 6];
+      for (var k = 0; k < many * 2; k++) {
+        var m = RK.MISSIONS[(i + k) % RK.MISSIONS.length];
+        M.statLog.push({ id: st.id, date: addD(-24 + Math.min(24, Math.floor(k * 24 / Math.max(1, many * 2)) + (i % 3))), d: m.d.slice(), batch: 'seed' });
+      }
+    });
+    M.syncStats = function () {
+      var tot = RK.totals(M.statLog);
+      M.students.forEach(function (st) {
+        st.stats = tot[st.id] || [0, 0, 0, 0, 0];
+        var t = RK.tierIdx(st.stats);
+        st.look.stage = 'lv' + t; if (!t) st.look.prop = ''; else if (!st.look.prop) st.look.prop = 'e7_gem';
+        st.nick = RK.display({ name: st.name, nick: st.nickRaw });
+      });
+    };
+    M.syncStats();
     return M;
   }
   function mockShop() {
@@ -1286,6 +1467,25 @@
       r.schedule = D.schedule;
     }
     else if (a === 'sLive') r = Object.assign(r, mockLiveAct(b, D));
+    else if (a === 'aMissions') { r.missions = RK.MISSIONS; r.stats = RK.STATS; }
+    else if (a === 'aStatGive') {
+      D.reqs = D.reqs || {};
+      if (D.reqs[b.reqId]) r.dup = true;
+      else {
+        var mm = b.mission ? RK.MISSIONS.filter(function (x) { return x.name === b.mission; })[0] : { d: b.d, gem: 0 };
+        b.sids.forEach(function (id) { D.statLog.push({ id: id, date: t, d: mm.d.slice(), batch: b.reqId }); if (mm.gem) D.students.find(function (s) { return s.id === id; }).gems += mm.gem; });
+        D.reqs[b.reqId] = 1; D.syncStats();
+      }
+      r.batch = b.reqId; r.tiers = b.sids.map(function (id) { var s0 = D.students.find(function (s) { return s.id === id; }); return { id: id, tier: RK.tierIdx(s0.stats) }; });
+    } else if (a === 'aStatUndo') {
+      var mine = D.statLog.filter(function (x) { return x.batch === b.batch; });
+      if (D.statLog.some(function (x) { return x.batch === 'undo-' + b.batch; })) return delay(Promise.reject(err('ALREADY')));
+      mine.forEach(function (x) { D.statLog.push({ id: x.id, date: t, d: x.d.map(function (v) { return -v; }), batch: 'undo-' + b.batch }); });
+      D.syncStats(); r.n = mine.length;
+    } else if (a === 'aRank') {
+      var kc = D.classes.find(function (k) { return k.id === (b.classId || 'C01'); }) || D.classes[0];
+      r.rank = RK.rankOf(D.students.filter(function (s) { return s.classId === kc.id && s.status === '활성'; }), D.statLog, kc.start, Number(b.week) || 0, { id: kc.id, name: kc.name });
+    }
     else if (a === 'aDash') {
       r.date = t;
       r.classes = D.classes.map(function (k) {
@@ -1310,7 +1510,7 @@
     else if (a === 'aLookReset') { D.students.find(function (s) { return s.id === b.sid; }).look = { stage: 'lv0', color: '00_plain', face: 'BASIC', prop: '' }; }
     else if (a === 'aStudentSave') {
       var v = b.student;
-      if (v.id) Object.assign(D.students.find(function (s) { return s.id === v.id; }), v, { realMbti: v.mbti, realEnn: v.enn });
+      if (v.id) Object.assign(D.students.find(function (s) { return s.id === v.id; }), v, { realMbti: v.mbti, realEnn: v.enn, nickRaw: v.nick || '' });
       else { D.students.push(Object.assign({ id: 'S' + (D.students.length + 1), look: { stage: 'lv0', color: '00_plain', face: 'BASIC', prop: '' }, own: { c: [], f: [], p: [], s: ['lv0'] }, gems: 0, earned: 0, spent: 0, days: 0, locked: false, last: 0, realMbti: v.mbti, realEnn: v.enn }, v)); }
     } else if (a === 'aStudentAct') {
       var s2 = D.students.find(function (s) { return s.id === b.sid; });
@@ -1358,6 +1558,11 @@
     } else if (b.op === 'spotEnd') { if (o.spot) o.spot.until = Math.min(o.spot.until, now); }
     else if (b.op === 'notice') o.notice = { text: String(b.text).slice(0, 60), at: now, until: b.min ? now + b.min * 60000 : now + 12 * 3600e3 };
     else if (b.op === 'noticeEnd') { if (o.notice) o.notice.until = now; }
+    else if (b.op === 'rank') {
+      var kc2 = D.classes.find(function (k) { return k.id === (b.classId || 'C01'); }) || D.classes[0];
+      var wk = b.week === 'now' ? Math.max(1, RK.weekNo(kc2.start, todayKey())) : Number(b.week) || 0;
+      o.rank = { at: now, until: now + (b.min || 3) * 60000, data: RK.rankOf(D.students.filter(function (s) { return s.classId === kc2.id && s.status === '활성'; }), D.statLog, kc2.start, wk, { id: kc2.id, name: kc2.name }) };
+    } else if (b.op === 'rankEnd') { if (o.rank) o.rank.until = Math.min(o.rank.until, now); }
     else if (b.op === 'bonus') {
       var who = D.arrived.filter(function (id) { var st2 = D.students.find(function (s) { return s.id === id; }); return st2 && st2.classId === b.classId; });
       who.forEach(function (id) { D.students.find(function (s) { return s.id === id; }).gems += b.amount; });

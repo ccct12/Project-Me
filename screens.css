@@ -615,3 +615,37 @@ img.ico { display: inline-block; height: 1.15em; width: auto; vertical-align: -.
 .ks-warn { position: absolute; left: 50%; bottom: 44px; transform: translateX(-50%); z-index: 5; margin: 0; padding: 12px 22px; border-radius: 14px; background: #F97316; color: #fff; font-weight: 900; font-size: 18px; box-shadow: 0 6px 18px rgba(0,0,0,.3); white-space: nowrap; }
 .ks-warn[hidden] { display: none; }
 @media (orientation: landscape) and (max-height: 560px) { .ks-notme { font-size: 11px; } .ks-warn { font-size: 15px; padding: 9px 16px; bottom: 30px; } }
+
+/* 주간 랭킹 시상식 (모니터 전체 화면) */
+.rank-ov { position: absolute; inset: 0; z-index: 3400; display: grid; place-items: center; padding: 1.6cqw 4cqw; background: rgba(12,8,28,.82); animation: rkFade .4s ease both; }
+.rank-ov[hidden] { display: none; }
+.rank-ov .rank-wrap { width: min(100%, 158cqh); }
+.rank-x { position: absolute; right: 1.2cqw; top: 1.2cqw; width: 3cqw; height: 3cqw; border: 0; border-radius: 50%; background: rgba(255,255,255,.18); color: #fff; font-size: 1.4cqw; font-weight: 900; opacity: .35; }
+.rank-x:hover, .rank-x:focus-visible { opacity: 1; }
+@keyframes rkFade { from { opacity: 0; } }
+/* 모니터 공개일 전: 로고 화면 */
+.stage-veil { position: absolute; inset: 0; z-index: 3600; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .6cqw; background: radial-gradient(circle at 50% 40%, #3A3128, #1B1712); color: #fff; }
+.stage-veil[hidden] { display: none; }
+.veil-brand { margin: 0; font-size: 6cqw; font-weight: 900; letter-spacing: .4cqw; color: #FFC21A; }
+.veil-slogan { margin: 0; font-size: 1.8cqw; font-style: italic; opacity: .8; }
+.veil-date { margin: 2cqw 0 0; font-size: 1.4cqw; opacity: .6; }
+
+/* 상점: 5대 능력치 막대 (다음 단계 기준치까지) */
+.ks-stats { width: 100%; display: grid; gap: 4px; margin: 2px 0 8px; }
+.ks-st { display: grid; grid-template-columns: 48px 1fr 54px; align-items: center; gap: 8px; font-size: 14px; font-weight: 800; color: var(--ink); }
+.ks-st > i { height: 12px; border-radius: 999px; background: #EADFC8; overflow: hidden; }
+.ks-st > i > i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #7AC77F, #34A853); }
+.ks-st b { text-align: right; font-size: 15px; }
+.ks-st b small { font-size: 11px; color: var(--ink-2); font-weight: 700; }
+.ks-st.low span { color: #E8590C; }
+.ks-st.low > i > i { background: linear-gradient(90deg, #FFB45C, #F97316); }
+.ks-st.full > i > i { background: linear-gradient(90deg, #FFD95C, #F4B400); }
+@media (orientation: landscape) and (max-height: 820px) {
+  .ks-stats { gap: 2px; margin-bottom: 6px; }
+  .ks-st { font-size: 12.5px; grid-template-columns: 42px 1fr 48px; }
+  .ks-st > i { height: 10px; }
+  .ks-st b { font-size: 13px; }
+}
+/* 능력치 막대가 들어간 뒤: 캐릭터는 남은 높이에 맞춰 줄어듦 (자세 버튼을 덮지 않게) */
+.ks-av { overflow: hidden; }
+.ks-av .pmc { width: auto; height: 100%; max-width: 100%; aspect-ratio: 512 / 640; }

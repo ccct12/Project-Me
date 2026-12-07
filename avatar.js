@@ -23,7 +23,10 @@
   var BDAY = C5.anchorsBday || {};   // 생일 전용 그림의 표정 좌표 (tools/face_anchors_birthday_512x640.json)
   var IMG = global.PM_IMG_BASE || 'img/';
   var STARTER = { stage: 'lv0', color: '00_plain', face: 'BASIC', prop: '', pose: '' };
-  var STAGE_NAME = { lv0: '스타터', lv1: 'Lv1', lv2: 'Lv2', lv3: 'Lv3' };
+  var STAGE_NAME = { lv0: '스타터', lv1: '원석', lv2: '연마', lv3: '세공', lv4: '광채', lv5: '왕관' };
+  // 그림이 있는 단계. 광채(lv4)·왕관(lv5) 그림이 오면 여기에 추가 → 그 전에는 세공(lv3) 그림으로 그림
+  var ART = { lv0: 1, lv1: 1, lv2: 1, lv3: 1 };
+  function artStage(st) { var n = Number(String(st).charAt(2)) || 0; for (; n > 0; n--) if (ART['lv' + n]) return 'lv' + n; return 'lv0'; }
   var FREE_POSES = ['idle', 'happy', 'sit', 'wave', 'walk'];
   var SHOW_POSES = ['peace', 'heart', 'hero', 'dance'];
   var POSES = FREE_POSES.concat(SHOW_POSES);
@@ -60,7 +63,7 @@
   function lookOf(av) {
     var l = (av && av.look) || {};
     var o = {
-      stage: /^lv[0-3]$/.test(l.stage) ? l.stage : 'lv0',
+      stage: /^lv[0-5]$/.test(l.stage) ? artStage(l.stage) : 'lv0',
       color: C5.colors[l.color] ? l.color : '00_plain',
       face: C5.faces.indexOf(l.face) >= 0 ? l.face : 'BASIC',
       prop: C5.props[l.prop] ? l.prop : '',

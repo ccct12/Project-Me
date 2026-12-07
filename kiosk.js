@@ -230,11 +230,12 @@
 
   // ───────────────────────────── 보석 상점 ─────────────────────────────
   var C5 = A.C5;
+  var RK = window.PMRank;
   var TABS = [
     { k: 'color', t: '모자 색', n: 13, ico: 'shop_hat' },
     { k: 'face', t: '표정', n: 16, ico: 'shop_face' },
     { k: 'prop', t: '손 소품', n: 9, ico: 'shop_prop' },
-    { k: 'stage', t: '승급', n: 3, ico: 'shop_level' },
+    { k: 'stage', t: '단계', n: 6, ico: 'shop_level' },
     { k: 'pose', t: '포즈', n: 4, ico: 'shop_pose' }
   ];
   var POSE_NAMES = { idle: '기본', happy: '만세', sit: '착석', wave: '인사', walk: '걷기', peace: '✌️ 브이', heart: '🫶 하트', hero: '🦸 히어로', dance: '🎵 댄스' };
@@ -298,20 +299,32 @@
     if (kind === 'pose') return id === '' || (o.po || []).indexOf(id) >= 0;
     return false;
   }
-  function priceOf(st, kind, id) { return st.price && st.price[id] != null ? st.price[id] : kind === 'stage' ? st.prices[id] : st.prices[kind]; }
+  function priceOf(st, kind, id) { return st.price && st.price[id] != null ? st.price[id] : st.prices[kind]; }
   function onSale(st, id) { return !st.sale || st.sale[id] !== false; }
-  function topStage(st) { return ['lv3', 'lv2', 'lv1'].find(function (x) { return st.own.s.indexOf(x) >= 0; }) || 'lv0'; }
+  function statOf(st) { return st.stat || RK.info([0, 0, 0, 0, 0]); }
+  function topStage(st) { return 'lv' + statOf(st).tier; }
 
-  /** 다음 목표(승급)까지 남은 보석 — 상점 위 진행 막대 */
+  /** 다음 단계까지 — 상점 위 진행 막대 (5가지 중 가장 모자란 능력치 기준) */
   function goalOf(st) {
-    var top = topStage(st);
-    if (top === 'lv3') return { pct: Math.round(st.collect.have / Math.max(1, st.collect.total) * 100), html: '🏆 <b>Lv3 완성!</b> 이제 전부 모으기에 도전' };
-    var next = { lv0: 'lv1', lv1: 'lv2', lv2: 'lv3' }[top];
-    var cost = next === 'lv1' ? st.prices.prop : priceOf(st, 'stage', next);
-    var label = next === 'lv1' ? '첫 손 소품 → Lv1' : (next === 'lv2' ? 'Lv2' : 'Lv3');
-    var need = Math.max(0, cost - st.gems);
-    var pct = Math.min(100, Math.round(st.gems / Math.max(1, cost) * 100));
-    return { pct: pct, html: need ? '다음 목표 <b>' + label + '</b>까지 💎 <b>' + need + '</b>개' : '💎 <b>' + label + '</b> 지금 살 수 있어요!' };
+    var s = statOf(st), nx = s.next;
+    if (!nx) return { pct: 100, html: '👑 <b>왕관 단계 완성!</b> 최고 단계예요' };
+    var prev = s.tiers[s.tier].need, low = Math.min.apply(null, s.stats);
+    var pct = Math.max(0, Math.min(100, Math.round((low - prev) / Math.max(1, nx.need - prev) * 100)));
+    var most = 0, who = [];
+    nx.short.forEach(function (v, k) { if (v > most) { most = v; who = [s.names[k]]; } else if (v && v === most) who.push(s.names[k]); });
+    var lack = nx.short.filter(function (v) { return v > 0; }).length;
+    return { pct: pct, html: '다음 단계 <b>' + nx.name + '</b>까지 · ' + (lack <= 2 ? who.join('·') + ' <b>' + most + 'P</b> 더!' : '능력치 ' + lack + '가지를 더 모아요') };
+  }
+  /** 왼쪽 아래 5대 능력치 막대 (다음 단계 기준치까지) */
+  function drawStats(st) {
+    var s = statOf(st), nx = s.next, prev = s.tiers[s.tier].need;
+    var low = Math.min.apply(null, s.stats);
+    $('ks-stats').innerHTML = s.names.map(function (nm, k) {
+      var v = s.stats[k], goal = nx ? nx.need : v;
+      var pct = nx ? Math.max(0, Math.min(100, Math.round((v - prev) / Math.max(1, goal - prev) * 100))) : 100;
+      var cls = nx && v === low && v < goal ? ' low' : v >= goal ? ' full' : '';
+      return '<div class="ks-st' + cls + '"><span>' + nm + '</span><i><i style="width:' + pct + '%"></i></i><b>' + v + (nx ? '<small>/' + goal + '</small>' : '') + '</b></div>';
+    }).join('');
   }
 
   /** 고른 물건을 지금 모습에 입혀 본 모습 */
@@ -319,7 +332,7 @@
     var lk = Object.assign({}, st.look);
     if (kind === 'color') lk.color = id;
     if (kind === 'face') lk.face = id;
-    if (kind === 'prop') { lk.prop = id; if (lk.stage === 'lv0') lk.stage = topStage(st) === 'lv0' ? 'lv1' : topStage(st); }
+    if (kind === 'prop') { lk.prop = id; if (lk.stage === 'lv0') lk.stage = 'lv1'; }
     if (kind === 'stage') { lk.stage = id; if (id === 'lv0') lk.prop = ''; else if (!lk.prop) lk.prop = st.own.p[0] || 'e7_gem'; }
     if (kind === 'pose') lk.pose = id;
     return lk;
@@ -328,7 +341,8 @@
   function drawShop() {
     var sh = S.shop, st = sh.st;
     $('ks-name').textContent = st.name;
-    $('ks-stage').textContent = A.stageName(st.look.stage) + (st.look.stage === 'lv0' ? ' (개강 기본)' : '');
+    $('ks-stage').textContent = RK.tierName(statOf(st).tier) + ' 단계' + (statOf(st).tier ? '' : ' (개강 기본)');
+    drawStats(st);
     $('ks-gems').textContent = st.gems;
     var rate = Math.round(st.collect.have / Math.max(1, st.collect.total) * 100);
     $('ks-rate').textContent = rate + '%';
@@ -360,11 +374,11 @@
     }).filter(function (it) { return !(it.lock === '지금은 안 팔아요' && sh.tab !== 'stage'); }).forEach(function (it) {
       var b = document.createElement('button');
       b.type = 'button';
-      var have = owned(st, it.kind, it.id);
+      var have = it.kind === 'stage' ? it.tier !== 'next' : owned(st, it.kind, it.id);
       var wearing = it.wearing;
       b.className = 'ks-item' + (have ? ' have' : '') + (wearing ? ' wearing' : '') + (sh.sel && sh.sel.kind === it.kind && sh.sel.id === it.id ? ' sel' : '') + (it.lock ? ' lock' : '');
       b.innerHTML = '<span class="ks-thumb">' + it.thumb + '</span><span class="ks-iname">' + A.esc(it.name) + '</span>' +
-        '<span class="ks-price">' + (wearing ? '착용 중' : have ? '보유' : it.lock ? '🔒 ' + A.esc(it.lock) : '💎 ' + it.price) + '</span>';
+        '<span class="ks-price">' + (it.tier ? (it.tier === 'now' ? '지금 단계' : it.tier === 'past' ? '지나옴 ✓' : '🔒 능력치로 열림') : wearing ? '착용 중' : have ? '보유' : it.lock ? '🔒 ' + A.esc(it.lock) : '💎 ' + it.price) + '</span>';
       b.addEventListener('click', function () { choose(it); });
       box.appendChild(b);
     });
@@ -380,25 +394,25 @@
     });
     if (tab === 'prop') return PROPS.map(function (id) {
       var tl = trialOf(st, 'prop', id);
-      return { kind: 'prop', id: id, name: A.propName(id), price: st.prices.prop, wearing: L.stage !== 'lv0' && L.prop === id, thumb: A.svg({ look: tl }, { res: 220, pose: A.propPose(tl) }) };
+      return { kind: 'prop', id: id, name: A.propName(id), price: st.prices.prop, wearing: L.stage !== 'lv0' && L.prop === id, lock: statOf(st).tier ? '' : '원석 단계부터',
+        thumb: A.svg({ look: tl }, { res: 220, pose: A.propPose(tl) }) };
     });
     if (tab === 'pose') return [''].concat(A.SHOW_POSES).map(function (id) {
       return { kind: 'pose', id: id, name: id ? A.poseName(id) : '기본 (해제)', price: 0, wearing: (L.pose || '') === id,
         thumb: A.svg({ look: trialOf(st, 'pose', id) }, { pose: id || 'idle', res: 220 }) };
     });
-    var need = { lv1: '손 소품을 처음 사면 열려요', lv2: 'Lv1 먼저', lv3: 'Lv2 먼저' };
-    return ['lv0', 'lv1', 'lv2', 'lv3'].map(function (id, i) {
-      var have = owned(st, 'stage', id);
-      var prev = i <= 1 ? true : owned(st, 'stage', ['lv0', 'lv1', 'lv2'][i - 1]);
-      var lock = !have && (id === 'lv1' || !prev) ? need[id] : '';
-      return { kind: 'stage', id: id, name: id === 'lv0' ? '스타터 (천 모자)' : id === 'lv1' ? 'Lv1 보석 모자' : id === 'lv2' ? 'Lv2 스카프·가방' : 'Lv3 망토·고글', price: st.prices[id] || 0, wearing: L.stage === id, lock: lock,
-        thumb: A.svg({ look: trialOf(st, 'stage', id) }, { res: 220, pose: A.propPose(trialOf(st, 'stage', id)) }) };
+    // 단계: 사지 않음 — 5대 능력치가 모두 기준치를 넘으면 무료로 (미리 보기만 가능)
+    var s = statOf(st);
+    return s.tiers.map(function (t, i) {
+      return { kind: 'stage', id: t.code, name: t.name + (i ? ' · 모두 ' + t.need + 'P' : ' (개강 기본)'), price: 0, wearing: i === s.tier,
+        tier: i <= s.tier ? (i === s.tier ? 'now' : 'past') : 'next',
+        thumb: A.svg({ look: trialOf(st, 'stage', t.code) }, { res: 220, pose: A.propPose(trialOf(st, 'stage', t.code)) }) };
     });
   }
 
   function choose(it) {
     var sh = S.shop, st = sh.st;
-    if (it.lock) { toast(it.lock === '손 소품을 처음 사면 열려요' ? '손 소품을 하나 사면 Lv1 보석 모자로 바뀌어요!' : it.lock === '지금은 안 팔아요' ? it.lock : it.lock + ' 열어야 해요.'); return; }
+    if (it.lock) { toast(it.lock === '원석 단계부터' ? '손 소품은 원석 단계부터 들 수 있어요 · 능력치를 모두 3P씩 모아요!' : it.lock === '지금은 안 팔아요' ? it.lock : it.lock + ' 열어야 해요.'); return; }
     sh.sel = { kind: it.kind, id: it.id };
     sh.trial = trialOf(st, it.kind, it.id);
     // 포즈를 고르면 그 포즈로, 소품·승급을 고르면 소품이 제일 잘 보이는 기본 자세로
@@ -441,7 +455,15 @@
       tip.innerHTML = descHtml(st.look) + propHint;
       return;
     }
-    var it = sh.sel, have = owned(st, it.kind, it.id), price = priceOf(st, it.kind, it.id);
+    var it = sh.sel;
+    if (it.kind === 'stage') {   // 단계는 사는 게 아니라 능력치로 열림
+      var ti = Number(it.id.charAt(2)), s = statOf(st);
+      tip.innerHTML = '<span>미리 보는 중</span> · ' + A.esc(RK.tierName(ti)) + ' 단계' + (ti > 3 ? ' <em class="ks-hint">새 옷 그림은 곧 나와요</em>' : '');
+      btn.disabled = true; btn.className = 'ks-buy wear';
+      btn.textContent = ti === s.tier ? '지금 단계예요' : ti < s.tier ? '이미 지나온 단계예요' : '능력치 5가지가 모두 ' + s.tiers[ti].need + 'P면 열려요 (무료)';
+      return;
+    }
+    var have = owned(st, it.kind, it.id), price = priceOf(st, it.kind, it.id);
     var same = JSON.stringify(lk) === JSON.stringify(st.look) || (it.kind === 'pose' && (st.look.pose || '') === it.id);
     tip.innerHTML = '<span>미리 입어 보는 중</span> · ' + descHtml(lk) + propHint;
     if (sh.busy) { btn.disabled = true; btn.className = 'ks-buy busy'; btn.textContent = '처리 중…'; return; }

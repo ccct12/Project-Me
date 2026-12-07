@@ -320,3 +320,24 @@ img.ico { display: inline-block; height: 1.15em; width: auto; vertical-align: -.
 .undo-bar .btn { background: #FFC21A; color: #2B2620; border: 0; white-space: nowrap; }
 .lock-card { border: 2px solid #F87171; background: #FFF5F5; margin-bottom: 12px; }
 .lock-card .row { gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+
+/* 미션 · 랭킹 */
+.ms-seg button { height: auto; min-height: 52px; padding: 6px 12px; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; text-align: left; }
+.ms-seg button small { font-size: 11.5px; font-weight: 600; color: var(--ink-2); }
+.ms-custom { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+.ms-custom input { width: 100%; }
+.ms-kids { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 8px; }
+.ms-kid { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-height: 64px; padding: 10px 40px 10px 12px; border-radius: 12px; border: 2px solid var(--line); background: #fff; text-align: left; }
+.ms-kid b { font-size: 15px; }
+.ms-kid small { font-size: 11.5px; color: var(--ink-2); font-weight: 600; }
+.ms-kid.today { border-color: #CDE8D2; }
+.ms-kid.on { background: var(--yellow-3); border-color: var(--yellow); box-shadow: 0 0 0 2px var(--yellow) inset; }
+.ms-kid.on::after { content: '✓'; position: absolute; right: 10px; top: 8px; font-weight: 900; color: #8A6500; }
+.ms-mini { position: absolute; right: 10px; bottom: 10px; display: flex; align-items: flex-end; gap: 2px; height: 22px; }
+.ms-mini span { width: 4px; min-height: 2px; border-radius: 2px; background: #6DBE75; }
+.ms-go { position: sticky; bottom: 0; padding: 12px 0 calc(12px + env(safe-area-inset-bottom, 0px)); background: linear-gradient(transparent, var(--bg) 30%); display: flex; justify-content: flex-end; }
+.ms-go .btn { min-width: 220px; min-height: 48px; font-size: 16px; }
+@media (max-width: 560px) { .ms-custom { grid-template-columns: repeat(3, 1fr); } .ms-go .btn { width: 100%; } }
+/* 휴대폰(아래 메뉴): 지급 버튼이 메뉴 위에 오게 */
+@media (max-width: 959px) { .ms-go { bottom: calc(64px + var(--safe-b, 0px)); } }
+@media (orientation: landscape) and (max-height: 560px) and (min-width: 560px) { .ms-go { bottom: 0; } }
