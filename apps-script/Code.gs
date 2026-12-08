@@ -138,12 +138,23 @@ function kRoster_(req) {
   };
 }
 
-/** 출석: 이름(아이디) + 생년월일 6자리(비밀번호). 하루 한 번. */
+/** 출석: 이름(아이디, 직접 입력) + 생년월일 6자리(비밀번호). 하루 한 번.
+ *  req.name: 이 반의 활성 수강생 중 이름이 같은 사람(띄어쓰기 무시). 동명이인은 생년월일이 맞는 사람.
+ *  (예전 방식 req.sid도 받음) */
 function kCheckin_(req, s) {
   const me = staffAuth_(req, true);
-  const sid = String(req.sid || '').trim();
   const pin = String(req.pin || '').trim();
   if (!/^\d{6}$/.test(pin)) fail_('AUTH_FAIL');
+  let sid = String(req.sid || '').trim();
+  if (!sid) {
+    const name = normName_(req.name);
+    if (!name) fail_('NAME_NOT_FOUND');
+    const cls = pickClass_(me, req.classId);
+    const same = classStudents_(cls.id).filter(function (r) { return String(r[ST.STATUS]).trim() === '활성' && normName_(r[ST.NAME]) === name; });
+    if (!same.length) fail_('NAME_NOT_FOUND');
+    const hit = same.filter(function (r) { return birthOf_(r[ST.BIRTH]) === pin; })[0];
+    sid = String((hit || same[0])[ST.ID]).trim();   // 아무도 안 맞으면 첫 사람에게 틀린 횟수를 셈
+  }
   return withLock_(function () {
     const st = findStudent_(me, sid);
     const r = st.row;
@@ -219,14 +230,17 @@ function sStage_(req) {
   const date = todayKST_();
   // 모니터에는 실명 대신 별명(없으면 가운데를 가린 이름) · 반 정원(전체 인원)은 보내지 않음
   const arrived = todayArrivals_(cls.id, date).map(function (a) { a.name = a.nick || maskName_(a.name); delete a.nick; return a; });
+  // 모니터 공개(첫 달 적응 기간 보호): '모니터공개일'이 비어 있으면 숨김. 날짜면 그날부터, '공개'라고 쓰면 바로 공개
   const open = String(getSettings_()['모니터공개일'] || '').trim();
+  const isDay = /^\d{4}-\d{2}-\d{2}$/.test(open);
+  const shown = open === '공개' || (isDay && date >= open);
   const out = {
     date: date,
     now: Date.now(),
     cls: { id: cls.id, name: cls.name, daysText: cls.daysText, isClassDay: isClassDay_(cls, date) },
     theme: themeFor_(cls.id, date),
-    hidden: /^\d{4}-\d{2}-\d{2}$/.test(open) && date < open ? open : '',
-    arrivals: arrived,
+    hidden: shown ? '' : isDay ? open : 'off',
+    arrivals: shown ? arrived : [],   // 숨김 동안에는 누가 왔는지도 보내지 않음
     schedule: classSchedule_(cls),
     live: liveOf_(cls.id),
   };

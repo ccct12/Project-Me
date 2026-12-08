@@ -1,9 +1,9 @@
 /* PROJECT ME — 입구 태블릿 출석 + 보석 상점
- * 이름 누르기(아이디) → 생년월일 6자리(비밀번호) → 출석 완료 (캐릭터와 한마디) → 💎 보석 상점(본인만, 10분)
- * 이미 출석한 사람도 이름을 누르고 인증번호를 넣으면 상점에 들어갈 수 있습니다.
+ * 출석 로그인: 이름 직접 입력(아이디) + 생년월일 6자리(비밀번호, 화면 숫자판) → 출석 완료 → 💎 보석 상점(본인만)
+ * 명단(누가 있는지·몇 명 왔는지)은 화면에 보여 주지 않습니다. 이미 출석한 사람도 다시 로그인하면 상점에 들어갑니다.
  * 이 화면은 강사·기기 계정으로 로그인한 기기에서만 열리므로 교육장 밖에서는 출석할 수 없습니다.
  * 설정(반 바꾸기·로그아웃): 왼쪽 위 ◆를 2초 동안 누르기
- * 미리보기: kiosk.html?mock  (생년월일 아무 6자리, 000000 = 틀린 비밀번호)
+ * 미리보기: kiosk.html?mock  (미리보기 명단의 이름 + 아무 6자리, 000000 = 틀린 비밀번호)
  */
 (function () {
   'use strict';
@@ -12,13 +12,18 @@
   var client = new PM.Client('kiosk');
   var CLASS_KEY = 'pm_kiosk_class_v1';
 
-  var S = { classId: PM.store(CLASS_KEY) || '', classes: [], roster: null, pick: null, pin: '', busy: false, doneTimer: null, last: null, shop: null };
+  var S = { classId: PM.store(CLASS_KEY) || '', classes: [], roster: null, pin: '', busy: false, doneTimer: null, last: null, shop: null };
   A.setRes(480);
   var PIN_LEN = 6;   // 비밀번호 = 생년월일 6자리
 
   function boot() {
     buildPad();
-    $('pin-cancel').addEventListener('click', closePin);
+    $('sign-form').addEventListener('submit', function (e) { e.preventDefault(); submit(); });
+    $('sign-name').addEventListener('input', function () { $('pin-err').textContent = ''; signBtn(); });
+    $('sign-name').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); this.blur(); if (S.pin.length === PIN_LEN) submit(); } });
+    // 1분 동안 아무도 안 만지면 입력칸 비우기 (다음 사람이 앞사람 이름을 보지 않게)
+    ['pointerdown', 'keydown'].forEach(function (ev) { document.addEventListener(ev, function () { S.signTouch = Date.now(); }, true); });
+    setInterval(function () { if (S.signTouch && Date.now() - S.signTouch > 60000 && !S.busy) { S.signTouch = 0; resetSign(); } }, 5000);
     $('done-ok').addEventListener('click', closeDone);
     $('done-shop').addEventListener('click', function () { closeDone(); openShop(); });
     // 출석 완료 화면을 만지면(버튼 말고) 닫히기까지 남은 시간을 처음부터 다시
@@ -32,13 +37,13 @@
     $('menu-close').addEventListener('click', function () { $('menu').hidden = true; });
     $('menu-logout').addEventListener('click', function () { client.logout().then(function () { location.reload(); }); });
     longPress($('logo'), 2000, openMenu);
-    document.addEventListener('keydown', function (e) {
-      if ($('pin').hidden) return;
+    document.addEventListener('keydown', function (e) {   // 실제 자판(테스트용): 이름칸 밖에서 숫자 = 비밀번호
+      if ($('kiosk').hidden || !$('done').hidden || S.shop || document.activeElement === $('sign-name')) return;
       if (/^\d$/.test(e.key)) press(e.key);
       else if (e.key === 'Backspace') press('del');
-      else if (e.key === 'Escape') closePin();
+      else if (e.key === 'Escape') resetSign();
     });
-    setInterval(function () { if (!$('kiosk').hidden && $('pin').hidden && $('done').hidden && !S.shop) loadRoster(true); }, 30000);
+    setInterval(function () { if (!$('kiosk').hidden && $('done').hidden && !S.shop) loadRoster(true); }, 30000);
     setInterval(drawBreak, 1000);
     // 쉬는 시간 등은 5초마다 가볍게 확인 (명단은 30초마다)
     setInterval(function () {
@@ -74,7 +79,7 @@
   function loadRoster(quiet) {
     // 명단이 아직 없으면 빈 화면 대신 '불러오는 중' (서버가 느리거나 끊겨도 무엇이 일어나는지 보이게)
     // (빨리 오면 문구가 번쩍이지 않게 0.8초 뒤에만 보임)
-    if (!S.roster && !$('grid').firstChild) setTimeout(function () { if (!S.roster) $('grid').innerHTML = '<p class="k-empty k-wait">명단을 불러오는 중…</p>'; }, 800);
+    if (!S.roster) setTimeout(function () { if (!S.roster) $('pin-err').textContent = '연결하는 중…'; }, 800);
     clearTimeout(loadRoster.t);
     return client.call('kRoster', { classId: S.classId }).then(function (r) {
       S.roster = r;
@@ -85,9 +90,7 @@
       if (e.code === 'FORBIDDEN') { S.classId = ''; PM.store(CLASS_KEY, null); return loadRoster(quiet); }
       if (!S.roster) {
         // 처음 명단을 못 받았으면: 이유 + 다시 시도 버튼, 15초 뒤 저절로 다시 시도
-        $('grid').innerHTML = '<div class="k-empty k-fail"><p>명단을 불러오지 못했어요.<br><small>' + A.esc(PM.errText(e)) + '</small></p>' +
-          '<button type="button" class="k-retry">다시 시도</button><p class="k-fail-sub">인터넷 연결을 확인해 주세요 · 15초 뒤 저절로 다시 시도해요</p></div>';
-        $('grid').querySelector('.k-retry').addEventListener('click', function () { loadRoster(false); });
+        $('pin-err').textContent = '서버에 연결하지 못했어요 (' + PM.errText(e) + ') · 인터넷 연결을 확인해 주세요 · 15초 뒤 다시 시도해요';
         loadRoster.t = setTimeout(function () { if (!S.roster) loadRoster(true); }, 15000);
         return;
       }
@@ -102,29 +105,11 @@
     $('k-phrase').textContent = PM.phraseOf(r.theme);
     drawBreak();
     $('k-date').textContent = PM.kDate(r.date);
-    var came = r.students.filter(function (s) { return s.order; }).length;
-    $('k-count').textContent = came;
-    $('k-total').textContent = r.students.length;
-    $('k-count').parentNode.style.visibility = '';   // 명단을 받기 전에는 '0 / 0명' 대신 비워 둠
-    var grid = $('grid');
-    grid.innerHTML = '';
-    if (!r.students.length) {
-      grid.innerHTML = '<p class="k-empty">이 반에 등록된 수강생이 없어요.<br>관리자 화면 → 수강생에서 추가하세요.</p>';
-      return;
-    }
-    r.students.forEach(function (s) {
-      var b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'k-name' + (s.order ? ' done' : '');
-      b.innerHTML = '<span class="k-name-t">' + A.esc(s.name) + '</span>' +
-        (s.tag ? '<span class="k-name-tag">' + A.esc(s.tag) + '</span>' : '') +
-        (s.order ? '<span class="k-name-ok">✓ ' + s.order + '번째 · 💎 상점</span>' : '');
-      b.addEventListener('click', function () { openPin(s); });
-      grid.appendChild(b);
-    });
+    if (/연결/.test($('pin-err').textContent)) $('pin-err').textContent = '';
+    if (!$('sign-av').firstChild) $('sign-av').innerHTML = A.svg({ look: A.STARTER }, { pose: 'wave' });
   }
 
-  // ───────────────────────────── 인증번호 ─────────────────────────────
+  // ───────────────────────────── 출석 로그인 ─────────────────────────────
   function buildPad() {
     var pad = $('pad');
     ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'clear', '0', 'del'].forEach(function (k) {
@@ -136,36 +121,36 @@
       pad.appendChild(b);
     });
   }
-  function openPin(s) {
-    S.pick = s; S.pin = '';
-    $('pin-name').textContent = s.name + (s.tag ? ' (' + s.tag + ')' : '');
-    $('pin').querySelector('.k-pin-sub').textContent = s.order ? '생년월일 6자리 · 보석 상점 들어가기' : '생년월일 6자리 (예: 990126)';
-    $('pin-err').textContent = '';
-    dots();
-    $('pin').hidden = false;
-  }
-  function closePin() { $('pin').hidden = true; S.pick = null; S.pin = ''; }
+  function nameVal() { return $('sign-name').value.replace(/\s+/g, ''); }
+  function signBtn() { $('sign-go').disabled = S.busy || !nameVal() || S.pin.length !== PIN_LEN; }
+  function resetSign() { $('sign-name').value = ''; S.pin = ''; $('pin-err').textContent = ''; dots(); signBtn(); }
   function dots() {
     Array.prototype.forEach.call($('pin-dots').children, function (d, i) { d.className = i < S.pin.length ? 'on' : ''; });
   }
   function press(k) {
-    if (S.busy || !S.pick) return;
+    if (S.busy) return;
+    if (document.activeElement === $('sign-name')) $('sign-name').blur();   // 숫자판을 누르면 글자 자판은 내림
     if (k === 'del') S.pin = S.pin.slice(0, -1);
     else if (k === 'clear') S.pin = '';
     else if (S.pin.length < PIN_LEN) S.pin += k;
     $('pin-err').textContent = '';
-    dots();
-    if (S.pin.length === PIN_LEN) submit();
+    dots(); signBtn();
+    if (S.pin.length === PIN_LEN && nameVal()) submit();
   }
   function submit() {
-    S.busy = true;
+    var name = nameVal();
+    if (S.busy) return;
+    if (!name) { $('pin-err').textContent = '이름을 먼저 써 주세요'; $('sign-name').focus(); return; }
+    if (S.pin.length !== PIN_LEN) { $('pin-err').textContent = '생년월일 6자리를 눌러 주세요'; return; }
+    S.busy = true; signBtn();
     $('pin-dots').classList.add('wait');
-    var s = S.pick;
-    client.call('kCheckin', { sid: s.id, pin: S.pin, classId: S.classId }).then(function (r) {
-      closePin();
+    client.call('kCheckin', { name: name, pin: S.pin, classId: S.classId }).then(function (r) {
+      var a = r.avatar || {};
+      var s = { id: a.id, name: a.name || name, order: r.order };
+      resetSign();
       S.last = { s: s, r: r };
       warmShop(r.state);
-      if (r.already && s.order) openShop(); else showDone(s, r);
+      if (r.already) openShop(); else showDone(s, r);
       loadRoster(true);
     }).catch(function (e) {
       S.pin = '';
@@ -173,8 +158,8 @@
       $('pin-err').textContent = PM.errText(e);
       $('pin-dots').classList.add('shake');
       setTimeout(function () { $('pin-dots').classList.remove('shake'); }, 500);
-      if (e.code === 'INVALID_TOKEN' || e.code === 'DEVICE_ONLY') { closePin(); showLogin(PM.errText(e)); }
-    }).then(function () { S.busy = false; $('pin-dots').classList.remove('wait'); });
+      if (e.code === 'INVALID_TOKEN' || e.code === 'DEVICE_ONLY') showLogin(PM.errText(e));
+    }).then(function () { S.busy = false; signBtn(); $('pin-dots').classList.remove('wait'); });
   }
 
   // ───────────────────────────── 출석 완료 ─────────────────────────────
@@ -315,15 +300,17 @@
     var lack = nx.short.filter(function (v) { return v > 0; }).length;
     return { pct: pct, html: '다음 단계 <b>' + nx.name + '</b>까지 · ' + (lack <= 2 ? who.join('·') + ' <b>' + most + 'P</b> 더!' : '능력치 ' + lack + '가지를 더 모아요') };
   }
-  /** 왼쪽 아래 5대 능력치 막대 (다음 단계 기준치까지) */
-  function drawStats(st) {
-    var s = statOf(st), nx = s.next, prev = s.tiers[s.tier].need;
+  /** 왼쪽 아래 5대 능력치 막대 (다음 단계 기준치까지 · 단계 탭에서 고른 단계가 있으면 그 단계 기준치까지) */
+  function drawStats(st, ti) {
+    var s = statOf(st), prev = s.tiers[s.tier].need;
+    var tgt = ti != null && s.tiers[ti] ? s.tiers[ti] : s.next;   // 기준 단계
+    if (tgt && tgt.need <= prev) prev = 0;                          // 이미 지나온 단계: 0부터 그 기준치까지
     var low = Math.min.apply(null, s.stats);
     $('ks-stats').innerHTML = s.names.map(function (nm, k) {
-      var v = s.stats[k], goal = nx ? nx.need : v;
-      var pct = nx ? Math.max(0, Math.min(100, Math.round((v - prev) / Math.max(1, goal - prev) * 100))) : 100;
-      var cls = nx && v === low && v < goal ? ' low' : v >= goal ? ' full' : '';
-      return '<div class="ks-st' + cls + '"><span>' + nm + '</span><i><i style="width:' + pct + '%"></i></i><b>' + v + (nx ? '<small>/' + goal + '</small>' : '') + '</b></div>';
+      var v = s.stats[k], goal = tgt ? tgt.need : v;
+      var pct = tgt ? Math.max(0, Math.min(100, Math.round((v - prev) / Math.max(1, goal - prev) * 100))) : 100;
+      var cls = tgt && v === low && v < goal ? ' low' : v >= goal ? ' full' : '';
+      return '<div class="ks-st' + cls + '"><span>' + RK.statIcon(nm, 'ks-ico') + nm + '</span><i><i style="width:' + pct + '%"></i></i><b>' + v + (tgt ? '<small>/' + goal + '</small>' : '') + '</b></div>';
     }).join('');
   }
 
@@ -450,6 +437,7 @@
     $('ks-av').innerHTML = A.svg({ look: lk }, { pose: sh.pose });
     var btn = $('ks-buy'), tip = $('ks-try');
     var propHint = lk.prop && lk.stage !== 'lv0' && (sh.pose === 'peace' || sh.pose === 'heart') ? '<em class="ks-hint">이 포즈는 두 손을 써서 소품을 잠깐 내려놔요</em>' : '';
+    if (!sh.sel || sh.sel.kind !== 'stage') drawStats(st);
     if (!sh.sel) {
       btn.disabled = true; btn.className = 'ks-buy'; btn.textContent = '오른쪽에서 고르면 미리 입어 볼 수 있어요';
       tip.innerHTML = descHtml(st.look) + propHint;
@@ -458,6 +446,7 @@
     var it = sh.sel;
     if (it.kind === 'stage') {   // 단계는 사는 게 아니라 능력치로 열림
       var ti = Number(it.id.charAt(2)), s = statOf(st);
+      drawStats(st, ti);
       tip.innerHTML = '<span>미리 보는 중</span> · ' + A.esc(RK.tierName(ti)) + ' 단계';
       btn.disabled = true; btn.className = 'ks-buy wear';
       btn.textContent = ti === s.tier ? '지금 단계예요' : ti < s.tier ? '이미 지나온 단계예요' : '능력치 5가지가 모두 ' + s.tiers[ti].need + 'P면 열려요 (무료)';
@@ -506,7 +495,7 @@
 
   /** 공용 태블릿 보호: 길게 눌러 저장·드래그·우클릭·인쇄 막기, 화면을 떠나면 상점 닫기 */
   function guard() {
-    ['contextmenu', 'dragstart', 'selectstart'].forEach(function (ev) { document.addEventListener(ev, function (e) { e.preventDefault(); }); });
+    ['contextmenu', 'dragstart', 'selectstart'].forEach(function (ev) { document.addEventListener(ev, function (e) { if (!(e.target && e.target.nodeName === 'INPUT')) e.preventDefault(); }); });
     // 두 손가락 확대 막기 (아이패드 사파리는 user-scalable=no를 무시함)
     ['gesturestart', 'gesturechange'].forEach(function (ev) { document.addEventListener(ev, function (e) { e.preventDefault(); }, { passive: false }); });
     document.addEventListener('touchmove', function (e) { if (e.touches && e.touches.length > 1) e.preventDefault(); }, { passive: false });
@@ -516,7 +505,7 @@
       window.addEventListener('popstate', function () {
         history.pushState({ kiosk: 1 }, '', location.href);
         if (S.shop) closeShop('');
-        else if (!$('pin').hidden) closePin();
+        else resetSign();
       });
     } catch (e) { /* 무시 */ }
     document.addEventListener('visibilitychange', function () { if (document.hidden) closeShop(''); });

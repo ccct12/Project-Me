@@ -144,7 +144,7 @@
       if (d.live) S.live = keepResume(d.live);
       // 모니터 공개일 전(첫 달 적응 기간): 로고 화면만
       $('veil').hidden = !d.hidden;
-      if (d.hidden) $('veil-date').textContent = PM.kDate(d.hidden).replace(/ \(.\)$/, '') + '부터 만나요';
+      if (d.hidden) $('veil-date').textContent = d.hidden === 'off' ? '곧 만나요' : PM.kDate(d.hidden).replace(/ \(.\)$/, '') + '부터 만나요';
       drawHeader(d);
       if (!S.theme || S.theme.theme !== d.theme.theme || S.theme.title !== d.theme.title || S.theme.phrase !== d.theme.phrase) { S.theme = d.theme; drawRoom(); }
       S.crowdK = d.arrivals.length > 26 ? 0.82 : d.arrivals.length > 16 ? 0.9 : 1;

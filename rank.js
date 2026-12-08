@@ -86,6 +86,9 @@
   }
 
   // ───────────────────────── 시상식 보드 ─────────────────────────
+  var ICON = { '인성': 'insung', '신성': 'sinsung', '지성': 'jisung', '성실성': 'sungsil', '정신력': 'jungsin', '종합': 'total' };
+  /** 5대 능력치·종합 아이콘 (img/ui/stat_*.webp) */
+  function statIcon(label, cls) { return ICON[label] ? '<img class="' + (cls || 'rk-ico') + '" alt="" src="' + (global.PM_IMG_BASE || 'img/') + 'ui/stat_' + ICON[label] + '.webp">' : ''; }
   var CARD_TITLE = { '인성': '인성이 가장 자란 친구', '신성': '신성이 가장 자란 친구', '지성': '지성이 가장 자란 친구', '성실성': '가장 성실했던 친구', '정신력': '정신력이 가장 자란 친구', '종합': '종합 MVP' };
   function weekLabel(d) { return d.week ? d.week + '주차 랭킹' : '전체 누적 랭킹'; }
   function board(d, opts) {
@@ -103,7 +106,7 @@
       }).join('');
       var any = c.top.length;
       return '<section class="rk-card' + (c.label === '종합' ? ' rk-mvp' : '') + '" style="--i:' + ci + '">' +
-        '<h3><span>' + esc(c.label) + '</span><small>' + esc(CARD_TITLE[c.label] || '') + '</small></h3>' +
+        '<h3>' + statIcon(c.label) + '<span>' + esc(c.label) + '</span><small>' + esc(CARD_TITLE[c.label] || '') + '</small></h3>' +
         (any ? rows : '<p class="rk-none">아직 기록이 없어요</p>') + '</section>';
     }).join('');
     return '<div class="rank-board' + (opts.small ? ' small' : '') + '">' +
@@ -112,5 +115,5 @@
       '<p class="rk-foot">이번 주에 가장 많이 자란 친구들이에요 · 이름은 별명으로 나와요</p></div>';
   }
 
-  global.PMRank = { STATS: STATS, TIERS: TIERS, MISSIONS: MISSIONS, tierIdx: tierIdx, tierName: tierName, mask: mask, display: display, weekNo: weekNo, totals: totals, info: info, rankOf: rankOf, board: board, weekLabel: weekLabel };
+  global.PMRank = { STATS: STATS, TIERS: TIERS, MISSIONS: MISSIONS, tierIdx: tierIdx, tierName: tierName, mask: mask, display: display, weekNo: weekNo, totals: totals, info: info, rankOf: rankOf, board: board, weekLabel: weekLabel, statIcon: statIcon };
 })(window);

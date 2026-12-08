@@ -1,13 +1,13 @@
 /**
  * PROJECT ME · 화면 글자 속 이모지를 통일된 일러스트 아이콘으로 바꾸기 (img/ui/)
- *   💎 보석 · ☕ 쉬는 시간 · 🎂 생일 · 📢 공지 · 🌟 보너스 · 🔊🔈 소리 켜짐 · 🔇 소리 꺼짐 · 🔥 개근
+ *   🔒 잠김 · 💎 보석 · ☕ 쉬는 시간 · 🎂 생일 · 📢 공지 · 🌟 보너스 · 🔊🔈 소리 켜짐 · 🔇 소리 꺼짐 · 🔥 개근
  * 코드는 이모지 그대로 쓰고, 화면에 붙는 순간 이 파일이 <img class="ico">로 바꿈 (입력칸·선택 상자 안은 그대로)
  */
 (function (global) {
   'use strict';
   var BASE = (global.PM_IMG_BASE || 'img/') + 'ui/';
-  var MAP = { '💎': 'ui_gem', '☕': 'ui_break', '🎂': 'ui_birthday', '📢': 'ui_notice', '🌟': 'ui_bonus', '🔊': 'ui_sound_on', '🔈': 'ui_sound_on', '🔇': 'ui_sound_off', '🔥': 'ui_streak' };
-  var RE = /(💎|☕️?|🎂|📢|🌟|🔊|🔈|🔇|🔥)/;
+  var MAP = { '💎': 'ui_gem', '☕': 'ui_break', '🎂': 'ui_birthday', '📢': 'ui_notice', '🌟': 'ui_bonus', '🔊': 'ui_sound_on', '🔈': 'ui_sound_on', '🔇': 'ui_sound_off', '🔥': 'ui_streak', '🔒': 'ui_lock' };
+  var RE = /(💎|☕️?|🎂|📢|🌟|🔊|🔈|🔇|🔥|🔒)/;
   var SKIP = { SCRIPT: 1, STYLE: 1, TEXTAREA: 1, OPTION: 1, SELECT: 1, TITLE: 1, INPUT: 1, BUTTON_NOICO: 1 };
   function fix(node) {
     if (node.nodeType === 3) {

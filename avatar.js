@@ -2,10 +2,10 @@
  *
  * 모두 개강 첫날 같은 '민무늬 스타터'(lv0 · 베이지 · 기본 표정 · 빈손)로 시작하고,
  * 출석으로 모은 보석으로 입구 태블릿 상점에서 꾸밉니다.
- *   look = { stage: 'lv0'~'lv3', color: '00_plain' | '00_rough'~'12_turquoise', face: 'BASIC' | 'ENFP'…, prop: '' | 'e1_journal'…, pose: '' | 'peace'… }
+ *   look = { stage: 'lv0'~'lv5', color: '00_plain' | '00_rough'~'12_turquoise', face: 'BASIC' | 'ENFP'…, prop: '' | 'e1_journal'…, pose: '' | 'peace'… }
  *   · color → 모자(·스카프·망토)의 파란 부분을 그 색으로 바꿔 칠함
  *   · face  → 흰 바탕 표정 그림을 곱하기(multiply)로 얼굴에 합성
- *   · prop  → 손에 든 소품 (lv1 이상). 기본 자세는 소품을 든 그림(bases/), 다른 자세는 소품 그림(props/)을 손 위치에 겹침
+ *   · prop  → 손에 든 소품 (lv1 이상). 모든 자세에서 소품 그림(props/)을 손 위치에 겹침
  *   · pose  → 상점에서 산 '대표 포즈' (수업 전·후 로비에서 가끔 뽐냄)
  *   · stage → lv0 천 베레모 · lv1 보석 베레모 · lv2 스카프·가방 · lv3 망토·고글·나침반
  * 자세: 무료 idle · happy · sit · wave · walk / 유료 뽐내기 peace · heart · hero · dance
@@ -20,9 +20,9 @@
   'use strict';
 
   var C5 = global.PM_C5 || { anchors: {}, colors: {}, props: {}, faces: [], w: 512, h: 640, foot: 0.94 };
-  // 생일 전용 그림(poses_birthday/)은 옛 그림체라 12/8 v2 그림과 안 맞아 잠시 끔 → 생일에도 평소 그림 (새 생일 그림이 오면 C5.anchorsBday로 다시 켬)
-  var BDAY = {};
+  var BDAY = C5.anchorsBday || {};   // 생일 전용 그림(poses_birthday/ · v2 lv0~lv5 54장)의 표정 좌표
   var IMG = global.PM_IMG_BASE || 'img/';
+  var VER = '20261208';
   var STARTER = { stage: 'lv0', color: '00_plain', face: 'BASIC', prop: '', pose: '' };
   var STAGE_NAME = { lv0: '스타터', lv1: '원석', lv2: '연마', lv3: '세공', lv4: '광채', lv5: '왕관' };
   // 그림이 있는 단계. 광채(lv4)·왕관(lv5) 그림이 오면 여기에 추가 → 그 전에는 세공(lv3) 그림으로 그림
@@ -90,19 +90,13 @@
       i.decoding = 'async';
       i.onload = function () { res(i); };
       i.onerror = function () { rej(new Error('이미지 없음: ' + src)); };
-      i.src = src;
+      i.src = src + (src.indexOf('?') < 0 ? '?v=' + VER : '');   // 그림을 바꿔 올리면 VER도 바꿈 (태블릿 캐시)
     });
     return imgs[src];
   }
 
-  function hasBase(prop) { return /^e\d_/.test(prop || ''); }
-  // 소품을 든 기본 자세 그림(bases/): Lv1·Lv2도 12/1 서 있는 그림과 같은 비율로 다시 그려져 Lv1~Lv3 모두 씀
-  // 생일 날은 bases/ 그림이 일반 모자라서 안 쓰고, 생일 그림 + 소품 겹치기
-  var BASE_STAGES = {};   // 12/8 v2: 옛 '소품 든 기본자세' 그림은 안 씀 → 소품은 늘 손에 겹쳐 그림
   function isBday(lk, pose) { return !!lk.bday && !!BDAY[lk.stage + '_' + pose]; }
-  function useBase(lk, pose) { return pose === 'idle' && !lk.bday && BASE_STAGES[lk.stage] && hasBase(lk.prop); }
   function baseOf(lk, pose) {
-    if (useBase(lk, pose)) return 'bases/' + lk.stage + '_' + lk.prop;
     return (isBday(lk, pose) ? 'poses_birthday/' : 'poses/') + lk.stage + '_' + pose;
   }
   /** 표정 좌표 [가운데 x, 가운데 y, 너비] (512×640 기준) */
@@ -116,9 +110,9 @@
     var s = b[2] / n[2];
     return { x: b[0] + (h[0] - n[0]) * s, y: b[1] + (h[1] - n[1]) * s, s: s };
   }
-  /** 따로 겹칠 손 소품 (bases/ 그림을 쓸 때는 이미 들어 있음) */
+  /** 손에 겹칠 소품 그림 */
   function overlayOf(lk, pose) {
-    if (!lk.prop || lk.stage === 'lv0' || !HAND[pose] || useBase(lk, pose)) return '';
+    if (!lk.prop || lk.stage === 'lv0' || !HAND[pose]) return '';
     return 'props/prop_' + lk.prop;
   }
   function keyOf(lk, pose, res) { return [lk.stage, lk.color, lk.face, lk.prop || '-', pose, lk.bday ? 'b' : '-', res || RES].join('.'); }
@@ -284,7 +278,7 @@
   function colorName(id) { return COLOR_SHORT[id] || id; }
   function propName(id) { return PROP_SHORT[id] || SEASON[id] || id; }
   /** 손 소품이 제일 잘 보이는 자세: 소품 든 그림이 있으면 기본, 없으면(시즌 소품) 손을 든 인사 */
-  function propPose(lk) { lk = lookOf({ look: lk }); return !lk.prop || useBase(lk, 'idle') ? 'idle' : 'wave'; }
+  function propPose(lk) { lk = lookOf({ look: lk }); return !lk.prop ? 'idle' : 'wave'; }
   function poseName(id) { return SHOW[id] ? SHOW[id].name : '기본'; }
   function stageName(id) { return STAGE_NAME[id] || id; }
   function colorSwatch(id) { var c = (C5.colors[id] || {}).ramp; return c ? 'rgb(' + c[1].join(',') + ')' : '#ccc'; }
@@ -303,7 +297,6 @@
   function assetList() {
     var out = ['faces/mbti_BASIC'];
     (C5.faces || []).forEach(function (f) { out.push('faces/mbti_' + f); });
-    Object.keys(BASE_STAGES).forEach(function (lv) { Object.keys(C5.props).filter(hasBase).forEach(function (p) { out.push('bases/' + lv + '_' + p); }); });
     Object.keys(ART).forEach(function (lv) { POSES.forEach(function (p) { out.push('poses/' + lv + '_' + p); }); });
     Object.keys(C5.props).forEach(function (p) { out.push('props/prop_' + p); });
     return out;

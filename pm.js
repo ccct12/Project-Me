@@ -6,7 +6,7 @@
   var MOCK = /[?&]mock\b/.test(location.search);
 
   var MSG = {
-    AUTH_FAIL: '생년월일(비밀번호)이 맞지 않아요.',
+    AUTH_FAIL: '이름 또는 생년월일(비밀번호)이 맞지 않아요.',
     LOCKED: '여러 번 틀려서 잠겼어요. {m}분 뒤에 다시 하거나 선생님께 말해 주세요.',
     INACTIVE: '지금은 출석할 수 없는 상태예요. 선생님께 말해 주세요.',
     INVALID_TOKEN: '기기 로그인이 끝났어요. 다시 로그인해 주세요.',
@@ -14,6 +14,7 @@
     FORBIDDEN: '이 계정은 이 반을 볼 수 없어요.',
     NO_CLASS: '이 계정에 담당 반이 없어요. 총괄 관리자에게 반 지정을 요청하세요.',
     NOT_FOUND: '명단에 없는 이름이에요. 새로고침해 주세요.',
+    NAME_NOT_FOUND: '이 반에 그 이름이 없어요. 이름을 다시 확인해 주세요.',
     BUSY: '잠시 후 다시 눌러 주세요.',
     NETWORK: '인터넷 연결을 확인해 주세요.',
     CONFIG: 'config.js의 API_URL을 먼저 설정해 주세요.',
@@ -221,8 +222,9 @@
       } else if (b.action === 'kCheckin') {
         // 미리보기: 아무 6자리나 통과, 000000만 '틀린 비밀번호' 확인용
         if (!/^\d{6}$/.test(String(b.pin)) || b.pin === '000000') return delay(Promise.reject(err('AUTH_FAIL', { left: 3 })));
-        var st = byId(b.sid);
-        var had = db.arrivals.find(function (a) { return a.id === b.sid; });
+        var st = b.sid ? byId(b.sid) : db.students.filter(function (x) { return String(x.name).replace(/\s+/g, '') === b.name; })[0];
+        if (!st) return delay(Promise.reject(err('NAME_NOT_FOUND')));
+        var had = db.arrivals.find(function (a) { return a.id === st.id; });
         if (had) Object.assign(r, { already: true, order: had.order, points: had.today, avatar: mockAv(st) });
         else {
           var x = mockArrive(db, st), sw = MOCK_STREAK[st.id] || 0;
@@ -242,7 +244,7 @@
         }
         r.state = mockState(s2);
       } else if (b.action === 'sStage') {
-        var hide = (location.search.match(/[?&]hidden=([\d-]+)/) || [])[1] || '';
+        var hide = (location.search.match(/[?&]hidden=([\w-]+)/) || [])[1] || '';
         Object.assign(r, { date: db.date, now: Date.now(), cls: cls, theme: theme, hidden: hide,
           arrivals: db.arrivals.map(function (a) { var av = Object.assign(mockAv(byId(a.id)), a); av.name = av.nick; delete av.nick; return av; }),
           schedule: [{ slot: '아침', name: '아침 수업', start: '10:00', end: '12:00' }, { slot: '저녁', name: '저녁 수업', start: '19:30', end: '21:30' }], live: mockLive() });

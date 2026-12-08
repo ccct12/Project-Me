@@ -1,7 +1,7 @@
 /* PROJECT ME — 주간 랭킹 시상식 보드 (rank.js board). 크기는 .rank-wrap 너비 기준 cqw */
 .rank-wrap { container-type: inline-size; width: 100%; }
 .rank-board { --gold: #F4C430; --silver: #C9D1DA; --bronze: #D99A5B; position: relative; padding: 2.2cqw 3cqw 1.6cqw; color: #fff;
-  background: radial-gradient(120% 90% at 50% 0%, #4B3A86 0%, #2A2050 55%, #181232 100%); border-radius: 1.6cqw; overflow: hidden; font-family: inherit; }
+  background: #1B2A63 url(img/rooms/ranking_bg.webp) center / cover no-repeat; border-radius: 1.6cqw; overflow: hidden; font-family: inherit; }
 .rank-board::before { content: ''; position: absolute; inset: 0; background: radial-gradient(circle at 15% 20%, rgba(255,215,90,.18), transparent 30%), radial-gradient(circle at 85% 15%, rgba(255,140,200,.14), transparent 28%); pointer-events: none; }
 .rk-head { position: relative; text-align: center; margin-bottom: 1.4cqw; }
 .rk-head h2 { margin: 0; font-size: 5.2cqw; line-height: 1; letter-spacing: .5cqw; font-weight: 900; color: var(--gold); text-shadow: 0 .3cqw 0 #8A5A00, 0 .6cqw 1.6cqw rgba(0,0,0,.45); }
@@ -12,7 +12,8 @@
   animation: rkIn .5s cubic-bezier(.2,.9,.3,1.2) both; animation-delay: calc(var(--i) * 90ms); }
 .rk-card.rk-mvp { background: linear-gradient(160deg, #FFF6D6, #FFE79A); outline: .25cqw solid var(--gold); }
 @keyframes rkIn { from { opacity: 0; transform: translateY(1.5cqw) scale(.96); } }
-.rk-card h3 { margin: 0 0 .7cqw; display: flex; align-items: baseline; gap: .6cqw; }
+.rk-card h3 { margin: 0 0 .7cqw; display: flex; align-items: center; gap: .6cqw; }
+.rk-ico { flex: none; width: 2.3cqw; height: 2.3cqw; object-fit: contain; }
 .rk-card h3 span { font-size: 1.75cqw; font-weight: 900; }
 .rk-card h3 small { font-size: .95cqw; font-weight: 700; color: #8A8175; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .rk-row { display: flex; align-items: center; gap: .6cqw; margin-top: .5cqw; min-height: 2.7cqw; }

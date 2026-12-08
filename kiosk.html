@@ -28,26 +28,36 @@
       </div>
       <div class="k-head-side">
         <div class="k-head-date" id="k-date"></div>
-        <div class="k-head-count" style="visibility:hidden"><b id="k-count">0</b> / <span id="k-total">0</span>명 도착</div>
       </div>
     </header>
     <div class="k-break" id="k-break" hidden>☕ 쉬는 시간 <b id="k-break-left">--:--</b> 남음 · 보석 상점을 이용할 수 있어요</div>
 
-    <p class="k-guide">내 이름을 누르고 <b>생년월일 6자리</b>(예: 990126)를 입력하세요 · 출석한 뒤 <b>💎 보석 상점</b>에서 꾸밀 수 있어요</p>
-    <div class="k-grid" id="grid"></div>
+    <!-- 출석 로그인: 이름 직접 입력 + 생년월일 6자리 (명단은 보여 주지 않음) -->
+    <main class="k-sign" id="sign">
+      <div class="k-sign-hero">
+        <div class="k-sign-av" id="sign-av"></div>
+        <p class="k-sign-hello">어서 와요!<br><b>오늘도 빛나는 보석</b>이 되어 볼까요?</p>
+      </div>
+      <form class="k-sign-card" id="sign-form" autocomplete="off" novalidate>
+        <div class="k-sign-fields">
+          <div class="k-sign-title">
+            <span class="k-sign-logo">◆</span>
+            <div><h2>출석 로그인</h2><p>내 이름과 생년월일을 넣어 주세요</p></div>
+          </div>
+          <label class="k-field"><span>이름</span>
+            <input id="sign-name" name="pm-kname" type="text" inputmode="text" enterkeyhint="next" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" maxlength="20" placeholder="이름을 써 주세요">
+          </label>
+          <div class="k-field"><span>비밀번호 <small>생년월일 6자리 · 예: 990126</small></span>
+            <div class="k-dots" id="pin-dots"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+          </div>
+          <p class="k-pin-err" id="pin-err" role="alert"></p>
+          <button type="submit" class="k-sign-go" id="sign-go" disabled>출석하기</button>
+          <p class="k-sign-tip">이미 출석했어도 다시 로그인하면 <b>💎 보석 상점</b>에 들어갈 수 있어요</p>
+        </div>
+        <div class="k-pad" id="pad"></div>
+      </form>
+    </main>
     <p class="k-foot"><span>PROJECT ME · NOWON · Slowly but surely.</span><button class="k-fs" type="button" data-fs hidden><span data-fs-t>전체 화면</span></button></p>
-  </div>
-
-  <!-- 인증번호 -->
-  <div class="k-modal" id="pin" hidden>
-    <div class="k-sheet">
-      <p class="k-pin-name" id="pin-name"></p>
-      <p class="k-pin-sub">생년월일 6자리</p>
-      <div class="k-dots" id="pin-dots"><i></i><i></i><i></i><i></i><i></i><i></i></div>
-      <p class="k-pin-err" id="pin-err" role="alert"></p>
-      <div class="k-pad" id="pad"></div>
-      <button class="k-cancel" id="pin-cancel" type="button">취소</button>
-    </div>
   </div>
 
   <!-- 출석 완료 -->
