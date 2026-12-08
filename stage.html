@@ -65,6 +65,17 @@
       <div class="rank-wrap" id="rank-box"></div>
       <button type="button" class="rank-x" id="rank-x" aria-label="랭킹 닫기">✕</button>
     </div>
+    <!-- 랭킹 전용 화면 (stage.html?view=rank 또는 설정 메뉴 → 랭킹만): 로비·캐릭터 없이 랭킹만 -->
+    <div class="rank-only" id="rank-only" hidden>
+      <div class="rank-wrap" id="ro-box"><p class="ro-wait">랭킹을 불러오는 중…</p></div>
+      <div class="ro-bar" id="ro-bar">
+        <button type="button" data-ro="now">이번 주</button>
+        <button type="button" data-ro="prev">지난 주</button>
+        <button type="button" data-ro="0">전체 누적</button>
+        <span class="ro-sep"></span>
+        <button type="button" id="ro-lobby">로비 화면으로</button>
+      </div>
+    </div>
     <div class="stage-veil" id="veil" hidden>
       <p class="veil-brand">PROJECT ME</p>
       <p class="veil-slogan">Slowly but surely.</p>
@@ -87,6 +98,11 @@
     <div class="stage-menu" id="menu" hidden>
       <p class="stage-menu-title">모니터 설정</p>
       <div id="menu-classes"></div>
+      <p class="stage-menu-sub">화면 (이 모니터만)</p>
+      <div class="stage-menu-row">
+        <button type="button" id="menu-lobby">🏠 로비 화면</button>
+        <button type="button" id="menu-rank">🏆 랭킹만</button>
+      </div>
       <p class="stage-menu-sub">수업 시간 (이 모니터만 · 시간표와 다를 때)</p>
       <div class="stage-menu-row">
         <button type="button" id="menu-start">▶ 지금 수업 시작</button>

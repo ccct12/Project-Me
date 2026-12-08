@@ -262,6 +262,9 @@
           r.crew = sp.map(function (s, i) { return { spot: s, pic: pc[i], name: (nm[i] || '').trim() }; }).filter(function (c) { return c.name; });
           r.talkVer = 'mock-crew';
         }
+      } else if (b.action === 'sRank') {
+        db.students.forEach(function (s) { mockTier(db, s); });
+        r.rank = R.rankOf(db.students, db.statLog, db.start, b.week === 'now' ? Math.max(1, R.weekNo(db.start, db.date)) : Math.max(0, Number(b.week) || 0), cls); r.now = Date.now();
       } else if (b.action === 'kLive') {
         r.live = mockLive(); r.now = Date.now();
       } else if (b.action === 'sLive') {

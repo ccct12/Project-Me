@@ -698,3 +698,15 @@ img.ico { display: inline-block; height: 1.15em; width: auto; vertical-align: -.
   .k-sign-tip { display: none; }
   .k-sign .k-key { height: clamp(40px, calc((100dvh - 120px) / 4), 60px); }
 }
+
+/* 모니터 랭킹 전용 화면 (stage.html?view=rank) — 로비 없이 랭킹만 · 숨김 화면보다 위, 설정 메뉴·퀵 독보다 아래 */
+.rank-only { position: absolute; inset: 0; z-index: 3640; display: grid; place-items: center; padding: 1.6cqw 4cqw 4.5cqw; background: radial-gradient(circle at 50% 30%, #1E2A5E, #0B1028); }
+.rank-only[hidden] { display: none; }
+.rank-only .rank-wrap { width: min(100%, 150cqh); }
+.ro-wait { color: #fff; text-align: center; font-size: 1.6cqw; opacity: .7; }
+.ro-bar { position: absolute; left: 50%; bottom: 1.2cqw; transform: translateX(-50%); display: flex; align-items: center; gap: .5cqw; padding: .4cqw; border-radius: 999px; background: rgba(0,0,0,.45); opacity: 0; transition: opacity .3s; }
+.ro-bar.show, .ro-bar:hover, .ro-bar:focus-within { opacity: 1; }
+.ro-bar button { border: 0; border-radius: 999px; padding: .5cqw 1.2cqw; font-size: 1.05cqw; font-weight: 800; background: rgba(255,255,255,.15); color: #fff; cursor: pointer; }
+.ro-bar button.on { background: #F4C430; color: #2B2620; }
+.ro-sep { width: 1px; height: 1.6cqw; background: rgba(255,255,255,.3); }
+.stage-menu-row button.on { outline: 2px solid #F4C430; }

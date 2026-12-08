@@ -364,3 +364,20 @@ img.ico { display: inline-block; height: 1.15em; width: auto; vertical-align: -.
 .rank-full .rank-wrap { width: min(100%, 165vh); }
 .rank-full-x { position: fixed; top: 14px; right: 14px; z-index: 9001; height: 40px; padding: 0 16px; border-radius: 999px; border: 0; background: rgba(255,255,255,.9); font-weight: 800; }
 .tv-badge[hidden] { display: none; }
+/* 능력치 현황 */
+.ov-ico { width: 18px; height: 18px; object-fit: contain; vertical-align: -3px; margin-right: 3px; }
+.ov-tbl th, .ov-tbl td { white-space: nowrap; }
+.ov-tbl td.ov-low { color: #E8590C; font-weight: 800; }
+.ov-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+.ov-brief { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; margin-top: 4px; }
+.ov-kid { display: flex; flex-direction: column; padding: 8px 10px; border-radius: 10px; background: #FBF7EE; border: 1px solid var(--line); }
+.ov-kid small { color: var(--ink-2); font-size: 11.5px; font-weight: 600; }
+.ov-each { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+.ov-card { margin: 0; }
+.ov-card-h { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+.ov-bars { display: flex; flex-direction: column; gap: 4px; }
+.ov-bar { display: grid; grid-template-columns: 62px 1fr 30px; align-items: center; gap: 6px; font-size: 12.5px; }
+.ov-n { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ov-bar > i { height: 9px; border-radius: 99px; background: #EFE6D2; overflow: hidden; }
+.ov-bar > i > i { display: block; height: 100%; background: linear-gradient(90deg, #7AC77F, #34A853); border-radius: inherit; }
+.ov-bar b { text-align: right; }

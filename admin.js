@@ -999,67 +999,42 @@
   function todayStart() { var t = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10); return new Date(t + 'T00:00:00+09:00').getTime(); }
 
   function renderMission(c) {
-    S.ms = S.ms || { cls: (S.classes[0] || {}).id || '', mission: '', custom: [0, 0, 0, 0, 0], why: '', sel: {}, week: 'now', tvMin: 3 };
-    var M = S.ms;
-    var top = h('div'), rankBox = h('div');
+    S.ms = S.ms || { cls: (S.classes[0] || {}).id || '', custom: [0, 0, 0, 0, 0], sel: {}, week: 'now', tvMin: 3, ov: 'brief' };
+    var top = h('div'), ovBox = h('div'), rankBox = h('div');
+    S.ms.ovBox = ovBox;
     add(c, [
-      h('div', { class: 'toolbar' }, h('div', { class: 'h1', style: 'margin:0;flex:1' }, '미션 · 랭킹')),
-      h('p', { class: 'small muted', style: 'margin:0 2px 12px' }, '능력치를 + − 로 정하거나 미션을 고르고, 아이들을 체크해 한 번에 줘요. 5가지 능력치가 모두 기준치를 넘으면 단계(원석 → 연마 → 세공 → 광채 → 왕관)가 무료로 올라가요. 미션 목록은 시트 "미션목록" 탭에서 고쳐요.'),
-      top, h('div', { class: 'h2', style: 'margin-top:22px' }, '🏆 주간 랭킹'), rankBox]);
-    Promise.all([
-      S.cache.missions ? Promise.resolve(S.cache.missions) : api('aMissions', {}, true).then(function (r) { S.cache.missions = r; return r; }),
-      S.cache.students ? Promise.resolve(S.cache.students) : api('aStudents', {}, true).then(function (r) { S.cache.students = r; return r; })
-    ]).then(function (res) { if (c.isConnected) drawMission(top, res[0].missions || [], res[1].students || []); })
+      h('div', { class: 'toolbar' }, h('div', { class: 'h1', style: 'margin:0;flex:1' }, '능력치 · 랭킹')),
+      h('p', { class: 'small muted', style: 'margin:0 2px 12px' }, '능력치를 + − 로 정하고 아이들을 체크해 한 번에 줘요. 5가지 능력치가 모두 기준치를 넘으면 단계(원석 3 → 연마 11 → 세공 23 → 광채 38 → 왕관 53)가 무료로 올라가요.'),
+      top, h('div', { class: 'h2', style: 'margin-top:22px' }, '📊 능력치 현황'), ovBox, h('div', { class: 'h2', style: 'margin-top:22px' }, '🏆 주간 랭킹'), rankBox]);
+    (S.cache.students ? Promise.resolve(S.cache.students) : api('aStudents', {}, true).then(function (r) { S.cache.students = r; return r; }))
+      .then(function (r) { if (c.isConnected) { drawMission(top, r.students || []); drawOverview(ovBox, r.students || []); } })
       .catch(function (e) { top.appendChild(h('div', { class: 'empty-box' }, errText(e))); });
     drawRank(rankBox);
   }
 
-  function drawMission(box, missions, students) {
+  function drawMission(box, students) {
     var M = S.ms;
     clear(box);
-    var list = missions.filter(function (m) { return m.on; });
-    var cur = list.filter(function (m) { return m.name === M.mission; })[0];
-    if (!cur) M.mission = '';   // 기본 = 능력치 직접 주기
-    var d = cur ? cur.d : M.custom;
+    var ovBox = M.ovBox;
+    function redrawAll() { drawMission(box, students); if (ovBox) drawOverview(ovBox, students); }
     // 반
     var clsSeg = h('div', { class: 'seg' }, S.classes.map(function (k) {
-      return h('button', { type: 'button', class: M.cls === k.id ? 'on' : '', onclick: function () { M.cls = k.id; M.sel = {}; drawMission(box, missions, students); drawRank(box.parentNode.lastChild); } }, k.name);
+      return h('button', { type: 'button', class: M.cls === k.id ? 'on' : '', onclick: function () { M.cls = k.id; M.sel = {}; redrawAll(); drawRank(box.parentNode.lastChild); } }, k.name);
     }));
-    // 미션 프리셋
-    var msSeg = h('div', { class: 'seg ms-seg' }, [h('button', { type: 'button', class: M.mission === '' ? 'on' : '', onclick: function () { M.mission = ''; drawMission(box, missions, students); } }, h('b', null, '✋ 능력치 직접 주기'), h('small', null, '+ − 로 나눠 주기'))].concat(list.map(function (m) {
-      return h('button', { type: 'button', class: M.mission === m.name ? 'on' : '', onclick: function () { M.mission = m.name; drawMission(box, missions, students); } },
-        h('b', null, m.name), h('small', null, deltaText(m.d) + (m.gem ? ' · 💎' + m.gem : '')));
-    })));
-    var customBox = null;
-    if (!cur) {
-      // 능력치마다 − / + 버튼 (누른 만큼 · 빼기도 가능) — 숫자 칸은 직접 고쳐도 됨
-      var sumEl = h('b');
-      var rows = RK.STATS.map(function (n, k) {
-        var val = h('input', { class: 'ms-val', type: 'number', inputmode: 'numeric', step: 1, min: -20, max: 20, value: M.custom[k] || 0, 'aria-label': n,
-          oninput: function () { M.custom[k] = Math.max(-20, Math.min(20, Math.round(Number(val.value) || 0))); paint(); } });
-        function bump(dv) { M.custom[k] = Math.max(-20, Math.min(20, (M.custom[k] || 0) + dv)); val.value = M.custom[k]; paint(); }
-        var row = h('div', { class: 'ms-step' },
-          h('span', { class: 'ms-step-n' }, h('span', { html: RK.statIcon(n, 'ms-ico') }), n),
-          h('button', { type: 'button', class: 'ms-btn minus', 'aria-label': n + ' 빼기', onclick: function () { bump(-1); } }, '−'),
-          val,
-          h('button', { type: 'button', class: 'ms-btn plus', 'aria-label': n + ' 더하기', onclick: function () { bump(1); } }, '+'));
-        row._k = k;
-        return row;
-      });
-      function paint() {
-        rows.forEach(function (r) { var v = M.custom[r._k] || 0; r.classList.toggle('pos', v > 0); r.classList.toggle('neg', v < 0); });
-        sumEl.textContent = deltaText(M.custom) || '아직 0이에요';
-        sync();
-      }
-      var paintLater = paint;
-      customBox = h('div', { class: 'card ms-direct', style: 'margin-top:10px' },
-        h('div', { class: 'ms-steps' }, rows),
-        h('div', { class: 'row wrap', style: 'gap:8px;align-items:center;margin-top:10px' },
-          h('span', { class: 'small' }, '한 명당: ', sumEl),
-          h('button', { type: 'button', class: 'btn sm', onclick: function () { M.custom = [0, 0, 0, 0, 0]; drawMission(box, missions, students); } }, '모두 0으로')),
-        h('label', { class: 'field', style: 'margin-top:10px' }, h('span', null, '메모 (선택 · 비우면 "능력치 직접 지급")'), h('input', { maxlength: 60, value: M.why, placeholder: '예: 찬양 인도 · 기록 정정', oninput: function (e) { M.why = e.target.value; } })),
-        h('p', { class: 'small muted', style: 'margin:0' }, '− 를 누르면 빼요. 기록을 줄이면 단계도 내려갈 수 있어요. 잘못 줬으면 지급 직후 8초 안에 "되돌리기".'));
-    }
+    // 능력치마다 − / + 버튼 (누른 만큼 · 빼기도 가능) — 숫자 칸은 직접 고쳐도 됨
+    var sumEl = h('b');
+    var rows = RK.STATS.map(function (n, k) {
+      var val = h('input', { class: 'ms-val', type: 'number', inputmode: 'numeric', step: 1, min: -20, max: 20, value: M.custom[k] || 0, 'aria-label': n,
+        oninput: function () { M.custom[k] = Math.max(-20, Math.min(20, Math.round(Number(val.value) || 0))); paint(); } });
+      function bump(dv) { M.custom[k] = Math.max(-20, Math.min(20, (M.custom[k] || 0) + dv)); val.value = M.custom[k]; paint(); }
+      var row = h('div', { class: 'ms-step' },
+        h('span', { class: 'ms-step-n' }, h('span', { html: RK.statIcon(n, 'ms-ico') }), n),
+        h('button', { type: 'button', class: 'ms-btn minus', 'aria-label': n + ' 빼기', onclick: function () { bump(-1); } }, '−'),
+        val,
+        h('button', { type: 'button', class: 'ms-btn plus', 'aria-label': n + ' 더하기', onclick: function () { bump(1); } }, '+'));
+      row._k = k;
+      return row;
+    });
     // 학생 (오늘 온 사람 먼저)
     var t0 = todayStart();
     var mine = students.filter(function (s) { return s.classId === M.cls && s.status === '활성'; })
@@ -1067,13 +1042,17 @@
       .sort(function (a, b) { return (b.today - a.today) || a.s.name.localeCompare(b.s.name, 'ko'); });
     var countEl = h('b');
     var goBtn = h('button', { class: 'btn primary', type: 'button' });
+    function has() { return M.custom.some(function (v) { return v; }); }
     function sync() {
       var n = Object.keys(M.sel).filter(function (k) { return M.sel[k]; }).length;
       countEl.textContent = n + '명';
-      goBtn.disabled = !n;
-      var dd0 = cur ? cur.d : M.custom;
-      goBtn.disabled = !n || (!cur && !dd0.some(function (v) { return v; }));
-      goBtn.textContent = !n ? '아이들을 골라 주세요' : (!cur && !dd0.some(function (v) { return v; })) ? '위에서 + − 로 능력치를 정해 주세요' : n + '명에게 ' + (cur ? cur.name : deltaText(dd0)) + ' 주기';
+      goBtn.disabled = !n || !has();
+      goBtn.textContent = !has() ? '위에서 + − 로 능력치를 정해 주세요' : !n ? '받을 아이를 골라 주세요' : n + '명에게 ' + deltaText(M.custom) + ' 주기';
+    }
+    function paint() {
+      rows.forEach(function (r) { var v = M.custom[r._k] || 0; r.classList.toggle('pos', v > 0); r.classList.toggle('neg', v < 0); });
+      sumEl.textContent = deltaText(M.custom) || '아직 0이에요';
+      sync();
     }
     var grid = h('div', { class: 'ms-kids' }, mine.map(function (x) {
       var s = x.s, st = s.stats || [0, 0, 0, 0, 0], t = RK.tierIdx(st);
@@ -1082,37 +1061,35 @@
         h('i', { class: 'ms-mini' }, st.map(function (v) { return h('span', { style: 'height:' + Math.min(100, Math.round(v / Math.max(3, RK.TIERS[Math.min(5, t + 1)][2]) * 100)) + '%' }); })));
       return b;
     }));
-    function pick(fn) { M.sel = {}; mine.forEach(function (x) { if (fn(x)) M.sel[x.s.id] = true; }); drawMission(box, missions, students); }
+    function pick(fn) { M.sel = {}; mine.forEach(function (x) { if (fn(x)) M.sel[x.s.id] = true; }); drawMission(box, students); }
     goBtn.onclick = function () {
       var ids = Object.keys(M.sel).filter(function (k) { return M.sel[k]; });
-      var dd = cur ? cur.d : M.custom.slice();
-      if (!cur && !dd.some(function (v) { return v; })) { toast('능력치를 하나 이상 적어 주세요', true); return; }
-
+      var dd = M.custom.slice();
+      if (!has()) return;
       var names = ids.map(function (id) { var s = students.find(function (x) { return x.id === id; }); return s ? s.name : id; });
-      var why = cur ? cur.name : (M.why.trim() || '능력치 직접 지급');
-      confirmBox((cur ? cur.name : '능력치') + ' 주기', names.length + '명(' + names.slice(0, 3).join(', ') + (names.length > 3 ? ' 외 ' + (names.length - 3) + '명' : '') + ')에게 ' + deltaText(dd) + (cur && cur.gem ? ' · 보석 +' + cur.gem : '') + ' 를 기록해요.', '지급하기', function () {
+      confirmBox('능력치 주기', names.length + '명(' + names.slice(0, 3).join(', ') + (names.length > 3 ? ' 외 ' + (names.length - 3) + '명' : '') + ')에게 ' + deltaText(dd) + ' 를 기록해요.', '주기', function () {
         var rid = newReqId();
-        var body = { sids: ids, reqId: rid };
-        if (cur) body.mission = cur.name; else { body.d = dd; body.reason = why; }
-        return api('aStatGive', body).then(function (r) {
-          // 화면 숫자 바로 갱신 (다음에 탭을 열면 서버 값으로)
+        return api('aStatGive', { sids: ids, reqId: rid, d: dd, reason: '능력치 직접 지급' }).then(function (r) {
           ids.forEach(function (id) { var s = students.find(function (x) { return x.id === id; }); if (s) { s.stats = (s.stats || [0, 0, 0, 0, 0]).map(function (v, k) { return Math.max(0, v + (dd[k] || 0)); }); } });
           if (r.clamped) toast(r.clamped + '명은 0 아래로 내려가지 않게 뺀 만큼만 기록했어요');
           var up = (r.tiers || []).filter(function (x) { var s = students.find(function (y) { return y.id === x.id; }); return s && x.tier > RK.tierIdx((s.stats || []).map(function (v, k) { return v - (dd[k] || 0); })); });
-          M.sel = {}; if (!cur) { M.custom = [0, 0, 0, 0, 0]; M.why = ''; }
-          invalidate('students', 'rank');
-          drawMission(box, missions, students);
+          M.sel = {}; M.custom = [0, 0, 0, 0, 0];
+          invalidate('rank');
+          redrawAll();
           drawRank(box.parentNode.lastChild);
-          statUndoBar(rid, ids.length, cur ? cur.name : deltaText(dd), function () { invalidate('students', 'rank'); refresh(); });
+          statUndoBar(rid, ids.length, deltaText(dd), function () { invalidate('students', 'rank'); refresh(); });
           if (up.length) toast('🎉 단계가 올라간 아이 ' + up.length + '명!');
         });
       });
     };
     add(box, [
-      h('div', { class: 'card' },
+      h('div', { class: 'card ms-direct' },
         h('div', { class: 'field' }, h('span', null, '반'), clsSeg),
-        h('div', { class: 'field' }, h('span', null, '주는 방법 (미션 목록은 시트 "미션목록" 탭)'), msSeg),
-        customBox),
+        h('div', { class: 'ms-steps' }, rows),
+        h('div', { class: 'row wrap', style: 'gap:8px;align-items:center;margin-top:10px' },
+          h('span', { class: 'small' }, '한 명당: ', sumEl),
+          h('button', { type: 'button', class: 'btn sm', onclick: function () { M.custom = [0, 0, 0, 0, 0]; drawMission(box, students); } }, '모두 0으로'),
+          h('span', { class: 'small muted' }, '− 는 빼기 · 0 아래로는 안 내려가요 · 잘못 줬으면 8초 안에 "되돌리기"'))),
       h('div', { class: 'toolbar', style: 'margin-top:14px' },
         h('div', { class: 'h2', style: 'margin:0;flex:1' }, '받을 아이 ', countEl),
         h('button', { class: 'btn sm', onclick: function () { pick(function (x) { return x.today; }); } }, '오늘 온 아이 전부'),
@@ -1120,8 +1097,59 @@
         h('button', { class: 'btn sm', onclick: function () { pick(function () { return false; }); } }, '해제')),
       mine.length ? grid : h('div', { class: 'card empty-box' }, '이 반에 활성 수강생이 없어요.'),
       h('div', { class: 'ms-go' }, goBtn)]);
-    sync();
-    if (paintLater) paintLater();
+    paint();
+  }
+
+  /** 📊 능력치 현황 (선택한 반 · 누적): 간략 · 종합 · 능력치별 */
+  function drawOverview(box, students) {
+    var M = S.ms;
+    clear(box);
+    var list = students.filter(function (s) { return s.classId === M.cls && s.status === '활성'; }).map(function (s) {
+      var st = (s.stats || [0, 0, 0, 0, 0]).slice();
+      return { s: s, st: st, sum: st.reduce(function (a, b) { return a + b; }, 0), min: Math.min.apply(null, st), t: RK.tierIdx(st) };
+    });
+    var seg = h('div', { class: 'seg' }, [['brief', '간략'], ['total', '종합'], ['each', '능력치별']].map(function (o) {
+      return h('button', { type: 'button', class: M.ov === o[0] ? 'on' : '', onclick: function () { M.ov = o[0]; drawOverview(box, students); } }, o[1]);
+    }));
+    var body;
+    if (!list.length) body = h('div', { class: 'empty-box' }, '이 반에 활성 수강생이 없어요.');
+    else if (M.ov === 'total') {
+      // 종합: 한 사람 한 줄 · 5가지 + 합계 + 단계 (합계 많은 순)
+      var rows = list.slice().sort(function (a, b) { return b.sum - a.sum || a.s.name.localeCompare(b.s.name, 'ko'); });
+      body = h('div', { class: 'tbl-wrap' }, h('table', { class: 'tbl ov-tbl' },
+        h('thead', null, h('tr', null, h('th', null, '이름'), RK.STATS.map(function (n) { return h('th', { class: 'num' }, h('span', { html: RK.statIcon(n, 'ov-ico') }), n); }), h('th', { class: 'num' }, '합계'), h('th', null, '단계'), h('th', null, '다음 단계까지'))),
+        h('tbody', null, rows.map(function (x) {
+          var nx = RK.TIERS[x.t + 1];
+          var lack = nx ? x.st.map(function (v, k) { return v < nx[2] ? RK.STATS[k] + ' ' + (nx[2] - v) : ''; }).filter(Boolean).join(' · ') : '최고 단계';
+          return h('tr', null, h('td', null, h('b', null, x.s.name), x.s.nickRaw ? h('span', { class: 'muted small' }, ' ' + x.s.nickRaw) : null),
+            x.st.map(function (v) { return h('td', { class: 'num' + (v === x.min && nx && v < nx[2] ? ' ov-low' : '') }, v); }),
+            h('td', { class: 'num' }, h('b', null, x.sum)), h('td', null, RK.tierName(x.t)), h('td', { class: 'small muted' }, lack));
+        }))));
+    } else if (M.ov === 'each') {
+      // 능력치별: 반 합계 · 평균 · 가장 많은/적은 아이 · 전원 순서
+      body = h('div', { class: 'ov-each' }, RK.STATS.map(function (n, k) {
+        var sorted = list.slice().sort(function (a, b) { return b.st[k] - a.st[k] || a.s.name.localeCompare(b.s.name, 'ko'); });
+        var tot = list.reduce(function (a, x) { return a + x.st[k]; }, 0);
+        var max = Math.max(1, sorted[0].st[k]);
+        return h('div', { class: 'card ov-card' },
+          h('div', { class: 'ov-card-h' }, h('span', { html: RK.statIcon(n, 'ov-ico') }), h('b', null, n), h('span', { class: 'muted small' }, '반 합계 ' + tot + ' · 평균 ' + (tot / list.length).toFixed(1))),
+          h('div', { class: 'ov-bars' }, sorted.map(function (x) {
+            return h('div', { class: 'ov-bar' }, h('span', { class: 'ov-n' }, x.s.name), h('i', null, h('i', { style: 'width:' + Math.round(x.st[k] / max * 100) + '%' })), h('b', null, x.st[k]));
+          })));
+      }));
+    } else {
+      // 간략: 단계별 인원 + 반 전체 능력치 합계 + 아이별 한 줄 (단계 · 최소/합)
+      var byTier = RK.TIERS.map(function (t, i) { return { name: t[1], n: list.filter(function (x) { return x.t === i; }).length }; });
+      var tot = RK.STATS.map(function (n, k) { return list.reduce(function (a, x) { return a + x.st[k]; }, 0); });
+      body = h('div', null,
+        h('div', { class: 'ov-chips' }, byTier.map(function (b) { return chip(b.name + ' ' + b.n + '명', b.n ? 'ok' : 'gray'); })),
+        h('div', { class: 'ov-chips' }, RK.STATS.map(function (n, k) { return h('span', { class: 'chip' }, h('span', { html: RK.statIcon(n, 'ov-ico') }), ' ' + n + ' 합계 ' + tot[k]); })),
+        h('div', { class: 'ov-brief' }, list.slice().sort(function (a, b) { return b.t - a.t || b.sum - a.sum; }).map(function (x) {
+          return h('div', { class: 'ov-kid' }, h('b', null, x.s.name), h('small', null, RK.tierName(x.t) + ' · 최소 ' + x.min + ' · 합 ' + x.sum));
+        })));
+    }
+    add(box, h('div', { class: 'card' }, h('div', { class: 'row wrap', style: 'gap:8px;align-items:center;margin-bottom:10px' }, seg,
+      h('span', { class: 'small muted' }, (S.classes.filter(function (k) { return k.id === M.cls; })[0] || {}).name + ' · 지금까지 모은 누적 · ' + list.length + '명')), body));
   }
 
   /** 지급 직후 8초 '방금 지급 되돌리기' (같은 묶음을 반대 수로 기록 · 보너스 보석도) */
@@ -1330,7 +1358,7 @@
         h('button', { class: 'btn sm', type: 'button', onclick: function () { save('공개', '지금 바로 공개했어요'); } }, '지금 바로 공개'),
         h('button', { class: 'btn sm', type: 'button', onclick: function () { save('', '다시 숨겼어요'); } }, '숨기기')) : null,
       errBox,
-      h('p', { class: 'muted', style: 'margin:8px 0 0' }, '숨김 중에는 교육장 모니터에 로고만 나오고 누가 왔는지도 보내지 않아요. 단, 미션·랭킹 탭의 "📺 모니터에 띄우기"로 연 랭킹은 숨김 중에도 보여요.' + (owner ? '' : ' 공개일은 총괄만 바꿀 수 있어요.')));
+      h('p', { class: 'muted', style: 'margin:8px 0 0' }, '숨김 중에는 교육장 모니터에 로고만 나오고 누가 왔는지도 보내지 않아요. 단, 능력치·랭킹 탭의 "📺 교육장 모니터에 띄우기"로 연 랭킹과 모니터의 랭킹 전용 화면은 숨김 중에도 보여요.' + (owner ? '' : ' 공개일은 총괄만 바꿀 수 있어요.')));
   }
 
   function scheduleCard(owner) {

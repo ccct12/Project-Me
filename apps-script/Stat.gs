@@ -28,6 +28,7 @@ STAFF_HANDLERS.aMissions = aMissions_;
 STAFF_HANDLERS.aStatGive = aStatGive_;
 STAFF_HANDLERS.aStatUndo = aStatUndo_;
 STAFF_HANDLERS.aRank = aRank_;
+STAFF_HANDLERS.sRank = sRank_;
 
 // ───────────────────────────── 탭 ─────────────────────────────
 function statSheet_() {
@@ -287,6 +288,14 @@ function rankData_(cls, week) {
   const out = { cls: { id: cls.id, name: cls.name }, week: week, nowWeek: Math.max(1, now), cards: cards };
   try { cache.put(key, JSON.stringify(out), 21600); } catch (e) { /* 너무 크면 캐시 안 함 */ }
   return out;
+}
+
+/** 모니터 '랭킹 전용 화면'용 (모니터 기기 계정도 가능): week 'now' = 이번 주, 0 = 전체 누적 */
+function sRank_(req) {
+  const me = staffAuth_(req, true);
+  const cls = pickClass_(me, req.classId);
+  const week = req.week === 'now' ? Math.max(1, weekNo_(cls, todayKST_())) : Math.max(0, Math.min(60, Math.round(Number(req.week) || 0)));
+  return { rank: rankData_(cls, week), now: Date.now() };
 }
 
 function aRank_(req) {

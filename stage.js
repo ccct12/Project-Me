@@ -36,6 +36,11 @@
     $('menu-end').addEventListener('click', function () { manualEnd(); $('menu').hidden = true; });
     $('menu-sched').addEventListener('click', function () { S.testSched = null; S.manualDay = null; $('menu').hidden = true; });
     $('menu-logout').addEventListener('click', function () { client.logout().then(function () { location.reload(); }); });
+    $('menu-lobby').addEventListener('click', function () { setView(''); });
+    $('menu-rank').addEventListener('click', function () { setView('rank'); });
+    $('ro-lobby').addEventListener('click', function () { setView(''); });
+    document.querySelectorAll('[data-ro]').forEach(function (b) { b.addEventListener('click', function () { roWeek(b.getAttribute('data-ro')); }); });
+    $('rank-only').addEventListener('pointermove', roBarShow);
     // 단축키: F 전체 화면 · Esc 설정 메뉴 · B 쉬는 시간 · H 생일 축하 · M 소리 켜기/끄기 · N 공지 (미리보기 전용: A 도착 · S 꾸미기 · K/J 수업 시작 · E 끝 · X 1분 쉬는 시간 · G 보너스) (입력칸에서는 무시)
     document.addEventListener('keydown', function (e) {
       if (e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|SELECT|TEXTAREA)$/.test((e.target && e.target.tagName) || '') || (e.target && e.target.isContentEditable)) return;
@@ -47,6 +52,7 @@
       if (k === 'h') bdayKey();
       if (k === 'm') toggleSound();
       if (k === 'n') noticeKey();
+      if (S.view === 'rank') { if (k === 'ArrowLeft') roWeek('prev'); if (k === 'ArrowRight') roWeek('now'); if (k === '0') roWeek('0'); return; }
       if (k === 'r') rankKey();
       if (!PM.MOCK) return;
       if (k === 'u') noticeKey();
@@ -121,14 +127,57 @@
       if (!S.classes.some(function (c) { return c.id === S.classId; })) S.classId = '';
       $('stage').hidden = false;
       keepAwake();
+      if (S.view === 'rank') return startRankOnly();
       poll();
       clearInterval(S.timer);
       S.timer = setInterval(poll, POLL_MS);
     }).catch(function (e) { showLogin(PM.errText(e)); });
   }
 
+  // ───────────── 랭킹 전용 화면 (로비 없이 랭킹만 · 첫 달 숨김 중에도) ─────────────
+  // 들어가는 법: stage.html?view=rank · 처음 화면의 '🏆 랭킹 화면' · 모니터 설정(Esc) → 🏆 랭킹만 (이 모니터에 기억)
+  var VIEW_KEY = 'pm_stage_view_v1';
+  (function () {
+    var q = (location.search.match(/[?&]view=(rank|lobby)\b/) || [])[1];
+    if (q) PM.store(VIEW_KEY, q === 'rank' ? 'rank' : null);   // 주소로 고른 화면은 이 모니터에 기억
+    S.view = q ? (q === 'rank' ? 'rank' : '') : (PM.store(VIEW_KEY) || '');
+  })();
+  function setView(v) {
+    PM.store(VIEW_KEY, v || null);
+    var u = location.pathname + location.search.replace(/([?&])view=(rank|lobby)&?/, '$1').replace(/[?&]$/, '');
+    location.replace(u + (v ? (u.indexOf('?') < 0 ? '?' : '&') + 'view=rank' : (u.indexOf('?') < 0 ? '?' : '&') + 'view=lobby'));
+  }
+  function startRankOnly() {
+    clearInterval(S.timer);
+    $('rank-only').hidden = false;
+    S.roWeek = S.roWeek || 'now';
+    roLoad();
+    S.timer = setInterval(roLoad, 60000);   // 1분마다 새로 (능력치를 주면 곧 반영)
+    roBarShow();
+  }
+  function roLoad() {
+    var w = S.roWeek, want = w === 'prev' ? Math.max(1, (S.roNow || 2) - 1) : w === 'now' ? 'now' : 0;
+    client.call('sRank', { classId: S.classId, week: want }).then(function (r) {
+      if (w === 'now' && r.rank.week) S.roNow = r.rank.week;
+      if (!S.classId && r.rank.cls) { S.classId = r.rank.cls.id; PM.store(CLASS_KEY, r.rank.cls.id); }
+      $('ro-box').innerHTML = window.PMRank.board(r.rank);
+      document.querySelectorAll('[data-ro]').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-ro') === String(w)); });
+      $('offline').hidden = true;
+    }).catch(function (e) {
+      if (e.code === 'INVALID_TOKEN' || e.code === 'DEVICE_ONLY') return showLogin(PM.errText(e));
+      $('offline').hidden = false;
+    });
+  }
+  function roWeek(w) {
+    S.roWeek = w; roLoad(); roBarShow();
+  }
+  function roBarShow() {
+    var bar = $('ro-bar'); bar.classList.add('show');
+    clearTimeout(roBarShow.t); roBarShow.t = setTimeout(function () { bar.classList.remove('show'); }, 4000);
+  }
+
   function poll() {
-    if (!client.signedIn() || $('stage').hidden) return;
+    if (!client.signedIn() || $('stage').hidden || S.view === 'rank') return;
     var sent = Date.now();
     client.call('sStage', { classId: S.classId, talkVer: S.talkVer || '' }).then(function (d) {
       // 구글 시트 '대사' 탭이 바뀌었을 때만 대사 목록이 같이 옴
@@ -1440,6 +1489,7 @@
   // ───────────────────────────── 메뉴 ─────────────────────────────
   function openMenu() {
     $('menu-sched').hidden = !S.testSched;
+    $('menu-lobby').classList.toggle('on', S.view !== 'rank'); $('menu-rank').classList.toggle('on', S.view === 'rank');
     var box = $('menu-classes');
     box.innerHTML = '';
     S.classes.forEach(function (c) {
@@ -1448,8 +1498,9 @@
       b.textContent = c.name + ' (' + c.daysText + ')' + (c.id === S.classId ? ' ✓' : '');
       b.addEventListener('click', function () {
         S.classId = c.id; PM.store(CLASS_KEY, c.id);
-        resetAll();
-        $('menu').hidden = true; poll();
+        $('menu').hidden = true;
+        if (S.view === 'rank') { S.roNow = 0; roLoad(); return; }
+        resetAll(); poll();
       });
       box.appendChild(b);
     });
