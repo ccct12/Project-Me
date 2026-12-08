@@ -28,7 +28,7 @@
   <style>
     * { box-sizing: border-box; }
     body { margin: 0; min-height: 100vh; font-family: "Pretendard Variable", Pretendard, -apple-system, "Apple SD Gothic Neo", sans-serif; background: #FFF9E8; color: #2B2620; display: grid; place-items: center; padding: 24px; word-break: keep-all; }
-    main { width: min(760px, 100%); text-align: center; }
+    main { width: min(900px, 100%); text-align: center; }
     .hero { width: 200px; max-width: 46vw; margin: 0 auto 14px; }
     .hero .pmc { position: relative; width: 100%; aspect-ratio: 512 / 602; line-height: 0; }
     .hero .pmc-img { position: absolute; left: 0; top: 0; width: 100%; height: auto; opacity: 0; transition: opacity .25s; }
@@ -38,8 +38,9 @@
     h1 { margin: 6px 0 4px; font-size: 34px; letter-spacing: .02em; }
     .slogan { margin: 0 0 6px; color: #6B6258; font-style: italic; }
     .concept { margin: 0 0 26px; color: #6B6258; font-size: 15px; }
-    .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); gap: 12px; }
-    a.card { display: block; text-decoration: none; color: inherit; background: #fff; border: 1px solid #EFE6D2; border-radius: 18px; padding: 20px 16px; transition: transform .15s, border-color .15s; }
+    .cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }   /* 4개를 한 줄로 (좁으면 2×2) */
+    @media (max-width: 720px) { .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+    a.card { display: block; text-decoration: none; color: inherit; background: #fff; border: 1px solid #EFE6D2; border-radius: 18px; padding: 20px 12px; transition: transform .15s, border-color .15s; }
     a.card:hover { transform: translateY(-2px); border-color: #FFC21A; }
     a.card b { display: block; font-size: 18px; margin: 6px 0 4px; }
     a.card span { font-size: 13px; color: #6B6258; }
