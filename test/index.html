@@ -151,7 +151,7 @@
         <button class="pb wide danger" data-act="reset">↺ 테스트 데이터 처음으로</button>
       </div>
 
-      <div class="hint">입구 비밀번호: <b>아무 6자리</b> (예: 123456)<br><b>000000</b> = 틀린 비밀번호 확인용<br>미리보기 전용 단축키: <kbd>A</kbd> 도착 <kbd>S</kbd> 꾸미기 <kbd>K</kbd> 12초 뒤 <kbd>J</kbd> 70초 뒤 <kbd>E</kbd> 끝 <kbd>X</kbd> 1분 쉬는 시간 <kbd>G</kbd> 반 전체 보너스<br>실제 사이트에도 있는 키: <kbd>B</kbd> 쉬는 시간 <kbd>H</kbd> 생일 축하 <kbd>N</kbd> 공지 <kbd>M</kbd> 소리 <kbd>F</kbd> 전체 화면 <kbd>Esc</kbd> 설정<br>모니터 오른쪽 아래 <b>⚙ 퀵 독</b>은 실제 사이트에도 있어요. 누르면 펼쳐져요(수업 시작·끝 · 쉬는 시간 · 생일 축하 · 공지 · 소리 · 전체 화면 · 설정).</div>
+      <div class="hint">입구 로그인: <b>아무 이름</b> + <b>아무 6자리</b> (예: 홍길동 / 123456)<br><b>000000</b> = 틀린 비밀번호 확인용<br>미리보기 전용 단축키: <kbd>A</kbd> 도착 <kbd>S</kbd> 꾸미기 <kbd>K</kbd> 12초 뒤 <kbd>J</kbd> 70초 뒤 <kbd>E</kbd> 끝 <kbd>X</kbd> 1분 쉬는 시간 <kbd>G</kbd> 반 전체 보너스<br>실제 사이트에도 있는 키: <kbd>B</kbd> 쉬는 시간 <kbd>H</kbd> 생일 축하 <kbd>N</kbd> 공지 <kbd>M</kbd> 소리 <kbd>F</kbd> 전체 화면 <kbd>Esc</kbd> 설정<br>모니터 오른쪽 아래 <b>⚙ 퀵 독</b>은 실제 사이트에도 있어요. 누르면 펼쳐져요(수업 시작·끝 · 쉬는 시간 · 생일 축하 · 공지 · 소리 · 전체 화면 · 설정).</div>
       <p class="log" id="log"></p>
     </aside>
 
@@ -162,7 +162,7 @@
 
       <h3>1. 출석 → 모니터 등장</h3>
       <ul>
-        <li><b>입구 + 모니터</b> 탭에서 입구 화면의 이름을 누르고 아무 6자리를 넣으세요. (창이 넓으면 두 화면이 나란히, 좁으면 위아래로 놓여요.)</li>
+        <li><b>입구 + 모니터</b> 탭에서 입구 화면에 아무 이름을 쓰고 숫자판으로 아무 6자리를 누르세요. (창이 넓으면 두 화면이 나란히, 좁으면 위아래로 놓여요.)</li>
         <li>4초 안에 모니터에 캐릭터가 등장합니다. 1~3등은 왕관과 보석 보너스(3·2·1)를 받아요.</li>
         <li>이미 출석한 이름을 다시 누르면 출석은 그대로이고 상점만 열립니다.</li>
         <li><b>000000</b>을 넣으면 틀린 비밀번호 안내가 나옵니다.</li>
@@ -363,7 +363,7 @@
     var start = (location.hash || '').slice(1);
     view(/^(both|kiosk|stage|admin|help)$/.test(start) ? start : 'both');
     document.querySelector('[data-cls=""]').classList.add('on');
-    log('준비됐어요. 입구에서 이름을 누르고 아무 6자리를 넣어 보세요.');
+    log('준비됐어요. 입구에서 아무 이름을 쓰고 아무 6자리를 눌러 보세요.');
   })();
   </script>
 </body>

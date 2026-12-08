@@ -222,8 +222,14 @@
       } else if (b.action === 'kCheckin') {
         // 미리보기: 아무 6자리나 통과, 000000만 '틀린 비밀번호' 확인용
         if (!/^\d{6}$/.test(String(b.pin)) || b.pin === '000000') return delay(Promise.reject(err('AUTH_FAIL', { left: 3 })));
-        var st = b.sid ? byId(b.sid) : db.students.filter(function (x) { return String(x.name).replace(/\s+/g, '') === b.name; })[0];
-        if (!st) return delay(Promise.reject(err('NAME_NOT_FOUND')));
+        // 미리보기: 명단에 없는 이름도 통과 — 이름마다 정해진 미리보기 학생 한 명을 빌려 쓰고 이름만 입력한 대로 보여 줌
+        var typed = String(b.name || '').replace(/\s+/g, ''), alias = '';
+        var st = b.sid ? byId(b.sid) : db.students.filter(function (x) { return String(x.name).replace(/\s+/g, '') === typed; })[0];
+        if (!st) {
+          var hsh = 0;
+          for (var ci = 0; ci < typed.length; ci++) hsh = (hsh * 31 + typed.charCodeAt(ci)) % 9973;
+          st = db.students[hsh % db.students.length]; alias = typed;
+        }
         var had = db.arrivals.find(function (a) { return a.id === st.id; });
         if (had) Object.assign(r, { already: true, order: had.order, points: had.today, avatar: mockAv(st) });
         else {
@@ -233,6 +239,7 @@
         }
         r.shop = { key: 'mockshop' + st.id, until: Date.now() + 600e3 };
         r.state = mockState(st);
+        if (alias && r.avatar) r.avatar.name = alias;
       } else if (b.action === 'kShop' || b.action === 'kBuy' || b.action === 'kEquip') {
         if (b.shop !== 'mockshop' + b.sid) throw err('SHOP_CLOSED');
         var s2 = byId(b.sid);

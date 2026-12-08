@@ -3,7 +3,7 @@
  * 명단(누가 있는지·몇 명 왔는지)은 화면에 보여 주지 않습니다. 이미 출석한 사람도 다시 로그인하면 상점에 들어갑니다.
  * 이 화면은 강사·기기 계정으로 로그인한 기기에서만 열리므로 교육장 밖에서는 출석할 수 없습니다.
  * 설정(반 바꾸기·로그아웃): 왼쪽 위 ◆를 2초 동안 누르기
- * 미리보기: kiosk.html?mock  (미리보기 명단의 이름 + 아무 6자리, 000000 = 틀린 비밀번호)
+ * 미리보기: kiosk.html?mock  (아무 이름 + 아무 6자리, 000000 = 틀린 비밀번호)
  */
 (function () {
   'use strict';
@@ -244,7 +244,7 @@
   function openShop() {
     var L = S.last;
     if (!L || !L.r.shop || !L.r.state) return;
-    S.shop = { sid: L.s.id, key: L.r.shop.key, until: L.r.shop.until - 15000, st: L.r.state, tab: 'color', pose: 'idle', trial: null, sel: null, touched: Date.now(), busy: false };
+    S.shop = { sid: L.s.id, name: L.s.name, key: L.r.shop.key, until: L.r.shop.until - 15000, st: L.r.state, tab: 'color', pose: 'idle', trial: null, sel: null, touched: Date.now(), busy: false };
     $('shop').hidden = false;
     $('kiosk').classList.add('blur');
     drawPoses();
@@ -327,7 +327,7 @@
 
   function drawShop() {
     var sh = S.shop, st = sh.st;
-    $('ks-name').textContent = st.name;
+    $('ks-name').textContent = sh.name || st.name;
     $('ks-stage').textContent = RK.tierName(statOf(st).tier) + ' 단계' + (statOf(st).tier ? '' : ' (개강 기본)');
     drawStats(st);
     $('ks-gems').textContent = st.gems;
