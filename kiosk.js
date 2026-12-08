@@ -244,7 +244,7 @@
   function openShop() {
     var L = S.last;
     if (!L || !L.r.shop || !L.r.state) return;
-    S.shop = { sid: L.s.id, name: L.s.name, key: L.r.shop.key, until: L.r.shop.until - 15000, st: L.r.state, tab: 'color', pose: 'idle', trial: null, sel: null, touched: Date.now(), busy: false };
+    S.shop = { sid: L.s.id, name: L.s.name, view: null, key: L.r.shop.key, until: L.r.shop.until - 15000, st: L.r.state, tab: 'color', pose: 'idle', trial: null, sel: null, touched: Date.now(), busy: false };
     $('shop').hidden = false;
     $('kiosk').classList.add('blur');
     drawPoses();
@@ -314,9 +314,17 @@
     }).join('');
   }
 
+  /** 단계 탭에서 고른 '미리 보는 단계'를 입힌 기본 모습 (다른 탭으로 가도 그 단계로 계속 미리 봄) */
+  function viewLook(st) {
+    var lk = Object.assign({}, st.look), v = S.shop && S.shop.view;
+    if (v) { lk.stage = v; if (v === 'lv0') lk.prop = ''; else if (!lk.prop) lk.prop = st.own.p[0] || 'e7_gem'; }
+    return lk;
+  }
+  /** 지금 화면에 보여 줄 모습 */
+  function curLook() { var sh = S.shop; return sh.trial || viewLook(sh.st); }
   /** 고른 물건을 지금 모습에 입혀 본 모습 */
   function trialOf(st, kind, id) {
-    var lk = Object.assign({}, st.look);
+    var lk = viewLook(st);
     if (kind === 'color') lk.color = id;
     if (kind === 'face') lk.face = id;
     if (kind === 'prop') { lk.prop = id; if (lk.stage === 'lv0') lk.stage = 'lv1'; }
@@ -399,12 +407,13 @@
 
   function choose(it) {
     var sh = S.shop, st = sh.st;
-    if (it.lock) { toast(it.lock === '원석 단계부터' ? '손 소품은 원석 단계부터 들 수 있어요 · 능력치를 모두 3P씩 모아요!' : it.lock === '지금은 안 팔아요' ? it.lock : it.lock + ' 열어야 해요.'); return; }
-    sh.sel = { kind: it.kind, id: it.id };
-    sh.trial = trialOf(st, it.kind, it.id);
+    // 잠긴 것도 미리 보기는 됨 (사기·입기 버튼만 막힘)
+    if (it.kind === 'stage') sh.view = it.id === st.look.stage ? null : it.id;
+    sh.sel = { kind: it.kind, id: it.id, lock: it.lock || '' };
+    sh.trial = it.kind === 'stage' ? null : trialOf(st, it.kind, it.id);
     // 포즈를 고르면 그 포즈로, 소품·승급을 고르면 소품이 제일 잘 보이는 기본 자세로
     if (it.kind === 'pose') { sh.pose = it.id || 'idle'; drawPoses(); }
-    else if (it.kind === 'prop' || it.kind === 'stage') { sh.pose = A.propPose(sh.trial); drawPoses(); }
+    else if (it.kind === 'prop' || it.kind === 'stage') { sh.pose = A.propPose(curLook()); drawPoses(); }
     else if (sh.pose === 'sit' || sh.pose === 'walk') { sh.pose = 'idle'; drawPoses(); }
     drawShop();
   }
@@ -412,7 +421,7 @@
   function drawPoses() {
     var box = $('ks-poses');
     box.innerHTML = '';
-    var sh = S.shop, lk = sh.trial || sh.st.look;
+    var sh = S.shop, lk = curLook();
     var list = A.FREE_POSES.slice();
     if (lk.pose) list.push(lk.pose);                         // 입어 보는(또는 장착한) 뽐내기 포즈
     if (A.SHOW_POSES.indexOf(sh.pose) >= 0 && list.indexOf(sh.pose) < 0) sh.pose = 'idle';
@@ -433,28 +442,34 @@
 
   function drawPreview() {
     var sh = S.shop, st = sh.st;
-    var lk = sh.trial || st.look;
+    var lk = curLook();
+    var vti = sh.view ? Number(sh.view.charAt(2)) : null;
+    var viewHint = sh.view ? '<em class="ks-hint">' + A.esc(RK.tierName(vti)) + ' 단계로 미리 보는 중 · 단계 탭에서 \'지금 단계\'를 누르면 돌아가요</em>' : '';
     $('ks-av').innerHTML = A.svg({ look: lk }, { pose: sh.pose });
     var btn = $('ks-buy'), tip = $('ks-try');
     var propHint = lk.prop && lk.stage !== 'lv0' && (sh.pose === 'peace' || sh.pose === 'heart') ? '<em class="ks-hint">이 포즈는 두 손을 써서 소품을 잠깐 내려놔요</em>' : '';
-    if (!sh.sel || sh.sel.kind !== 'stage') drawStats(st);
+    drawStats(st, vti);
     if (!sh.sel) {
       btn.disabled = true; btn.className = 'ks-buy'; btn.textContent = '오른쪽에서 고르면 미리 입어 볼 수 있어요';
-      tip.innerHTML = descHtml(st.look) + propHint;
+      tip.innerHTML = descHtml(lk) + propHint + viewHint;
       return;
     }
     var it = sh.sel;
     if (it.kind === 'stage') {   // 단계는 사는 게 아니라 능력치로 열림
       var ti = Number(it.id.charAt(2)), s = statOf(st);
-      drawStats(st, ti);
       tip.innerHTML = '<span>미리 보는 중</span> · ' + A.esc(RK.tierName(ti)) + ' 단계';
       btn.disabled = true; btn.className = 'ks-buy wear';
       btn.textContent = ti === s.tier ? '지금 단계예요' : ti < s.tier ? '이미 지나온 단계예요' : '능력치 5가지가 모두 ' + s.tiers[ti].need + 'P면 열려요 (무료)';
       return;
     }
     var have = owned(st, it.kind, it.id), price = priceOf(st, it.kind, it.id);
-    var same = JSON.stringify(lk) === JSON.stringify(st.look) || (it.kind === 'pose' && (st.look.pose || '') === it.id);
-    tip.innerHTML = '<span>미리 입어 보는 중</span> · ' + descHtml(lk) + propHint;
+    var same = JSON.stringify(wearLook(st)) === JSON.stringify(st.look) || (it.kind === 'pose' && (st.look.pose || '') === it.id);
+    tip.innerHTML = '<span>미리 입어 보는 중</span> · ' + descHtml(lk) + propHint + viewHint;
+    if (it.lock && !have) {
+      btn.disabled = true; btn.className = 'ks-buy short';
+      btn.textContent = it.lock === '원석 단계부터' ? '🔒 손 소품은 원석 단계부터 살 수 있어요' : '🔒 ' + it.lock;
+      return;
+    }
     if (sh.busy) { btn.disabled = true; btn.className = 'ks-buy busy'; btn.textContent = '처리 중…'; return; }
     if (have) {
       btn.disabled = same || sh.busy; btn.className = 'ks-buy wear';
@@ -466,19 +481,26 @@
     }
   }
 
+  /** 실제로 입을 모습: 미리 보던 단계 말고 내 진짜 단계로 */
+  function wearLook(st) {
+    var lk = Object.assign({}, S.shop.trial || st.look);
+    lk.stage = st.look.stage;
+    if (lk.stage === 'lv0') lk.prop = '';
+    return lk;
+  }
   function buyOrWear() {
     var sh = S.shop;
     if (!sh || !sh.sel || sh.busy) return;
     var st = sh.st, it = sh.sel, have = owned(st, it.kind, it.id);
     sh.busy = true; drawPreview();
     var req = have
-      ? client.call('kEquip', { sid: sh.sid, shop: sh.key, look: sh.trial })
+      ? client.call('kEquip', { sid: sh.sid, shop: sh.key, look: wearLook(st) })
       : client.call('kBuy', { sid: sh.sid, shop: sh.key, kind: it.kind, id: it.id });
     req.then(function (r) {
       if (!S.shop) return;
       // 손 소품·승급은 기본 자세에서만 보이므로, 산 물건이 보이게 자세를 고름
       sh.st = r.state; sh.sel = null; sh.trial = null;
-      sh.pose = it.kind === 'pose' ? (it.id || 'idle') : (it.kind === 'prop' || it.kind === 'stage') ? A.propPose(r.state.look) : 'happy';
+      sh.pose = it.kind === 'pose' ? (it.id || 'idle') : (it.kind === 'prop' || it.kind === 'stage') ? A.propPose(viewLook(r.state)) : 'happy';
       drawPoses(); drawShop();
       if (it.kind === 'pose') celebrate(!it.id ? '대표 포즈를 해제했어요' : have ? '대표 포즈를 바꿨어요! 수업 전 로비에서 뽐내요 💃' : '샀어요! 수업 전 로비에서 뽐내요 💃 (💎 ' + r.state.gems + '개 남음)');
       else celebrate(have ? '갈아입었어요! 모니터에도 곧 보여요 ✨' : '샀어요! 💎 ' + r.state.gems + '개 남았어요');
