@@ -362,9 +362,9 @@ function sLive_(req, s) {
       if (!text || min < 0 || min > 180) fail_('BAD_REQUEST');
       o.notice = { text: text, at: now, until: min ? now + min * 60000 : kstDate_(addDays_(todayKST_(), 1)).getTime() };
     } else if (req.op === 'rank') {
-      // 주간 랭킹 시상식: week 0 = 전체 누적. min 동안 모니터 전체 화면 (기본 3분, ✕로 닫음)
+      // 주간 랭킹 시상식: week 0 = 전체 누적. min 동안 모니터 전체 화면 (기본 3분 · 최대 120분, ✕로 닫음) · 모니터 숨김 기간에도 보임
       const week = req.week === 'now' ? Math.max(1, weekNo_(cls, todayKST_())) : Math.max(0, Math.min(60, Math.round(Number(req.week) || 0)));
-      const min = Math.max(1, Math.min(30, Math.round(Number(req.min) || 3)));
+      const min = Math.max(1, Math.min(120, Math.round(Number(req.min) || 3)));
       o.rank = { at: now, until: now + min * 60000, data: rankData_(cls, week) };
       if (o.spot && now < o.spot.until) o.spot.until = now;
     } else if (req.op === 'rankEnd') {

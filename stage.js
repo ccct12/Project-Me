@@ -147,7 +147,7 @@
       if (d.hidden) $('veil-date').textContent = d.hidden === 'off' ? '곧 만나요' : PM.kDate(d.hidden).replace(/ \(.\)$/, '') + '부터 만나요';
       drawHeader(d);
       if (!S.theme || S.theme.theme !== d.theme.theme || S.theme.title !== d.theme.title || S.theme.phrase !== d.theme.phrase) { S.theme = d.theme; drawRoom(); }
-      S.crowdK = d.arrivals.length > 26 ? 0.82 : d.arrivals.length > 16 ? 0.9 : 1;
+      S.crowdK = d.arrivals.length > 26 ? 0.76 : d.arrivals.length > 16 ? 0.86 : 1;   // 사람이 많으면 조금 작게 (이름표가 덜 가려지게)
       var first = !S.order.length;
       d.arrivals.forEach(function (a) {
         if (S.mates[a.id]) { refresh(a); return; }
@@ -287,7 +287,7 @@
 
   function place(m, x, y) { m.x = x; m.y = y; m.tx = null; render(m); }
   function render(m) {
-    m.s = m.teacher ? m.ts : S.room === 'class' ? classScale(m.y) : scaleAt(m.y) * S.crowdK;
+    m.s = m.teacher ? m.ts : S.room === 'class' ? classScale(m.y) * ART_CLASS : scaleAt(m.y) * S.crowdK;
     var st = m.el.style;
     st.left = m.x.toFixed(2) + '%';
     st.top = m.y.toFixed(2) + '%';
@@ -678,10 +678,18 @@
   // ───────────────────────────── 서버 공유 상태: 쉬는 시간 · 생일 축하 ─────────────────────────────
   // 버튼을 누르면 서버(반별)에 저장 → 이 모니터는 바로, 다른 기기(관리자·입구)는 다음 확인(4초·30초) 때 반영
   function live(body) {
-    // 다른 요청이 처리 중일 때: '지금 재개'만 끝나자마자 이어서 보냄 (그 외는 연타 방지로 무시)
-    if (live.busy) { if (body.op === 'breakEnd') live.after = body; return Promise.resolve(); }
+    // 다른 요청이 처리 중이면 버리지 않고 줄 세움 (12/8: 쉬는 시간 시작 직후 +5분 · 축하 시작 직후 '축하 끝내기'가 무시되던 문제)
+    //  · +분은 합쳐서 한 번에 · 같은 요청 연타는 한 번만
+    if (body.op === 'breakAdd' && !body.replay) { var cb = curBreak(); if (cb) { cb.e += body.min * 60e3; tick(); } toast('+' + body.min + '분 늘렸어요'); }
+    if (live.busy) {
+      var q = live.q || (live.q = []), last = q[q.length - 1];
+      if (body.op === 'breakAdd' && last && last.op === 'breakAdd' && last.min + body.min <= 10) last.min += body.min;
+      else if (!q.some(function (x) { return x.op === body.op && body.op !== 'breakAdd'; })) q.push(Object.assign({}, body));
+      return Promise.resolve();
+    }
     live.busy = true;
-    return client.call('sLive', Object.assign({ classId: S.classId }, body)).then(function (r) {
+    var send = Object.assign({ classId: S.classId }, body); delete send.replay;
+    return client.call('sLive', send).then(function (r) {
       S.live = keepResume(r.live); tick();
       return r;
     }).catch(function (e) {
@@ -689,7 +697,8 @@
       toast('저장하지 못했어요 · ' + PM.errText(e));
     }).then(function (r) {
       live.busy = false;
-      if (live.after) { var a = live.after; live.after = null; live(a); }
+      var next = live.q && live.q.shift();
+      if (next) { next.replay = 1; live(next); }
       return r;
     });
   }
@@ -1290,6 +1299,8 @@
     T.setCrew(main ? main.name : '강사님');
     if (S.staff && S.staff.length) { removeTeacher(); addTeacher(); }   // 교실에 서 있으면 바로 바꿔 세움
   }
+  // 12/8 v2 그림은 512×640 안의 캐릭터가 예전보다 약 0.76배 작게 그려져 있음 → 교실(앉은 모습·걸어가는 모습)만 예전 크기로 되돌림
+  var ART_CLASS = 1.31;
   var SIT_K = 0.68;  // 앉은 사람은 책상 크기에 맞게 작게 (앞줄 머리가 뒷줄을 가리지 않게)
   function perRow(n) { var k = 5; while (k < 12 && 3 * k + 1 < n) k++; return k; }
   function seats(n) {

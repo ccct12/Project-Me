@@ -35,6 +35,7 @@ const STAFF_HANDLERS = {
   aStaffList: aStaffList_,
   aStaffSave: aStaffSave_,
   aScheduleSave: aScheduleSave_,
+  aMonitorSave: aMonitorSave_,
   aGemGive: aGemGive_,
   aLookReset: aLookReset_,
   aOwnSave: aOwnSave_,
@@ -99,6 +100,7 @@ function aMe_(req, s) {
     sheetReady: String(sheet_(SHEETS.STUDENT).getRange(1, 4).getValue()).trim() === '반ID',
     site: String(s['사이트주소'] || ''),
     schedule: scheduleOf_(s),
+    monitorOpen: monitorOpenOf_(s),
   };
 }
 
@@ -457,6 +459,32 @@ function aScheduleSave_(req) {
     forget_(SHEETS.SETTING);
     CacheService.getScriptCache().remove('settings');
     return { schedule: scheduleOf_(getSettings_()) };
+  });
+}
+
+// ───────────────────────────── 모니터 공개 (첫 달 숨김) ─────────────────────────────
+/** 설정 탭 '모니터공개일' 값: '' = 숨김 · 'YYYY-MM-DD' = 그날부터 · '공개' = 바로 */
+function monitorOpenOf_(s) {
+  const v = String(s['모니터공개일'] || '').trim();
+  return v === '공개' || /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : '';
+}
+/** req.open: '' | 'YYYY-MM-DD' | '공개' → 설정 탭 '모니터공개일' (총괄만) */
+function aMonitorSave_(req) {
+  const me = staffAuth_(req);
+  if (!me.owner) fail_('FORBIDDEN');
+  const v = String(req.open || '').trim();
+  if (v && v !== '공개' && !/^\d{4}-\d{2}-\d{2}$/.test(v)) fail_('BAD_INPUT', { field: '모니터 공개일' });
+  return withLock_(function () {
+    const sh = sheet_(SHEETS.SETTING);
+    const rows = readRows_(sh, 2);
+    const i = rows.findIndex(function (r) { return String(r[0]).trim() === '모니터공개일'; });
+    const old = i >= 0 ? (rows[i][1] instanceof Date ? dateKey_(rows[i][1]) : String(rows[i][1])) : '';
+    if (i >= 0) sh.getRange(i + 2, 2).setNumberFormat('@').setValue(v);
+    else { sh.appendRow(['모니터공개일', '']); sh.getRange(sh.getLastRow(), 2).setNumberFormat('@').setValue(v); }
+    if (old !== v) staffLog_(me, '모니터 공개일 변경', '모니터공개일', old, v || '(숨김)', '관리자 화면');
+    forget_(SHEETS.SETTING);
+    CacheService.getScriptCache().remove('settings');
+    return { monitorOpen: monitorOpenOf_(getSettings_()) };
   });
 }
 

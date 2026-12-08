@@ -171,7 +171,7 @@
   function start() {
     if (MOCK && !S.token) S.token = 'mock';
     api('aMe').then(function (r) {
-      S.me = r.me; S.classes = r.classes; S.themes = r.themes; S.shop = r.shop || {}; S.gemRule = r.gemRule || {}; S.talk = r.talk || null; S.crew = r.crew || null; S.sheet = r.sheet || null; S.sheetReady = r.sheetReady !== false; S.schedule = r.schedule || [];
+      S.me = r.me; S.classes = r.classes; S.themes = r.themes; S.shop = r.shop || {}; S.gemRule = r.gemRule || {}; S.talk = r.talk || null; S.crew = r.crew || null; S.sheet = r.sheet || null; S.sheetReady = r.sheetReady !== false; S.schedule = r.schedule || []; S.monitorOpen = r.monitorOpen || '';
       $('login').hidden = true;
       $('shell').hidden = false;
       $('who').textContent = r.me.name + ' · ' + r.me.role;
@@ -507,14 +507,17 @@
             h('button', { class: 'btn sm', type: 'button', onclick: function () { f.sSel = {}; draw(); } }, '선택 해제')]
             : h('span', { class: 'small muted' }, '왼쪽 칸을 체크하면 여러 명에게 한 번에 보석을 줄 수 있어요 (미션 팀 등). 반 전체는 현황의 🌟 반 보너스.')));
         box.appendChild(h('div', { class: 'tbl-wrap' }, h('table', { class: 'tbl' },
-          h('thead', null, h('tr', null, h('th', { class: 'chk' }, allBox), ['이름', '반', '💎 보유', '출석', '생일', '상태'].map(function (t) { return h('th', null, t); }))),
+          h('thead', null, h('tr', null, h('th', { class: 'chk' }, allBox), ['이름', '별명', '반', '단계', '능력치 (최소/합)', '💎 보유', '출석', '생일', '상태'].map(function (t) { return h('th', null, t); }))),
           h('tbody', null, list.map(function (s) {
             var cb = h('input', { type: 'checkbox', 'aria-label': s.name + ' 선택', onclick: function (e) { e.stopPropagation(); }, onchange: function () { if (cb.checked) sel[s.id] = 1; else delete sel[s.id]; draw(); } });
             cb.checked = !!sel[s.id];
             return h('tr', { class: (s.status === '중지' ? 'off' : '') + (sel[s.id] ? ' picked' : ''), tabindex: '0', onclick: function () { studentSheet(s); },
               onkeydown: function (e) { if (e.key === 'Enter') studentSheet(s); } },
               h('td', { class: 'chk', onclick: function (e) { e.stopPropagation(); cb.click(); } }, cb),
-              h('td', null, h('b', null, s.name)), h('td', null, className(s.classId)), h('td', { class: 'num' }, s.gems),
+              h('td', null, h('b', null, s.name)), h('td', null, s.nickRaw || h('span', { class: 'muted' }, '-')), h('td', null, className(s.classId)),
+              h('td', null, RK.tierName(RK.tierIdx(s.stats || [0, 0, 0, 0, 0]))),
+              h('td', { class: 'num', title: statLine(s) }, Math.min.apply(null, s.stats || [0]) + ' / ' + (s.stats || []).reduce(function (a, b) { return a + b; }, 0)),
+              h('td', { class: 'num' }, s.gems),
               h('td', { class: 'num' }, s.days + '일'), h('td', null, bdayText(s.birth)),
               h('td', null, s.status === '중지' ? chip('중지', 'gray') : s.locked ? chip('잠김', 'danger') : '활성'));
           })))));
@@ -524,8 +527,8 @@
         return h('button', { class: 'item' + (s.status === '중지' ? ' off' : ''), type: 'button', onclick: function () { studentSheet(s); } },
           avatarBox(s, 46),
           h('div', { class: 'main' },
-            h('div', { class: 't' }, s.name, h('span', { class: 'muted small' }, ' ' + className(s.classId))),
-            h('div', { class: 's' }, A.describe(s) + ' · 💎 ' + s.gems + ' · 출석 ' + s.days + '일')),
+            h('div', { class: 't' }, s.name, s.nickRaw ? h('span', { class: 'small', style: 'color:var(--yellow-ink, #9A6B00);font-weight:700' }, ' (' + s.nickRaw + ')') : null, h('span', { class: 'muted small' }, ' ' + className(s.classId))),
+            h('div', { class: 's' }, RK.tierName(RK.tierIdx(s.stats || [0, 0, 0, 0, 0])) + ' 단계 · 💎 ' + s.gems + ' · 출석 ' + s.days + '일')),
           s.status === '중지' ? chip('중지', 'gray') : s.locked ? chip('잠김', 'danger') : null);
       })));
     }
@@ -857,6 +860,14 @@
       wingBox.appendChild(h('div', { class: 'field' }, h('span', null, '날개 (모르면 없음)'), segOf([['', '없음'], [String(w1), ennMain + 'w' + w1], [String(w2), ennMain + 'w' + w2]], ennWing, function (x) { ennWing = x; syncEnn(); })));
     }
     function syncEnn() { v.enn = ennMain ? ennMain + (ennWing ? 'w' + ennWing : '') : ''; paint(); }
+    // 같은 반 같은 별명 경고 (막지는 않음 · 랭킹에는 '하늘빛(김*)'처럼 성을 붙여 구분)
+    var nickWarn = h('small', { class: 'nick-warn', style: 'display:block;color:var(--danger);font-weight:700;margin-top:4px' });
+    function nickCheck() {
+      var n = String(v.nick || '').trim(), list = (S.cache.students && S.cache.students.students) || [];
+      var same = n ? list.filter(function (x) { return x.id !== v.id && x.classId === v.classId && String(x.nickRaw || '').trim() === n; }) : [];
+      nickWarn.textContent = same.length ? '같은 반에 별명 "' + n + '"이(가) 이미 있어요 (' + same.map(function (x) { return x.name; }).join(', ') + ') · 다른 별명을 권해요. 그대로 두면 랭킹에 "' + n + '(' + v.name.charAt(0) + '*)"처럼 나와요' : '';
+    }
+    nickCheck();
     var errBox = h('p', { class: 'err' });
     var save = h('button', { class: 'btn primary', type: 'button', onclick: function () {
       errBox.textContent = '';
@@ -874,8 +885,8 @@
       h('div', { class: 'grid2' },
         h('label', { class: 'field' }, h('span', null, '이름'), h('input', { value: v.name, maxlength: 10, oninput: function (e) { v.name = e.target.value.replace(/\s/g, ''); paint(); } })),
         h('label', { class: 'field' }, h('span', null, '생년월일 6자리 (비밀번호)'), h('input', { value: v.birth, inputmode: 'numeric', maxlength: 6, placeholder: '990126', oninput: function (e) { e.target.value = e.target.value.replace(/\D/g, '').slice(0, 6); v.birth = e.target.value; paint(); } }))),
-      h('label', { class: 'field' }, h('span', null, '반'), h('select', { onchange: function (e) { v.classId = e.target.value; } }, S.classes.map(function (k) { return h('option', { value: k.id, selected: k.id === v.classId }, k.name + ' (' + k.daysText + ')'); }))),
-      h('label', { class: 'field' }, h('span', null, '별명 (교육장 모니터·랭킹에 이름 대신 · 비우면 가운데를 가린 이름)'), h('input', { value: v.nick, maxlength: 12, placeholder: '예: 반짝별', oninput: function (e) { v.nick = e.target.value; } })),
+      h('label', { class: 'field' }, h('span', null, '반'), h('select', { onchange: function (e) { v.classId = e.target.value; nickCheck(); } }, S.classes.map(function (k) { return h('option', { value: k.id, selected: k.id === v.classId }, k.name + ' (' + k.daysText + ')'); }))),
+      h('label', { class: 'field' }, h('span', null, '별명 (교육장 모니터·랭킹에 이름 대신 · 비우면 가운데를 가린 이름)'), h('input', { value: v.nick, maxlength: 12, placeholder: '예: 반짝별', oninput: function (e) { v.nick = e.target.value; nickCheck(); } }), nickWarn),
       h('p', { class: 'small muted', style: 'margin:14px 0 4px' }, 'MBTI·애니어그램은 상담·참고용 기록이에요. 캐릭터 모습과는 관계없어요.'),
       h('div', { class: 'field' }, h('span', null, 'MBTI (참고)'), mbBox, h('button', { type: 'button', class: 'btn sm', style: 'margin-top:6px', onclick: function () { mb = '____'.split(''); v.mbti = ''; Array.prototype.forEach.call(mbBox.querySelectorAll('button'), function (b) { b.classList.remove('on'); }); paint(); } }, 'MBTI 지우기')),
       h('div', { class: 'field' }, h('span', null, '애니어그램 (참고)'), segOf([['', '모름']].concat([1, 2, 3, 4, 5, 6, 7, 8, 9].map(function (n) { return [String(n), n + ' ' + ENN_NAME[n]]; })), ennMain, function (x) { ennMain = x; ennWing = ''; drawWing(); syncEnn(); })),
@@ -988,12 +999,12 @@
   function todayStart() { var t = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10); return new Date(t + 'T00:00:00+09:00').getTime(); }
 
   function renderMission(c) {
-    S.ms = S.ms || { cls: (S.classes[0] || {}).id || '', mission: null, custom: [0, 0, 0, 0, 0], why: '', sel: {}, week: 'now' };
+    S.ms = S.ms || { cls: (S.classes[0] || {}).id || '', mission: '', custom: [0, 0, 0, 0, 0], why: '', sel: {}, week: 'now', tvMin: 3 };
     var M = S.ms;
     var top = h('div'), rankBox = h('div');
     add(c, [
       h('div', { class: 'toolbar' }, h('div', { class: 'h1', style: 'margin:0;flex:1' }, '미션 · 랭킹')),
-      h('p', { class: 'small muted', style: 'margin:0 2px 12px' }, '미션을 고르고 한 아이들을 체크해 한 번에 능력치를 줘요. 5가지 능력치가 모두 기준치를 넘으면 단계(원석 → 연마 → 세공 → 광채 → 왕관)가 무료로 올라가요. 미션 목록은 시트 "미션목록" 탭에서 고쳐요.'),
+      h('p', { class: 'small muted', style: 'margin:0 2px 12px' }, '능력치를 + − 로 정하거나 미션을 고르고, 아이들을 체크해 한 번에 줘요. 5가지 능력치가 모두 기준치를 넘으면 단계(원석 → 연마 → 세공 → 광채 → 왕관)가 무료로 올라가요. 미션 목록은 시트 "미션목록" 탭에서 고쳐요.'),
       top, h('div', { class: 'h2', style: 'margin-top:22px' }, '🏆 주간 랭킹'), rankBox]);
     Promise.all([
       S.cache.missions ? Promise.resolve(S.cache.missions) : api('aMissions', {}, true).then(function (r) { S.cache.missions = r; return r; }),
@@ -1007,26 +1018,47 @@
     var M = S.ms;
     clear(box);
     var list = missions.filter(function (m) { return m.on; });
-    if (!M.mission && list.length) M.mission = list[0].name;
     var cur = list.filter(function (m) { return m.name === M.mission; })[0];
+    if (!cur) M.mission = '';   // 기본 = 능력치 직접 주기
     var d = cur ? cur.d : M.custom;
     // 반
     var clsSeg = h('div', { class: 'seg' }, S.classes.map(function (k) {
       return h('button', { type: 'button', class: M.cls === k.id ? 'on' : '', onclick: function () { M.cls = k.id; M.sel = {}; drawMission(box, missions, students); drawRank(box.parentNode.lastChild); } }, k.name);
     }));
     // 미션 프리셋
-    var msSeg = h('div', { class: 'seg ms-seg' }, list.map(function (m) {
+    var msSeg = h('div', { class: 'seg ms-seg' }, [h('button', { type: 'button', class: M.mission === '' ? 'on' : '', onclick: function () { M.mission = ''; drawMission(box, missions, students); } }, h('b', null, '✋ 능력치 직접 주기'), h('small', null, '+ − 로 나눠 주기'))].concat(list.map(function (m) {
       return h('button', { type: 'button', class: M.mission === m.name ? 'on' : '', onclick: function () { M.mission = m.name; drawMission(box, missions, students); } },
         h('b', null, m.name), h('small', null, deltaText(m.d) + (m.gem ? ' · 💎' + m.gem : '')));
-    }).concat([h('button', { type: 'button', class: M.mission === '' ? 'on' : '', onclick: function () { M.mission = ''; drawMission(box, missions, students); } }, h('b', null, '직접 입력'), h('small', null, '능력치를 직접'))]));
+    })));
     var customBox = null;
     if (!cur) {
-      customBox = h('div', { class: 'card', style: 'margin-top:10px' },
-        h('div', { class: 'ms-custom' }, RK.STATS.map(function (n, k) {
-          return h('label', { class: 'field' }, h('span', null, n), h('input', { type: 'number', min: -20, max: 20, step: 1, value: M.custom[k] || 0, oninput: function (e) { M.custom[k] = Math.round(Number(e.target.value) || 0); } }));
-        })),
-        h('label', { class: 'field' }, h('span', null, '사유 (예: 특별 미션 · 정정)'), h('input', { maxlength: 60, value: M.why, oninput: function (e) { M.why = e.target.value; } })),
-        h('p', { class: 'small muted', style: 'margin:0' }, '빼려면 -2처럼 적어요. 기록을 줄이면 단계도 내려갈 수 있어요.'));
+      // 능력치마다 − / + 버튼 (누른 만큼 · 빼기도 가능) — 숫자 칸은 직접 고쳐도 됨
+      var sumEl = h('b');
+      var rows = RK.STATS.map(function (n, k) {
+        var val = h('input', { class: 'ms-val', type: 'number', inputmode: 'numeric', step: 1, min: -20, max: 20, value: M.custom[k] || 0, 'aria-label': n,
+          oninput: function () { M.custom[k] = Math.max(-20, Math.min(20, Math.round(Number(val.value) || 0))); paint(); } });
+        function bump(dv) { M.custom[k] = Math.max(-20, Math.min(20, (M.custom[k] || 0) + dv)); val.value = M.custom[k]; paint(); }
+        var row = h('div', { class: 'ms-step' },
+          h('span', { class: 'ms-step-n' }, h('span', { html: RK.statIcon(n, 'ms-ico') }), n),
+          h('button', { type: 'button', class: 'ms-btn minus', 'aria-label': n + ' 빼기', onclick: function () { bump(-1); } }, '−'),
+          val,
+          h('button', { type: 'button', class: 'ms-btn plus', 'aria-label': n + ' 더하기', onclick: function () { bump(1); } }, '+'));
+        row._k = k;
+        return row;
+      });
+      function paint() {
+        rows.forEach(function (r) { var v = M.custom[r._k] || 0; r.classList.toggle('pos', v > 0); r.classList.toggle('neg', v < 0); });
+        sumEl.textContent = deltaText(M.custom) || '아직 0이에요';
+        sync();
+      }
+      var paintLater = paint;
+      customBox = h('div', { class: 'card ms-direct', style: 'margin-top:10px' },
+        h('div', { class: 'ms-steps' }, rows),
+        h('div', { class: 'row wrap', style: 'gap:8px;align-items:center;margin-top:10px' },
+          h('span', { class: 'small' }, '한 명당: ', sumEl),
+          h('button', { type: 'button', class: 'btn sm', onclick: function () { M.custom = [0, 0, 0, 0, 0]; drawMission(box, missions, students); } }, '모두 0으로')),
+        h('label', { class: 'field', style: 'margin-top:10px' }, h('span', null, '메모 (선택 · 비우면 "능력치 직접 지급")'), h('input', { maxlength: 60, value: M.why, placeholder: '예: 찬양 인도 · 기록 정정', oninput: function (e) { M.why = e.target.value; } })),
+        h('p', { class: 'small muted', style: 'margin:0' }, '− 를 누르면 빼요. 기록을 줄이면 단계도 내려갈 수 있어요. 잘못 줬으면 지급 직후 8초 안에 "되돌리기".'));
     }
     // 학생 (오늘 온 사람 먼저)
     var t0 = todayStart();
@@ -1039,7 +1071,9 @@
       var n = Object.keys(M.sel).filter(function (k) { return M.sel[k]; }).length;
       countEl.textContent = n + '명';
       goBtn.disabled = !n;
-      goBtn.textContent = n ? n + '명에게 ' + (cur ? cur.name : '직접 입력') + ' 지급' : '아이들을 골라 주세요';
+      var dd0 = cur ? cur.d : M.custom;
+      goBtn.disabled = !n || (!cur && !dd0.some(function (v) { return v; }));
+      goBtn.textContent = !n ? '아이들을 골라 주세요' : (!cur && !dd0.some(function (v) { return v; })) ? '위에서 + − 로 능력치를 정해 주세요' : n + '명에게 ' + (cur ? cur.name : deltaText(dd0)) + ' 주기';
     }
     var grid = h('div', { class: 'ms-kids' }, mine.map(function (x) {
       var s = x.s, st = s.stats || [0, 0, 0, 0, 0], t = RK.tierIdx(st);
@@ -1053,21 +1087,23 @@
       var ids = Object.keys(M.sel).filter(function (k) { return M.sel[k]; });
       var dd = cur ? cur.d : M.custom.slice();
       if (!cur && !dd.some(function (v) { return v; })) { toast('능력치를 하나 이상 적어 주세요', true); return; }
-      if (!cur && !M.why.trim()) { toast('사유를 적어 주세요', true); return; }
+
       var names = ids.map(function (id) { var s = students.find(function (x) { return x.id === id; }); return s ? s.name : id; });
-      confirmBox((cur ? cur.name : '직접 입력') + ' 지급', names.length + '명(' + names.slice(0, 3).join(', ') + (names.length > 3 ? ' 외 ' + (names.length - 3) + '명' : '') + ')에게 ' + deltaText(dd) + (cur && cur.gem ? ' · 보석 +' + cur.gem : '') + ' 를 기록해요.', '지급하기', function () {
+      var why = cur ? cur.name : (M.why.trim() || '능력치 직접 지급');
+      confirmBox((cur ? cur.name : '능력치') + ' 주기', names.length + '명(' + names.slice(0, 3).join(', ') + (names.length > 3 ? ' 외 ' + (names.length - 3) + '명' : '') + ')에게 ' + deltaText(dd) + (cur && cur.gem ? ' · 보석 +' + cur.gem : '') + ' 를 기록해요.', '지급하기', function () {
         var rid = newReqId();
         var body = { sids: ids, reqId: rid };
-        if (cur) body.mission = cur.name; else { body.d = dd; body.reason = M.why.trim(); }
+        if (cur) body.mission = cur.name; else { body.d = dd; body.reason = why; }
         return api('aStatGive', body).then(function (r) {
           // 화면 숫자 바로 갱신 (다음에 탭을 열면 서버 값으로)
-          ids.forEach(function (id) { var s = students.find(function (x) { return x.id === id; }); if (s) { s.stats = (s.stats || [0, 0, 0, 0, 0]).map(function (v, k) { return v + (dd[k] || 0); }); } });
+          ids.forEach(function (id) { var s = students.find(function (x) { return x.id === id; }); if (s) { s.stats = (s.stats || [0, 0, 0, 0, 0]).map(function (v, k) { return Math.max(0, v + (dd[k] || 0)); }); } });
+          if (r.clamped) toast(r.clamped + '명은 0 아래로 내려가지 않게 뺀 만큼만 기록했어요');
           var up = (r.tiers || []).filter(function (x) { var s = students.find(function (y) { return y.id === x.id; }); return s && x.tier > RK.tierIdx((s.stats || []).map(function (v, k) { return v - (dd[k] || 0); })); });
-          M.sel = {};
+          M.sel = {}; if (!cur) { M.custom = [0, 0, 0, 0, 0]; M.why = ''; }
           invalidate('students', 'rank');
           drawMission(box, missions, students);
           drawRank(box.parentNode.lastChild);
-          statUndoBar(rid, ids.length, cur ? cur.name : M.why, function () { invalidate('students', 'rank'); refresh(); });
+          statUndoBar(rid, ids.length, cur ? cur.name : deltaText(dd), function () { invalidate('students', 'rank'); refresh(); });
           if (up.length) toast('🎉 단계가 올라간 아이 ' + up.length + '명!');
         });
       });
@@ -1075,7 +1111,7 @@
     add(box, [
       h('div', { class: 'card' },
         h('div', { class: 'field' }, h('span', null, '반'), clsSeg),
-        h('div', { class: 'field' }, h('span', null, '미션'), list.length ? msSeg : h('p', { class: 'small muted' }, '시트 "미션목록" 탭에 미션을 넣어 주세요. (아래 "직접 입력"은 바로 쓸 수 있어요)'), list.length ? null : msSeg),
+        h('div', { class: 'field' }, h('span', null, '주는 방법 (미션 목록은 시트 "미션목록" 탭)'), msSeg),
         customBox),
       h('div', { class: 'toolbar', style: 'margin-top:14px' },
         h('div', { class: 'h2', style: 'margin:0;flex:1' }, '받을 아이 ', countEl),
@@ -1085,6 +1121,7 @@
       mine.length ? grid : h('div', { class: 'card empty-box' }, '이 반에 활성 수강생이 없어요.'),
       h('div', { class: 'ms-go' }, goBtn)]);
     sync();
+    if (paintLater) paintLater();
   }
 
   /** 지급 직후 8초 '방금 지급 되돌리기' (같은 묶음을 반대 수로 기록 · 보너스 보석도) */
@@ -1108,13 +1145,27 @@
     clear(box);
     var board = h('div', { class: 'rank-wrap' }, h('div', { class: 'skel' }));
     var wkSeg = h('div', { class: 'seg' });
-    var tvOn = h('button', { class: 'btn primary', type: 'button' }, '📺 모니터에 띄우기 (3분)');
+    var MINS = [[3, '3분'], [10, '10분'], [30, '30분'], [120, '끌 때까지']];
+    var minSeg = h('div', { class: 'seg' }, MINS.map(function (o) { return h('button', { type: 'button', class: (M.tvMin || 3) === o[0] ? 'on' : '', onclick: function () { M.tvMin = o[0]; drawRank(box); } }, o[1]); }));
+    var tvOn = h('button', { class: 'btn primary', type: 'button' }, '📺 교육장 모니터에 띄우기');
     var tvOff = h('button', { class: 'btn', type: 'button' }, '모니터에서 내리기');
+    var bigBtn = h('button', { class: 'btn', type: 'button' }, '🖥 이 화면에서 크게 보기');
+    var badge = h('span', { class: 'tv-badge', hidden: true });
     add(box, h('div', { class: 'card' },
       h('div', { class: 'field' }, h('span', null, '기간'), wkSeg),
       board,
-      h('div', { class: 'row wrap', style: 'margin-top:12px;gap:8px' }, tvOn, tvOff,
-        h('span', { class: 'small muted' }, '모니터에는 실명 대신 별명이 나와요. 모니터 공개일(설정 탭) 전에는 띄워도 안 보여요.'))));
+      h('div', { class: 'field', style: 'margin-top:12px' }, h('span', null, '모니터에 띄울 시간'), minSeg),
+      h('div', { class: 'row wrap', style: 'margin-top:8px;gap:8px;align-items:center' }, tvOn, tvOff, bigBtn, badge),
+      h('p', { class: 'small muted', style: 'margin:8px 0 0' }, '교육장 모니터(stage.html)가 켜져 있으면 몇 초 안에 랭킹이 떠요. 첫 달 숨김 중(로고 화면)에도 랭킹은 보여요. 모니터 화면을 안 쓸 때는 "이 화면에서 크게 보기"로 이 기기(노트북·프로젝터)에 전체 화면으로 띄우세요. 이름은 별명으로 나와요.')));
+    // 송출 중 배지 (이 관리자 화면에서 띄운 것 기준 · 남은 시간)
+    clearInterval(drawRank.iv);
+    function tvTick() {
+      var left = (M.tvUntil || 0) - Date.now();
+      if (!badge.isConnected) { clearInterval(drawRank.iv); return; }
+      badge.hidden = left <= 0;
+      if (left > 0) badge.textContent = '모니터 송출 중 · 남은 ' + Math.floor(left / 60000) + ':' + ('0' + Math.floor(left % 60000 / 1000)).slice(-2);
+    }
+    drawRank.iv = setInterval(tvTick, 1000); tvTick();
     var week = M.week;
     api('aRank', { classId: M.cls, week: week === 'now' ? 0 : week }, true).then(function (r0) {
       // 처음엔 '이번 주' → 서버가 알려 준 현재 주차로 다시
@@ -1128,13 +1179,28 @@
       return r0.rank.week === week ? r0 : api('aRank', { classId: M.cls, week: week }, true);
     }).then(function (r) {
       board.innerHTML = RK.board(r.rank, { small: true });
+      board._rank = r.rank;
     }).catch(function (e) { board.innerHTML = ''; board.appendChild(h('div', { class: 'empty-box' }, errText(e))); });
     tvOn.onclick = function () {
       tvOn.disabled = true;
-      api('sLive', { classId: M.cls, op: 'rank', week: M.week === 'now' ? 'now' : M.week, min: 3 }).then(function () { toast('모니터에 랭킹을 띄웠어요 (3분 뒤 자동으로 내려가요)'); })
-        .catch(function (e) { toast(errText(e), true); }).then(function () { tvOn.disabled = false; });
+      var min = M.tvMin || 3;
+      api('sLive', { classId: M.cls, op: 'rank', week: M.week === 'now' ? 'now' : M.week, min: min }).then(function () {
+        M.tvUntil = Date.now() + min * 60000; tvTick();
+        toast('모니터에 랭킹을 보냈어요 · 몇 초 안에 떠요 (' + (min >= 120 ? '"내리기"를 누를 때까지' : min + '분 뒤 자동으로 내려가요') + ')');
+      }).catch(function (e) { toast(errText(e), true); }).then(function () { tvOn.disabled = false; });
     };
-    tvOff.onclick = function () { api('sLive', { classId: M.cls, op: 'rankEnd' }).then(function () { toast('내렸어요'); }).catch(function (e) { toast(errText(e), true); }); };
+    tvOff.onclick = function () { api('sLive', { classId: M.cls, op: 'rankEnd' }).then(function () { M.tvUntil = 0; tvTick(); toast('모니터에서 내렸어요'); }).catch(function (e) { toast(errText(e), true); }); };
+    bigBtn.onclick = function () {
+      if (!board._rank) { toast('랭킹을 불러오는 중이에요', true); return; }
+      var x = h('button', { class: 'rank-full-x', type: 'button' }, '✕ 닫기 (Esc)');
+      var wrap = h('div', { class: 'rank-full' }, h('div', { class: 'rank-wrap', html: RK.board(board._rank) }), x);
+      function close() { document.removeEventListener('keydown', onKey); if (document.fullscreenElement) document.exitFullscreen().catch(function () {}); wrap.remove(); }
+      function onKey(e) { if (e.key === 'Escape') close(); }
+      x.onclick = close; document.addEventListener('keydown', onKey);
+      document.body.appendChild(wrap);
+      if (wrap.requestFullscreen) wrap.requestFullscreen().catch(function () { /* 전체 화면이 안 되면 창 안에서만 */ });
+      document.addEventListener('fullscreenchange', function f() { if (!document.fullscreenElement && wrap.isConnected) { document.removeEventListener('fullscreenchange', f); close(); } });
+    };
   }
 
   // ───────────────────────────── 설정 ─────────────────────────────
@@ -1152,6 +1218,7 @@
       h('p', { style: 'margin:0 0 8px' }, h('b', null, '입구 태블릿'), ' — ', h('a', { href: SITE + 'kiosk.html', target: '_blank', rel: 'noopener' }, SITE + 'kiosk.html')),
       h('p', { style: 'margin:0 0 8px' }, h('b', null, '교육장 모니터'), ' — ', h('a', { href: SITE + 'stage.html', target: '_blank', rel: 'noopener' }, SITE + 'stage.html')),
       h('p', { class: 'muted', style: 'margin:0' }, '두 화면은 기기에서 한 번 로그인하면 30일 유지돼요. 태블릿·모니터에는 "기기" 계정을 따로 만들어 쓰는 걸 권해요. (관리자 화면은 못 열어서 안전해요)')));
+    c.appendChild(monitorCard(owner));
 
     c.appendChild(h('div', { class: 'h2' }, '수업 시간'));
     c.appendChild(scheduleCard(owner));
@@ -1241,6 +1308,31 @@
     var list = (S.schedule || []).filter(function (x) { return !slot || slot === '둘 다' || x.slot === slot; });
     return list.length ? '(' + list.map(function (x) { return x.slot + ' ' + x.start; }).join(' · ') + ')' : '';
   }
+  /** 모니터 공개 (첫 달 적응 기간): 비어 있으면 숨김 · 날짜면 그날부터 · '공개'면 바로 — 시트 설정 탭 '모니터공개일'과 같은 값 */
+  function monitorCard(owner) {
+    var cur = S.monitorOpen || '';
+    var today = todayKey();
+    var shown = cur === '공개' || (cur && cur <= today);
+    var dateIn = h('input', { type: 'date', value: /^\d{4}-/.test(cur) ? cur : '', disabled: !owner, style: 'max-width:180px' });
+    var errBox = h('p', { class: 'err' });
+    function save(v, msg) {
+      errBox.textContent = '';
+      api('aMonitorSave', { open: v }).then(function (r) { S.monitorOpen = r.monitorOpen || ''; toast(msg + ' (모니터는 1분 안에 반영)'); refresh(); })
+        .catch(function (e) { errBox.textContent = errText(e); });
+    }
+    var state = shown ? chip('📺 지금 모니터에 캐릭터가 보여요', 'ok')
+      : chip(/^\d{4}-/.test(cur) ? '🔒 ' + kDate(cur) + '부터 공개 (그 전엔 로고만)' : '🔒 숨김 중 (로고 화면만)', 'warn');
+    return h('div', { class: 'card small' },
+      h('div', { class: 'row wrap', style: 'gap:8px;align-items:center;margin-bottom:8px' }, h('b', null, '모니터 공개 (첫 달 적응 기간)'), state),
+      owner ? h('div', { class: 'row wrap', style: 'gap:8px;align-items:center' },
+        dateIn,
+        h('button', { class: 'btn sm primary', type: 'button', onclick: function () { if (!dateIn.value) { errBox.textContent = '날짜를 골라 주세요.'; return; } save(dateIn.value, kDate(dateIn.value) + '부터 공개해요'); } }, '이 날짜부터 공개'),
+        h('button', { class: 'btn sm', type: 'button', onclick: function () { save('공개', '지금 바로 공개했어요'); } }, '지금 바로 공개'),
+        h('button', { class: 'btn sm', type: 'button', onclick: function () { save('', '다시 숨겼어요'); } }, '숨기기')) : null,
+      errBox,
+      h('p', { class: 'muted', style: 'margin:8px 0 0' }, '숨김 중에는 교육장 모니터에 로고만 나오고 누가 왔는지도 보내지 않아요. 단, 미션·랭킹 탭의 "📺 모니터에 띄우기"로 연 랭킹은 숨김 중에도 보여요.' + (owner ? '' : ' 공개일은 총괄만 바꿀 수 있어요.')));
+  }
+
   function scheduleCard(owner) {
     var am = slotOf('아침') || { start: '10:00', end: '12:00' };
     var pm = slotOf('저녁') || { start: '19:30', end: '21:30' };
@@ -1460,7 +1552,8 @@
     var a = b.action;
     var t = todayKey();
     if (a === 'aLogin') { r.token = 'mock'; r.me = D.me; }
-    else if (a === 'aMe') Object.assign(r, { me: D.me, classes: D.classes, themes: ['보석 공방', '원석 광산', '연마실', '빛의 전시실'], shop: mockShop(), gemRule: D.gemRule, schedule: D.schedule, talk: { total: 306, usingSheet: true, by: { '수강생 · 혼잣말': 163, '수강생 · 두명대화': 53, '강사님 · 강의': 15 } }, sheet: { url: '#', '수강생': '#', '대사': '#', '상점': '#', '출석': '#', '보석기록': '#', '사용법': '#', '설정': '#' }, sheetReady: true });
+    else if (a === 'aMe') Object.assign(r, { me: D.me, classes: D.classes, themes: ['보석 공방', '원석 광산', '연마실', '빛의 전시실'], shop: mockShop(), gemRule: D.gemRule, schedule: D.schedule, monitorOpen: D.monitorOpen || '', talk: { total: 306, usingSheet: true, by: { '수강생 · 혼잣말': 163, '수강생 · 두명대화': 53, '강사님 · 강의': 15 } }, sheet: { url: '#', '수강생': '#', '대사': '#', '상점': '#', '출석': '#', '보석기록': '#', '사용법': '#', '설정': '#' }, sheetReady: true });
+    else if (a === 'aMonitorSave') { D.monitorOpen = b.open || ''; r.monitorOpen = D.monitorOpen; }
     else if (a === 'aScheduleSave') {
       var sp = function (x) { return x.split('~'); };
       D.schedule = [{ slot: '아침', name: '아침 수업', start: sp(b.schedule.morning)[0], end: sp(b.schedule.morning)[1] }, { slot: '저녁', name: '저녁 수업', start: sp(b.schedule.evening)[0], end: sp(b.schedule.evening)[1] }];
@@ -1473,7 +1566,13 @@
       if (D.reqs[b.reqId]) r.dup = true;
       else {
         var mm = b.mission ? RK.MISSIONS.filter(function (x) { return x.name === b.mission; })[0] : { d: b.d, gem: 0 };
-        b.sids.forEach(function (id) { D.statLog.push({ id: id, date: t, d: mm.d.slice(), batch: b.reqId }); if (mm.gem) D.students.find(function (s) { return s.id === id; }).gems += mm.gem; });
+        r.clamped = 0;
+        b.sids.forEach(function (id) {
+          var s1 = D.students.find(function (s) { return s.id === id; }), cur = s1.stats || [0, 0, 0, 0, 0];
+          var dd = mm.d.map(function (v, k) { return v < 0 ? Math.max(v, -cur[k]) : v; });
+          if (dd.some(function (v, k) { return v !== mm.d[k]; })) r.clamped++;
+          D.statLog.push({ id: id, date: t, d: dd, batch: b.reqId }); if (mm.gem) s1.gems += mm.gem;
+        });
         D.reqs[b.reqId] = 1; D.syncStats();
       }
       r.batch = b.reqId; r.tiers = b.sids.map(function (id) { var s0 = D.students.find(function (s) { return s.id === id; }); return { id: id, tier: RK.tierIdx(s0.stats) }; });

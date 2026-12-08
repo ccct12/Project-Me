@@ -214,7 +214,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .stage-hello-sub { margin: .3cqw 0 .6cqw; font-size: 1.5cqw; color: var(--ink-2); font-weight: 700; }
 .stage-hello-line { margin: 0; font-size: 1.6cqw; }
 
-.stage-dock { position: absolute; right: 1.2cqw; bottom: 1.1cqw; display: flex; align-items: center; gap: .4cqw; padding: .35cqw; border-radius: 1cqw; background: transparent; z-index: 3100; transition: background .2s; }
+.stage-dock { position: absolute; right: 1.2cqw; bottom: 1.1cqw; display: flex; align-items: center; gap: .4cqw; padding: .35cqw; border-radius: 1cqw; background: transparent; z-index: 3650; transition: background .2s; }   /* 숨김(로고) 화면 위에서도 🏆 랭킹을 열 수 있게 */
 /* 평소: 작은 ⚙ 하나만 흐리게 · .open일 때만 버튼 줄 */
 .stage-dock > button:not(.dock-gear) { display: none; }
 .stage-dock.open { background: rgba(20,16,12,.6); }
@@ -224,7 +224,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .stage-dock button { border: 0; border-radius: .7cqw; background: rgba(255,255,255,.92); color: var(--ink); font-weight: 800; font-size: max(.85cqw, 12px); padding: .45cqw .8cqw; white-space: nowrap; }
 .stage-dock button:hover { background: #FFC21A; }
 .stage-dock button[hidden] { display: none; }
-.stage-menu { position: absolute; right: 1.2cqw; bottom: 70px; background: #fff; border-radius: 16px; padding: 14px; width: 280px; z-index: 3100; box-shadow: 0 10px 30px rgba(0,0,0,.35); display: flex; flex-direction: column; gap: 6px; }
+.stage-menu { position: absolute; right: 1.2cqw; bottom: 70px; background: #fff; border-radius: 16px; padding: 14px; width: 280px; z-index: 3660; box-shadow: 0 10px 30px rgba(0,0,0,.35); display: flex; flex-direction: column; gap: 6px; }
 .stage-menu-title { margin: 0 0 4px; font-weight: 800; }
 .stage-menu-sub { margin: 6px 0 0; font-size: 12px; color: var(--ink-2); font-weight: 700; }
 .stage-menu-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
@@ -617,7 +617,7 @@ img.ico { display: inline-block; height: 1.15em; width: auto; vertical-align: -.
 @media (orientation: landscape) and (max-height: 560px) { .ks-notme { font-size: 11px; } .ks-warn { font-size: 15px; padding: 9px 16px; bottom: 30px; } }
 
 /* 주간 랭킹 시상식 (모니터 전체 화면) */
-.rank-ov { position: absolute; inset: 0; z-index: 3400; display: grid; place-items: center; padding: 1.6cqw 4cqw; background: rgba(12,8,28,.82); animation: rkFade .4s ease both; }
+.rank-ov { position: absolute; inset: 0; z-index: 3700; display: grid; place-items: center; padding: 1.6cqw 4cqw; background: rgba(12,8,28,.82); animation: rkFade .4s ease both; }
 .rank-ov[hidden] { display: none; }
 .rank-ov .rank-wrap { width: min(100%, 158cqh); }
 .rank-x { position: absolute; right: 1.2cqw; top: 1.2cqw; width: 3cqw; height: 3cqw; border: 0; border-radius: 50%; background: rgba(255,255,255,.18); color: #fff; font-size: 1.4cqw; font-weight: 900; opacity: .35; }

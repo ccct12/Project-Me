@@ -176,17 +176,23 @@ function aStatGive_(req) {
     if (cache.get('stat:' + rid)) return { dup: true, batch: rid, n: sids.length };
     const people = sids.map(function (sid) { const st = findStudent_(me, sid); return { id: st.id, name: String(st.row[ST.NAME]).trim(), cls: String(st.row[ST.CLASS] || '').trim() }; });
     const sh = statSheet_(), now = new Date(), day = kstDate_(todayKST_());
+    let clamped = 0;
     if (d.some(function (v) { return v; })) {
-      sh.getRange(sh.getLastRow() + 1, 1, people.length, SL.N).setValues(people.map(function (p) {
-        return [now, day, p.cls, p.id, p.name, safeText_(why)].concat(d).concat([me.info.id, rid]);
-      }));
+      // 빼기는 0 아래로 내려가지 않게 사람마다 맞춤 (예: 정신력 1인데 -2 → -1만)
+      const lines = people.map(function (p) {
+        const cur = statsOf_(p.id);
+        const dd = d.map(function (v, k) { return v < 0 ? Math.max(v, -(Number(cur[k]) || 0)) : v; });
+        if (dd.some(function (v, k) { return v !== d[k]; })) clamped++;
+        return dd.some(function (v) { return v; }) ? [now, day, p.cls, p.id, p.name, safeText_(why)].concat(dd).concat([me.info.id, rid]) : null;
+      }).filter(Boolean);
+      if (lines.length) sh.getRange(sh.getLastRow() + 1, 1, lines.length, SL.N).setValues(lines);
       forget_(SHEETS.STAT); delete MEMO.__stats;
     }
     if (gem) addGemsMany_(people.map(function (p) { return [p.id, p.name]; }), gem, '미션: ' + why, me.info.id);
     cache.put('stat:' + rid, JSON.stringify({ gem: gem, why: why, ids: people.map(function (p) { return p.id; }) }), 21600);
     statBump_();
     staffLog_(me, '능력치 지급', people.length + '명', '', d.join('/') + (gem ? ' +💎' + gem : ''), why);
-    return { batch: rid, n: people.length, d: d, gem: gem, tiers: people.map(function (p) { return { id: p.id, tier: tierOfId_(p.id) }; }) };
+    return { batch: rid, n: people.length, d: d, gem: gem, clamped: clamped, tiers: people.map(function (p) { return { id: p.id, tier: tierOfId_(p.id) }; }) };
   });
 }
 
@@ -242,6 +248,13 @@ function rankData_(cls, week) {
   const rows = {};
   classStudents_(cls.id).filter(function (r) { return String(r[ST.STATUS]).trim() === '활성'; })
     .forEach(function (r) { rows[String(r[ST.ID]).trim()] = r; });
+  // 같은 반에 같은 별명(표시 이름)이 둘 이상이면 '하늘빛(김*)'처럼 성을 붙여 구분
+  const dup = {};
+  Object.keys(rows).forEach(function (id) { const n = displayName_(rows[id]); dup[n] = (dup[n] || 0) + 1; });
+  const nameOf = function (id) {
+    const n = displayName_(rows[id]);
+    return dup[n] > 1 ? n + '(' + String(rows[id][ST.NAME] || '').trim().charAt(0) + '*)' : n;
+  };
   const sum = {};
   readRows_(statSheet_(), SL.N).forEach(function (r) {
     const id = String(r[SL.SID]).trim();
@@ -254,7 +267,7 @@ function rankData_(cls, week) {
     const list = Object.keys(sum).map(function (id) {
       const v = k < 5 ? sum[id][k] : sum[id].reduce(function (a, b) { return a + b; }, 0);
       return { id: id, v: v };
-    }).filter(function (x) { return x.v > 0; }).sort(function (a, b) { return b.v - a.v || (displayName_(rows[a.id]) < displayName_(rows[b.id]) ? -1 : 1); });
+    }).filter(function (x) { return x.v > 0; }).sort(function (a, b) { return b.v - a.v || (nameOf(a.id) < nameOf(b.id) ? -1 : 1); });
     const top = [];
     list.forEach(function (x) {
       const g = top.find(function (t) { return t.v === x.v; });
@@ -263,7 +276,7 @@ function rankData_(cls, week) {
     return {
       label: label,
       top: top.map(function (g, i) {
-        const names = g.ids.map(function (id) { return displayName_(rows[id]); });
+        const names = g.ids.map(nameOf);
         const o = { rank: i + 1, score: g.v, names: names.length <= 2 ? names : [names[0] + ' 외 ' + (names.length - 1) + '명'], n: names.length };
         if (i === 0) o.look = lookOf_(rows[g.ids[0]]);
         return o;

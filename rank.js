@@ -55,6 +55,9 @@
   function rankOf(students, log, start, week, cls) {
     var rows = {};
     students.forEach(function (s) { rows[s.id] = s; });
+    var dup = {};
+    Object.keys(rows).forEach(function (id) { var n = display(rows[id]); dup[n] = (dup[n] || 0) + 1; });
+    function nameOf(id) { var n = display(rows[id]); return dup[n] > 1 ? n + '(' + String(rows[id].name || '').charAt(0) + '*)' : n; }
     var sum = {};
     (log || []).forEach(function (r) {
       if (!rows[r.id]) return;
@@ -65,7 +68,7 @@
     var cards = STATS.concat(['종합']).map(function (label, k) {
       var list = Object.keys(sum).map(function (id) {
         return { id: id, v: k < 5 ? sum[id][k] : sum[id].reduce(function (a, b) { return a + b; }, 0) };
-      }).filter(function (x) { return x.v > 0; }).sort(function (a, b) { return b.v - a.v || (display(rows[a.id]) < display(rows[b.id]) ? -1 : 1); });
+      }).filter(function (x) { return x.v > 0; }).sort(function (a, b) { return b.v - a.v || (nameOf(a.id) < nameOf(b.id) ? -1 : 1); });
       var top = [];
       list.forEach(function (x) {
         var g = top.filter(function (t) { return t.v === x.v; })[0];
@@ -74,7 +77,7 @@
       return {
         label: label,
         top: top.map(function (g, i) {
-          var names = g.ids.map(function (id) { return display(rows[id]); });
+          var names = g.ids.map(nameOf);
           var o = { rank: i + 1, score: g.v, names: names.length <= 2 ? names : [names[0] + ' 외 ' + (names.length - 1) + '명'], n: names.length };
           if (i === 0) o.look = rows[g.ids[0]].look;
           return o;
