@@ -18,10 +18,11 @@ const CATALOG = {
   ],
   face: ['ENFJ', 'ENFP', 'ENTJ', 'ENTP', 'ESFJ', 'ESFP', 'ESTJ', 'ESTP', 'INFJ', 'INFP', 'INTJ', 'INTP', 'ISFJ', 'ISFP', 'ISTJ', 'ISTP'].map(function (k) { return [k, k]; }),
   prop: [
-    ['e1_journal', '다이아몬드 다이어리'], ['e2_heartjar', '하트 보석 유리병'], ['e3_trophy', '탄생석 황금 트로피'], ['e4_palette', '보석 물감 팔레트'],
-    ['e5_loupe', '황동 보석 루페'], ['e6_lantern', '황동 탐험가 랜턴'], ['e7_gem', '다면 탄생석 보석'], ['e8_mallet', '황동 세공 망치'], ['e9_sprout', '토분 미니 새싹'],
-    // 시즌 한정 (처음엔 판매 꺼짐 — '상점' 탭 판매 칸을 TRUE로 바꾸면 그날부터 팝니다)
-    ['s1_star', '별 요술봉'], ['s2_pouch', '복주머니'], ['s3_egg', '부활절 달걀'], ['s4_fan', '여름 부채'], ['s5_cap', '졸업 학사모'], ['s6_cake', '생일 컵케이크'],
+    // 12/8 v2 그림 이름 (파일 이름·코드는 그대로)
+    ['e1_journal', '보석 미션 기록장'], ['e2_heartjar', '따뜻한 하트 유리병'], ['e3_trophy', '미니 황금 왕실 홀'], ['e4_palette', '보석 연마 브러시'],
+    ['e5_loupe', '황동 세공 루페'], ['e6_lantern', '황동 탐험 랜턴'], ['e7_gem', '빛나는 보석 결정'], ['e8_mallet', '황동 세공 망치'], ['e9_sprout', '미니 원석 곡괭이'],
+    // s1~s5 = 5대 능력치 소품 (인성 e2 · 신성 s1 · 지성 s3 · 성실성 s4 · 정신력 s5), s6 생일. 판매 여부는 '상점' 탭 판매 칸
+    ['s1_star', '빛의 별빛 촛불'], ['s2_pouch', '원석 보석 주머니'], ['s3_egg', '지혜의 보석 두루마리'], ['s4_fan', '성실의 황금 모래시계'], ['s5_cap', '단단한 보석 방패'], ['s6_cake', '생일 딸기 컵케이크'],
   ],
   // 단계는 상점에서 팔지 않음 — 능력치 5가지가 모두 기준치를 넘으면 무료로 (Stat.gs TIERS). 이름 변환용
   stage: [['lv1', '원석'], ['lv2', '연마'], ['lv3', '세공'], ['lv4', '광채'], ['lv5', '왕관'], ['lv1', 'Lv1'], ['lv2', 'Lv2'], ['lv3', 'Lv3']],
@@ -53,10 +54,15 @@ function itemName_(kind, code) {
 }
 
 /** 시트에 적힌 이름(또는 코드) → 코드. 띄어쓰기·대소문자 무시, 일부만 적어도 하나로 정해지면 인정 */
+// 옛 이름 (12/8 전 소품 이름이 시트에 적혀 있어도 알아보게) — 이름 → 코드 변환에만 씀
+const OLD_NAMES = { prop: [
+  ['e1_journal', '다이아몬드 다이어리'], ['e2_heartjar', '하트 보석 유리병'], ['e3_trophy', '탄생석 황금 트로피'], ['e4_palette', '보석 물감 팔레트'],
+  ['e5_loupe', '황동 보석 루페'], ['e6_lantern', '황동 탐험가 랜턴'], ['e7_gem', '다면 탄생석 보석'], ['e9_sprout', '토분 미니 새싹'],
+  ['s1_star', '별 요술봉'], ['s2_pouch', '복주머니'], ['s3_egg', '부활절 달걀'], ['s4_fan', '여름 부채'], ['s5_cap', '졸업 학사모'], ['s6_cake', '생일 컵케이크']] };
 function itemCode_(kind, text) {
   const t = String(text || '').replace(/\s+/g, '').toLowerCase();
   if (!t) return '';
-  const all = (BASE_ITEM[kind] ? [BASE_ITEM[kind]] : []).concat(CATALOG[kind] || []);
+  const all = (BASE_ITEM[kind] ? [BASE_ITEM[kind]] : []).concat(CATALOG[kind] || []).concat(OLD_NAMES[kind] || []);
   const exact = all.find(function (x) { return x[0].toLowerCase() === t || x[1].replace(/\s+/g, '').toLowerCase() === t; });
   if (exact) return exact[0];
   const part = all.filter(function (x) { return x[1].replace(/\s+/g, '').toLowerCase().indexOf(t) >= 0; });

@@ -20,12 +20,13 @@
   'use strict';
 
   var C5 = global.PM_C5 || { anchors: {}, colors: {}, props: {}, faces: [], w: 512, h: 640, foot: 0.94 };
-  var BDAY = C5.anchorsBday || {};   // 생일 전용 그림의 표정 좌표 (tools/face_anchors_birthday_512x640.json)
+  // 생일 전용 그림(poses_birthday/)은 옛 그림체라 12/8 v2 그림과 안 맞아 잠시 끔 → 생일에도 평소 그림 (새 생일 그림이 오면 C5.anchorsBday로 다시 켬)
+  var BDAY = {};
   var IMG = global.PM_IMG_BASE || 'img/';
   var STARTER = { stage: 'lv0', color: '00_plain', face: 'BASIC', prop: '', pose: '' };
   var STAGE_NAME = { lv0: '스타터', lv1: '원석', lv2: '연마', lv3: '세공', lv4: '광채', lv5: '왕관' };
   // 그림이 있는 단계. 광채(lv4)·왕관(lv5) 그림이 오면 여기에 추가 → 그 전에는 세공(lv3) 그림으로 그림
-  var ART = { lv0: 1, lv1: 1, lv2: 1, lv3: 1 };
+  var ART = { lv0: 1, lv1: 1, lv2: 1, lv3: 1, lv4: 1, lv5: 1 };
   function artStage(st) { var n = Number(String(st).charAt(2)) || 0; for (; n > 0; n--) if (ART['lv' + n]) return 'lv' + n; return 'lv0'; }
   var FREE_POSES = ['idle', 'happy', 'sit', 'wave', 'walk'];
   var SHOW_POSES = ['peace', 'heart', 'hero', 'dance'];
@@ -37,11 +38,13 @@
     dance: { name: '신나는 댄스', emo: '🎵' }
   };
   // 시즌 한정 손 소품 (그림은 props/에만 있음 — 판매는 시트 '상점' 탭에서 켜고 끔)
-  var SEASON = { s1_star: '별 요술봉', s2_pouch: '복주머니', s3_egg: '부활절 달걀', s4_fan: '여름 부채', s5_cap: '졸업 학사모', s6_cake: '생일 컵케이크' };
+  // 12/8 v2 그림: s1~s5는 5대 능력치 소품으로 바뀜 (파일 이름은 그대로)
+  var SEASON = { s1_star: '빛의 별빛 촛불', s2_pouch: '원석 보석 주머니', s3_egg: '지혜의 보석 두루마리', s4_fan: '성실의 황금 모래시계', s5_cap: '단단한 보석 방패', s6_cake: '생일 딸기 컵케이크' };
   Object.keys(SEASON).forEach(function (k) { if (!C5.props[k]) C5.props[k] = '시즌 한정 · ' + SEASON[k]; });
   // 소품을 쥔 손 위치 (512×640 그림 기준 · 소품 바닥 중앙). 브이·하트는 두 손이 바빠서 소품을 숨김
-  var HAND = { idle: [430, 420], happy: [423, 270], wave: [420, 265], walk: [440, 380], hero: [418, 402], dance: [422, 252], sit: [387, 385] };
-  var PROP_SIZE = 130;
+  // 12/8 v2 그림(캐릭터가 전보다 조금 작음) 기준으로 다시 잼 — 화면 오른쪽 손
+  var HAND = { idle: [377, 454], happy: [407, 322], wave: [389, 468], walk: [383, 443], hero: [376, 420], dance: [128, 300], sit: [322, 530] };
+  var PROP_SIZE = 118;
   var TEACHERS = {
     main: { name: '강사님', file: 'teacher', poses: { idle: 1, point: 1, clap: 1, cheer: 1, wave: 1, talk: 1, book: 1 } },
     lee: { name: '이지희 전도사님', file: 'evangelist_lee', poses: { idle: 1, clap: 1, cheer: 1, wave: 1, point: 1 } },
@@ -95,7 +98,7 @@
   function hasBase(prop) { return /^e\d_/.test(prop || ''); }
   // 소품을 든 기본 자세 그림(bases/): Lv1·Lv2도 12/1 서 있는 그림과 같은 비율로 다시 그려져 Lv1~Lv3 모두 씀
   // 생일 날은 bases/ 그림이 일반 모자라서 안 쓰고, 생일 그림 + 소품 겹치기
-  var BASE_STAGES = { lv1: 1, lv2: 1, lv3: 1 };
+  var BASE_STAGES = {};   // 12/8 v2: 옛 '소품 든 기본자세' 그림은 안 씀 → 소품은 늘 손에 겹쳐 그림
   function isBday(lk, pose) { return !!lk.bday && !!BDAY[lk.stage + '_' + pose]; }
   function useBase(lk, pose) { return pose === 'idle' && !lk.bday && BASE_STAGES[lk.stage] && hasBase(lk.prop); }
   function baseOf(lk, pose) {
@@ -301,7 +304,7 @@
     var out = ['faces/mbti_BASIC'];
     (C5.faces || []).forEach(function (f) { out.push('faces/mbti_' + f); });
     Object.keys(BASE_STAGES).forEach(function (lv) { Object.keys(C5.props).filter(hasBase).forEach(function (p) { out.push('bases/' + lv + '_' + p); }); });
-    ['lv0', 'lv1', 'lv2', 'lv3'].forEach(function (lv) { POSES.forEach(function (p) { out.push('poses/' + lv + '_' + p); }); });
+    Object.keys(ART).forEach(function (lv) { POSES.forEach(function (p) { out.push('poses/' + lv + '_' + p); }); });
     Object.keys(C5.props).forEach(function (p) { out.push('props/prop_' + p); });
     return out;
   }

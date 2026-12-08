@@ -458,7 +458,7 @@
     var it = sh.sel;
     if (it.kind === 'stage') {   // 단계는 사는 게 아니라 능력치로 열림
       var ti = Number(it.id.charAt(2)), s = statOf(st);
-      tip.innerHTML = '<span>미리 보는 중</span> · ' + A.esc(RK.tierName(ti)) + ' 단계' + (ti > 3 ? ' <em class="ks-hint">새 옷 그림은 곧 나와요</em>' : '');
+      tip.innerHTML = '<span>미리 보는 중</span> · ' + A.esc(RK.tierName(ti)) + ' 단계';
       btn.disabled = true; btn.className = 'ks-buy wear';
       btn.textContent = ti === s.tier ? '지금 단계예요' : ti < s.tier ? '이미 지나온 단계예요' : '능력치 5가지가 모두 ' + s.tiers[ti].need + 'P면 열려요 (무료)';
       return;
