@@ -1316,7 +1316,9 @@
     return out.slice(0, Math.max(n, 1));
   }
   function classScale(y) { return (0.78 + (y - 72) / 21 * 0.2) * S.classK * SIT_K; }
-  function seatCount() { var d = S.data || { arrivals: [] }; return Math.max(12, Math.min(37, d.arrivals.length)); }   // 빈 책상 수로 안 온 사람이 드러나지 않게
+  // 교실 책상은 늘 32개 고정(빈 책상 포함 · 예전처럼 꽉 찬 교실). 반 정원과 무관해서 몇 명이 안 왔는지는 드러나지 않음. 32명 넘게 오면 그만큼(최대 37)
+  var DESKS = 32;
+  function seatCount() { var d = S.data || { arrivals: [] }; return Math.max(DESKS, Math.min(37, d.arrivals.length)); }
   function seatOf(m) {
     var all = seats(seatCount());
     var k = S.order.indexOf(m.a.id);
