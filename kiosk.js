@@ -24,6 +24,8 @@
     // 출석 완료 화면을 만지면(버튼 말고) 닫히기까지 남은 시간을 처음부터 다시
     $('done').addEventListener('pointerdown', function (e) { if (!e.target.closest('button')) doneTimer(); });
     $('ks-close').addEventListener('click', function () { closeShop(''); });
+    $('ks-3d').addEventListener('click', open3d);
+    $('ks-3dx').addEventListener('click', close3d);
     $('ks-buy').addEventListener('click', buyOrWear);
     ['pointerdown', 'keydown'].forEach(function (ev) { document.addEventListener(ev, function () { if (S.shop) S.shop.touched = Date.now(); }, true); });
     setInterval(shopTick, 500);
@@ -265,7 +267,19 @@
     drawPoses();
     drawShop();
   }
+  // ───────────── 3D 미리보기 (시범: 모델이 있는 단계만) ─────────────
+  var MODEL3D = { lv3: 1 };
+  var m3d = null;
+  function open3d() {
+    var sh = S.shop; if (!sh) return;
+    var lk = sh.trial || sh.st.look;
+    $('ks-3dv').hidden = false;
+    import('./shop3d.js').then(function (m) { m3d = m; return m.open($('ks-3dbox'), lk); })
+      .catch(function () { $('ks-3dv').hidden = true; toast('3D 미리보기를 열지 못했어요'); });
+  }
+  function close3d() { $('ks-3dv').hidden = true; if (m3d) m3d.close(); }
   function closeShop(msg) {
+    close3d();
     if (!S.shop) return;
     S.shop = null;
     $('shop').hidden = true;
@@ -448,6 +462,7 @@
     var sh = S.shop, st = sh.st;
     var lk = sh.trial || st.look;
     $('ks-av').innerHTML = A.svg({ look: lk }, { pose: sh.pose });
+    $('ks-3d').hidden = !MODEL3D[lk.stage];
     var btn = $('ks-buy'), tip = $('ks-try');
     var propHint = lk.prop && lk.stage !== 'lv0' && (sh.pose === 'peace' || sh.pose === 'heart') ? '<em class="ks-hint">이 포즈는 두 손을 써서 소품을 잠깐 내려놔요</em>' : '';
     if (!sh.sel) {

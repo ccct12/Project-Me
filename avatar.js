@@ -311,6 +311,7 @@
 
   global.PMAvatar = {
     svg: svg, preload: preload, assetList: assetList, line: line, describe: describe, esc: esc, warm: warm, prime: prime, setRes: setRes, lookOf: lookOf,
+    recolorData: recolor, rampOf: function (id) { return (C5.colors[id] || {}).ramp; }, faceUrl: function (f) { return IMG + 'c5/faces/mbti_' + (f || 'BASIC') + '.webp'; },
     colorName: colorName, propName: propName, poseName: poseName, propPose: propPose, stageName: stageName, colorSwatch: colorSwatch,
     STARTER: STARTER, POSES: POSES, FREE_POSES: FREE_POSES, SHOW_POSES: SHOW_POSES, SHOW: SHOW, SEASON: SEASON, TEACHERS: TEACHERS, C5: C5
   };

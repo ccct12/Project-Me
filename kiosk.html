@@ -14,6 +14,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
   <link rel="stylesheet" href="screens.css">
+  <script type="importmap">{ "imports": { "three": "./vendor/three/three.module.min.js" } }</script>
 </head>
 <body class="kiosk-body" data-fit="landscape">
   <div id="login" class="pm-center" hidden></div>
@@ -87,6 +88,7 @@
     <div class="ks-body">
       <section class="ks-preview">
         <div class="ks-av" id="ks-av"></div>
+        <button type="button" class="ks-3d" id="ks-3d" hidden>🔄 3D로 돌려 보기</button>
         <div class="ks-poses" id="ks-poses"></div>
         <div class="ks-stats" id="ks-stats"></div>
         <p class="ks-try" id="ks-try"></p>
@@ -98,6 +100,11 @@
       </section>
     </div>
     <p class="ks-warn" id="ks-warn" hidden></p>
+    <div class="ks-3dv" id="ks-3dv" hidden>
+      <div class="ks-3dbox" id="ks-3dbox"></div>
+      <p class="ks-3dtip">손가락으로 끌어서 돌려 보세요 · 3D 미리보기(시범)</p>
+      <button type="button" class="ks-3dx" id="ks-3dx">닫기</button>
+    </div>
     <p class="ks-foot"><span id="ks-left"></span> · 40초 동안 안 만지면 상점이 자동으로 닫혀요</p>
   </div>
 
